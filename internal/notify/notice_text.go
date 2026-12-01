@@ -118,6 +118,9 @@ type Sale struct {
 	// Unverified is set when an image the buyer sent counted as the
 	// payment, so you should check your UPI app.
 	Unverified bool
+	// TaskID is the sell task that made the sale, 0 when none. The sale
+	// then lands on that task's live card.
+	TaskID int64
 }
 
 // SoldNotice words a sale: a playful title picked by the sale, and a body
@@ -153,6 +156,7 @@ func SoldNotice(s Sale) Notice {
 		Body:  body,
 		URL:   "sales.html#sell=" + url.PathEscape(key),
 		Until: s.SentAt.Add(SoldFreshFor),
+		Tag:   LiveTag(s.TaskID),
 	}
 }
 

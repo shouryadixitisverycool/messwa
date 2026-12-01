@@ -54,6 +54,13 @@ type Message struct {
 	URL   string `json:"url"`
 	Badge int    `json:"badge"`
 	ID    string `json:"id"`
+	// Silent redraws the notification with the same tag without sound or
+	// vibration.
+	Silent bool `json:"silent,omitempty"`
+	// Topic, when non-empty, sets the RFC 8030 Topic header so push services
+	// collapse pending notifications for the same card instead of delivering
+	// stale steps after a newer one. Sanitized to URL-safe base64 (max 32 bytes).
+	Topic string `json:"-"`
 	Kind  string `json:"-"`
 }
 
@@ -268,6 +275,7 @@ func (s *Sender) SendToUser(ctx context.Context, userID int64, msg Message) (Res
 	if IsRedKind(msg.Kind) {
 		urgency = wp.UrgencyHigh
 	}
+	topic := sanitizeTopic(msg.Topic)
 	conc := s.maxConc
 	if conc <= 0 {
 		conc = DefaultMaxConcurrency
@@ -295,7 +303,7 @@ func (s *Sender) SendToUser(ctx context.Context, userID int64, msg Message) (Res
 		go func(sub store.PushSubscription) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			status, sendErr := s.sendOne(ctx, sub, payload, urgency)
+			status, sendErr := s.sendOne(ctx, sub, payload, urgency, topic)
 			mu.Lock()
 			defer mu.Unlock()
 			switch status {
@@ -315,6 +323,34 @@ func (s *Sender) SendToUser(ctx context.Context, userID int64, msg Message) (Res
 	return res, errors.Join(errs...)
 }
 
+// sanitizeTopic maps raw onto the RFC 8030 Topic alphabet ([A-Za-z0-9_-],
+// max 32 octets) so push services accept it. Returns "" when raw is empty or
+// has no alphanumeric characters.
+func sanitizeTopic(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	var b strings.Builder
+	hasAlnum := false
+	for i := 0; i < len(raw) && b.Len() < 32; i++ {
+		c := raw[i]
+		switch {
+		case (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'):
+			hasAlnum = true
+			b.WriteByte(c)
+		case c == '-' || c == '_':
+			b.WriteByte(c)
+		default:
+			b.WriteByte('-')
+		}
+	}
+	if !hasAlnum {
+		return ""
+	}
+	return b.String()
+}
+
 type sendStatus int
 
 const (
@@ -323,7 +359,7 @@ const (
 	statusPruned
 )
 
-func (s *Sender) sendOne(ctx context.Context, sub store.PushSubscription, payload []byte, urgency wp.Urgency) (sendStatus, error) {
+func (s *Sender) sendOne(ctx context.Context, sub store.PushSubscription, payload []byte, urgency wp.Urgency, topic string) (sendStatus, error) {
 	reqCtx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
 
@@ -338,6 +374,7 @@ func (s *Sender) sendOne(ctx context.Context, sub store.PushSubscription, payloa
 	}, &wp.Options{
 		HTTPClient:      s.client,
 		Subscriber:      s.subscriber,
+		Topic:           topic,
 		TTL:             int(s.ttl.Seconds()),
 		Urgency:         urgency,
 		VAPIDPublicKey:  s.keys.Public,

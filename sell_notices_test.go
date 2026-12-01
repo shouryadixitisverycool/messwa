@@ -303,3 +303,263 @@ func TestSellNoticesReminders(t *testing.T) {
 		t.Fatalf("got reminder while sell.nudge=false: %+v", got)
 	}
 }
+
+func TestSellNoticesLiveCard(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(filepath.Join(t.TempDir(), "live.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	cfg := config.Default()
+	cfg.Sell.Nudge = false
+	loc := cfg.Location()
+	now := time.Now().In(loc).Truncate(time.Second)
+	srv := mcpserver.New(cfg, st, nil)
+	srv.SetClock(func() time.Time { return now })
+	sn := &sellNotices{
+		userID: 1,
+		srv:    srv,
+		st:     st,
+		user: func(context.Context) (*accounts.User, error) {
+			return &accounts.User{ID: 1, Role: accounts.Admin, Status: accounts.Active}, nil
+		},
+		finder: &fakeReminderFinder{},
+		log:    slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}
+	card := func() *notify.Notice {
+		t.Helper()
+		got, err := sn.Notices(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out *notify.Notice
+		for i := range got {
+			if strings.HasPrefix(got[i].ID, "live:") {
+				if out != nil {
+					t.Fatalf("two live cards: %+v", got)
+				}
+				out = &got[i]
+			}
+		}
+		return out
+	}
+
+	today := now.Format("2006-01-02")
+	id, err := st.CreateSellTask(ctx, store.SellTask{Date: today, Meal: "lunch", Mess: "kadamba", MinPaise: 3500, MaxPaise: 4500, CreatedAt: now, EndsAt: now.Add(3 * time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A friend's meal never gets a card.
+	if _, err := st.CreateSellTask(ctx, store.SellTask{Date: today, Meal: "dinner#f1", MinPaise: 3000, MaxPaise: 4000, CreatedAt: now, EndsAt: now.Add(8 * time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	if c := card(); c != nil {
+		t.Fatalf("card before anything was posted: %+v", c)
+	}
+
+	for i, g := range []string{"g1@g.us", "g2@g.us"} {
+		oid := "o" + strings.Repeat("x", i+1)
+		if err := st.ClaimOfferPost(ctx, id, g, oid, 0, now); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.SetOfferState(ctx, id, oid, store.OfferPosted); err != nil {
+			t.Fatal(err)
+		}
+	}
+	posted := card()
+	if posted == nil || posted.Tag != notify.LiveTag(id) || posted.Quiet || posted.Body != "Kadamba lunch · asking ₹45 in 2 groups" {
+		t.Fatalf("posted card = %+v", posted)
+	}
+
+	a, b, cPeer := "919876543210@s.whatsapp.net", "919800001111@s.whatsapp.net", "919800002222@s.whatsapp.net"
+	for _, p := range []string{a, b, cPeer} {
+		if _, err := st.AddSellTaskBuyer(ctx, id, p, "", now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.RecordBuyerOffer(ctx, id, a, 4200); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordBuyerOffer(ctx, id, b, 3800); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordBuyerOffer(ctx, id, cPeer, 4500); err != nil {
+		t.Fatal(err)
+	}
+	// A pooled buyer moved to another task does not count here.
+	if ok, err := st.MoveSellTaskBuyerFrom(ctx, id, cPeer, []string{store.BuyerQueued}, store.BuyerMoved); err != nil || !ok {
+		t.Fatalf("move buyer: %v %v", ok, err)
+	}
+	hag := card()
+	if hag == nil || hag.Tag != posted.Tag || hag.ID == posted.ID || hag.Body != "Best ₹42 from +919876543210 · 2 buyers" {
+		t.Fatalf("haggling card = %+v", hag)
+	}
+
+	// Dropping one buyer without changing best still produces a new haggling ID.
+	if ok, err := st.MoveSellTaskBuyerFrom(ctx, id, b, []string{store.BuyerQueued}, store.BuyerPassed); err != nil || !ok {
+		t.Fatalf("pass buyer: %v %v", ok, err)
+	}
+	hagOne := card()
+	if hagOne == nil || hagOne.ID == hag.ID || hagOne.Body != "Best ₹42 from +919876543210" {
+		t.Fatalf("after drop-out = %+v (was %+v)", hagOne, hag)
+	}
+	if ok, err := st.MoveSellTaskBuyerFrom(ctx, id, b, []string{store.BuyerPassed}, store.BuyerQueued); err != nil || !ok {
+		t.Fatalf("restore buyer: %v %v", ok, err)
+	}
+
+	until := now.Add(5 * time.Minute)
+	if ok, err := st.MoveSellTaskBuyer(ctx, id, a, store.BuyerQueued, store.BuyerOffered, "42.00", until); err != nil || !ok {
+		t.Fatalf("offer buyer: %v %v", ok, err)
+	}
+	pay := card()
+	if pay == nil || pay.Tag != posted.Tag || pay.Body != "+919876543210 is paying, by "+until.Format("3:04pm") || pay.Until.Unix() != until.Unix() {
+		t.Fatalf("paying card = %+v", pay)
+	}
+
+	// Once PayUntil has elapsed, the lapsed payer is excluded even before
+	// sell_task transitions them to timed_out.
+	savedNow := now
+	now = until
+	lapsed := card()
+	if lapsed == nil || !strings.Contains(lapsed.ID, "haggling") || lapsed.Body != "Best ₹38 from +919800001111" {
+		t.Fatalf("lapsed payer card = %+v", lapsed)
+	}
+	now = savedNow
+
+	// The payer runs out of time: the card goes back to haggling under a
+	// new ID, so it is sent again rather than counted as already sent.
+	if ok, err := st.MoveSellTaskBuyer(ctx, id, a, store.BuyerOffered, store.BuyerQueued, "", time.Time{}); err != nil || !ok {
+		t.Fatalf("requeue buyer: %v %v", ok, err)
+	}
+	again := card()
+	if again == nil || !strings.Contains(again.ID, "haggling") || again.ID == hag.ID {
+		t.Fatalf("haggling again = %+v (first %q)", again, hag.ID)
+	}
+
+	// If every buyer passes, falling back to posted redraws quietly.
+	for _, p := range []string{a, b} {
+		if ok, err := st.MoveSellTaskBuyerFrom(ctx, id, p, []string{store.BuyerQueued}, store.BuyerPassed); err != nil || !ok {
+			t.Fatalf("pass %s: %v %v", p, ok, err)
+		}
+	}
+	backToPosted := card()
+	if backToPosted == nil || !strings.Contains(backToPosted.ID, "posted") || !backToPosted.Quiet || backToPosted.ID == posted.ID {
+		t.Fatalf("fallback posted = %+v", backToPosted)
+	}
+	for _, p := range []string{a, b} {
+		if ok, err := st.MoveSellTaskBuyerFrom(ctx, id, p, []string{store.BuyerPassed}, store.BuyerQueued); err != nil || !ok {
+			t.Fatalf("unpass %s: %v %v", p, ok, err)
+		}
+	}
+
+	// The sale goes through while the task still reads as running: no
+	// step may follow, or it would redraw the sold card.
+	if ok, err := st.MoveSellTaskBuyerFrom(ctx, id, b, []string{store.BuyerQueued}, store.BuyerBought); err != nil || !ok {
+		t.Fatalf("buyer bought: %v %v", ok, err)
+	}
+	if c := card(); c != nil {
+		t.Fatalf("card after the buyer bought: %+v", c)
+	}
+	if ok, err := st.MoveSellTaskBuyerFrom(ctx, id, b, []string{store.BuyerBought}, store.BuyerQueued); err != nil || !ok {
+		t.Fatalf("undo bought: %v %v", ok, err)
+	}
+
+	if ok, err := st.EndSellTask(ctx, id, store.TaskExpired, "", now.Add(-time.Minute)); err != nil || !ok {
+		t.Fatalf("expire: %v %v", ok, err)
+	}
+	exp := card()
+	if exp == nil || exp.Quiet || exp.Tag != posted.Tag || exp.Body != "Kadamba lunch ended unsold, best offer ₹42" {
+		t.Fatalf("expired card = %+v", exp)
+	}
+
+	// Sales off in alerts.kinds turns the live card off too.
+	cfg.Alerts.Kinds = []string{"refund"}
+	if c := card(); c != nil {
+		t.Fatalf("card with sales off: %+v", c)
+	}
+}
+
+func TestSellNoticesLiveCardEdgeCases(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(filepath.Join(t.TempDir(), "edge.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	cfg := config.Default()
+	cfg.Sell.Nudge = false
+	now := time.Now().In(cfg.Location()).Truncate(time.Second)
+	srv := mcpserver.New(cfg, st, nil)
+	srv.SetClock(func() time.Time { return now })
+	sn := &sellNotices{
+		userID: 1,
+		srv:    srv,
+		st:     st,
+		user: func(context.Context) (*accounts.User, error) {
+			return &accounts.User{ID: 1, Role: accounts.Admin, Status: accounts.Active}, nil
+		},
+		finder: &fakeReminderFinder{},
+		log:    slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}
+	today := now.Format("2006-01-02")
+
+	// Expired task that never posted and never had a buyer gets no card.
+	unposted, err := st.CreateSellTask(ctx, store.SellTask{Date: today, Meal: "breakfast", MinPaise: 2000, MaxPaise: 3000, CreatedAt: now.Add(-time.Hour), EndsAt: now.Add(-time.Minute)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := st.EndSellTask(ctx, unposted, store.TaskExpired, "", now.Add(-time.Minute)); err != nil || !ok {
+		t.Fatalf("expire unposted: %v %v", ok, err)
+	}
+
+	// Task created >24h before expiring (e.g. scheduled the day before) still emits expired.
+	old, err := st.CreateSellTask(ctx, store.SellTask{Date: today, Meal: "lunch", Mess: "kadamba", MinPaise: 3000, MaxPaise: 4000, CreatedAt: now.Add(-30 * time.Hour), EndsAt: now.Add(-time.Minute)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ClaimOfferPost(ctx, old, "g1@g.us", "o-old", 0, now.Add(-2*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetOfferState(ctx, old, "o-old", store.OfferPosted); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := st.EndSellTask(ctx, old, store.TaskExpired, "", now.Add(-time.Minute)); err != nil || !ok {
+		t.Fatalf("expire old: %v %v", ok, err)
+	}
+
+	// Extra meal keeps its full slot in the card URL.
+	extraID, err := st.CreateSellTask(ctx, store.SellTask{Date: today, Meal: "dinner#e1", Extra: "Paneer Tikka", MinPaise: 4000, MaxPaise: 5000, CreatedAt: now, EndsAt: now.Add(2 * time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ClaimOfferPost(ctx, extraID, "g1@g.us", "o-ex", 0, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetOfferState(ctx, extraID, "o-ex", store.OfferPosted); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := sn.Notices(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byTag := map[string]notify.Notice{}
+	for _, n := range got {
+		if strings.HasPrefix(n.ID, "live:") {
+			byTag[n.Tag] = n
+		}
+	}
+	if _, ok := byTag[notify.LiveTag(unposted)]; ok {
+		t.Fatalf("unposted expired task emitted card: %+v", byTag[notify.LiveTag(unposted)])
+	}
+	if n, ok := byTag[notify.LiveTag(old)]; !ok || !strings.Contains(n.ID, "expired") {
+		t.Fatalf("old expired task missing card: %+v", byTag)
+	}
+	wantURL := "sales.html#sell=" + today + "%7Cdinner%23e1"
+	if n, ok := byTag[notify.LiveTag(extraID)]; !ok || n.URL != wantURL {
+		t.Fatalf("extra task card = %+v, want URL %q", n, wantURL)
+	}
+}

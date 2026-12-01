@@ -62,6 +62,18 @@ test('the favicon gets a red dot', () => {
   assert.match(out, /<path d="M0 0"\/><circle [^>]+fill="#ff4d3d"[^>]*\/><\/svg>$/);
 });
 
+test('a silent push redraws its card without a sound', () => {
+  const o = 'https://messwa.test/';
+  const loud = pushView({ title: 'Lunch sold!', tag: 'sale:7' }, o).options;
+  assert.equal(loud.renotify, true);
+  assert.equal(loud.silent, false);
+  const quiet = pushView({ title: 'Bidding war', tag: 'sale:7', silent: true }, o).options;
+  assert.equal(quiet.tag, 'sale:7');
+  assert.equal(quiet.renotify, false);
+  assert.equal(quiet.silent, true);
+  assert.equal(pushView({ silent: 'yes' }, o).options.silent, false);
+});
+
 test('a push opens only this dashboard', () => {
   const o = 'https://messwa.test/';
   const v = pushView({ title: 'Refund', body: 'Lunch', tag: 'refund-1', url: '#attn-refund-1', badge: 2, id: 'refund-1' }, o);

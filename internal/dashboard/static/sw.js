@@ -5,9 +5,10 @@
 // and the static cache headers work exactly as they do without it.
 
 // pushView turns a push payload into what showNotification takes. The
-// server sends {title, body, tag, url, badge, id}. url is relative to the
-// dashboard (base, the worker's scope) and must stay inside it; anything
-// else opens the home page.
+// server sends {title, body, tag, url, badge, id, silent}. url is relative
+// to the dashboard (base, the worker's scope) and must stay inside it;
+// anything else opens the home page. silent redraws the notification on
+// the same tag without a sound, as a sale's live card does between steps.
 function pushView(m, base) {
   m = m && typeof m === 'object' ? m : {};
   const home = new URL('./', base);
@@ -24,7 +25,8 @@ function pushView(m, base) {
       tag: String(m.tag || m.id || 'messwa'),
       icon: 'icon-192.png',
       badge: 'badge-96.png',
-      renotify: true,
+      renotify: m.silent !== true,
+      silent: m.silent === true,
       data: { url },
     },
     badge,

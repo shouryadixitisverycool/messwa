@@ -20,13 +20,19 @@ const (
 // Notice is one standalone push, such as a sell reminder or a sale.
 type Notice struct {
 	ID    string // stable per event; a notice goes out once per ID
-	Kind  string // KindSellReminder or KindSold
+	Kind  string // KindSellReminder or KindSold; a sale's live card is KindSold too
 	Title string
 	Body  string
 	URL   string // relative to the dashboard
 	// Until is when the notice stops being worth sending. A notice held
 	// back by quiet hours past Until is dropped. Zero never expires.
 	Until time.Time
+	// Tag is the browser notification it replaces; ID when empty. A sale's
+	// live card keeps one tag across its steps, so each step redraws the
+	// same notification instead of adding one.
+	Tag string
+	// Quiet redraws without sound or vibration.
+	Quiet bool
 }
 
 // NoticeSender is an optional interface a Channel implements to carry

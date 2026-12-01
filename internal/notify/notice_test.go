@@ -459,7 +459,16 @@ func TestWebPushChannelNoticeReadyAndSendNotice(t *testing.T) {
 	if len(msgs) != 1 {
 		t.Fatalf("sent %d, want 1", len(msgs))
 	}
-	if msgs[0].msg.URL != "./" || msgs[0].msg.Badge != 5 || msgs[0].msg.Tag != "n1" {
-		t.Fatalf("SendNotice msg = %+v, want url=./ badge=5 tag=n1", msgs[0].msg)
+	if msgs[0].msg.URL != "./" || msgs[0].msg.Badge != 5 || msgs[0].msg.Tag != "n1" || msgs[0].msg.Topic != "" || msgs[0].msg.Silent {
+		t.Fatalf("SendNotice msg = %+v, want url=./ badge=5 tag=n1 no topic and a sound", msgs[0].msg)
+	}
+
+	// A live card's step keeps the sale's tag, sets Topic for push collapsing, and redraws quietly.
+	if err := ch.SendNotice(ctx, 7, Notice{ID: "live:3|haggling", Tag: "sale:3", Quiet: true, Kind: KindSold, Title: "Bidding war"}); err != nil {
+		t.Fatal(err)
+	}
+	msgs = sender.messages()
+	if last := msgs[len(msgs)-1].msg; last.Tag != "sale:3" || last.Topic != "sale:3" || !last.Silent || last.ID != "live:3|haggling" {
+		t.Fatalf("live step msg = %+v", last)
 	}
 }

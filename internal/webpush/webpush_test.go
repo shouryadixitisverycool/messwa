@@ -659,3 +659,37 @@ func TestSendAllGoneReturnsErrNoDevices(t *testing.T) {
 		t.Fatalf("none left: err = %v, want ErrNoDevices", err)
 	}
 }
+
+func TestSendTopicHeader(t *testing.T) {
+	ctx := context.Background()
+	st := openTestStore(t)
+	var topics []string
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		topics = append(topics, r.Header.Get("Topic"))
+		w.WriteHeader(http.StatusCreated)
+	}))
+	defer ts.Close()
+	s, err := New(ctx, config.Push{Subject: "mailto:alerts@messwa.example"}, st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bk := newBrowserKeys(t)
+	if err := st.UpsertPushSubscription(ctx, store.PushSubscription{UserID: 1, Endpoint: ts.URL + "/sub", P256dh: bk.p256dh, Auth: bk.auth64}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Send(ctx, 1, Message{Title: "No topic", Tag: "n1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Send(ctx, 1, Message{Title: "Live step", Tag: "sale:7", Topic: "sale:7"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(topics) != 2 || topics[0] != "" || topics[1] != "sale-7" {
+		t.Fatalf("topics = %q, want [\"\" \"sale-7\"]", topics)
+	}
+	if got := sanitizeTopic(strings.Repeat("a", 40)); len(got) != 32 {
+		t.Fatalf("long topic len = %d, want 32", len(got))
+	}
+	if got := sanitizeTopic(":::"); got != "" {
+		t.Fatalf("non-alnum topic = %q, want empty", got)
+	}
+}

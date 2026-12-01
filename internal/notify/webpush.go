@@ -135,14 +135,20 @@ func (c *WebPushChannel) SendNotice(ctx context.Context, userID int64, n Notice)
 	if url == "" {
 		url = "./"
 	}
+	tag := n.Tag
+	if tag == "" {
+		tag = n.ID
+	}
 	return noDevices(c.sender.Send(ctx, userID, webpush.Message{
-		Title: cleanLine(n.Title),
-		Body:  cleanLine(n.Body),
-		Tag:   n.ID,
-		URL:   url,
-		Badge: c.currentBadge(ctx),
-		ID:    n.ID,
-		Kind:  n.Kind,
+		Title:  cleanLine(n.Title),
+		Body:   cleanLine(n.Body),
+		Tag:    tag,
+		Topic:  n.Tag,
+		Silent: n.Quiet,
+		URL:    url,
+		Badge:  c.currentBadge(ctx),
+		ID:     n.ID,
+		Kind:   n.Kind,
 	}))
 }
 

@@ -37,6 +37,10 @@ type sellNotices struct {
 	st     interface {
 		AlertDeliveriesForItems(ctx context.Context, userID int64, channel string, itemIDs []string) (map[string]store.AlertDelivery, error)
 		SentDeliveriesSince(ctx context.Context, since time.Time) ([]store.DeliveryRecord, error)
+		SellTasks(ctx context.Context, since time.Time) ([]store.SellTask, error)
+		SellTaskBuyers(ctx context.Context, id int64) ([]store.SellBuyer, error)
+		SellTaskOffers(ctx context.Context, id int64) ([]store.SellOffer, error)
+		PeerName(ctx context.Context, jids ...string) string
 	}
 	user   func(ctx context.Context) (*accounts.User, error)
 	finder reminderFinder
@@ -83,6 +87,24 @@ func (s *sellNotices) Notices(ctx context.Context) ([]notify.Notice, error) {
 			return nil, err
 		}
 		out = append(out, sold...)
+		cards, err := s.liveCards(ctx, now)
+		if err != nil {
+			return nil, err
+		}
+		// Once a sale is in, its card says sold. A task can still read as
+		// running for a moment after the sale, and a step sent then would
+		// redraw the sold card on the same tag.
+		done := map[string]bool{}
+		for _, n := range sold {
+			if n.Tag != "" {
+				done[n.Tag] = true
+			}
+		}
+		for _, c := range cards {
+			if !done[c.Tag] {
+				out = append(out, c)
+			}
+		}
 	}
 	if live.Sell.Nudge && live.Alerts.AllowsKind(notify.KindSellReminder) {
 		out = append(out, s.reminders(ctx, u, now)...)
@@ -125,6 +147,7 @@ func soldSale(d store.DeliveryRecord, extra bool) notify.Sale {
 		Buyer:      d.BuyerName,
 		SentAt:     d.SentAt,
 		Unverified: d.PaymentKind == store.PaidByImage,
+		TaskID:     d.TaskID,
 	}
 	if extra {
 		sl.Extra = d.Extra
@@ -148,6 +171,177 @@ func buyerPhone(jids ...string) string {
 		}
 	}
 	return ""
+}
+
+// liveCards words the current step of each of your running sales, and of
+// each that expired in the last little while. Every step of one sale shares
+// a notification tag, so the phone shows one card that moves along; the
+// sale itself comes from sold on the same tag.
+func (s *sellNotices) liveCards(ctx context.Context, now time.Time) ([]notify.Notice, error) {
+	// Pass zero since so a task created >24h before expiring (for example
+	// scheduled the previous day) still emits its expired card.
+	ts, err := s.st.SellTasks(ctx, time.Time{})
+	if err != nil {
+		return nil, err
+	}
+	live := s.srv.Config().Live()
+	var out []notify.Notice
+	for _, t := range ts {
+		extra := store.IsExtraSlot(t.Meal) || t.Extra != ""
+		if live.HiddenMeal(t.Meal) || (!extra && strings.Contains(t.Meal, "#")) {
+			continue // a friend's meal
+		}
+		var ended bool
+		switch t.State {
+		case store.TaskActive:
+		case store.TaskExpired:
+			ended = true
+			if t.EndedAt.IsZero() || now.Sub(t.EndedAt) >= notify.SoldFreshFor {
+				continue
+			}
+		default:
+			continue
+		}
+		c, ok, err := s.liveCard(ctx, t, ended, now)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			out = append(out, notify.LiveSaleNotice(c))
+		}
+	}
+	return out, nil
+}
+
+// liveCard reads where one task stands. A task with no buyers and no post
+// up yet has no card.
+func (s *sellNotices) liveCard(ctx context.Context, t store.SellTask, ended bool, now time.Time) (notify.LiveSale, bool, error) {
+	c := notify.LiveSale{
+		TaskID: t.ID,
+		Date:   t.Date,
+		Meal:   store.BaseMeal(t.Meal),
+		Slot:   t.Meal,
+		Mess:   t.Mess,
+		Ask:    float64(t.MaxPaise) / 100,
+		Ends:   t.EndsAt,
+	}
+	if t.Extra != "" || store.IsExtraSlot(t.Meal) {
+		c.Extra = t.Extra
+		if c.Extra == "" {
+			c.Extra = "extra"
+		}
+	}
+	buyers, err := s.st.SellTaskBuyers(ctx, t.ID)
+	if err != nil {
+		return c, false, err
+	}
+	var payer *store.SellBuyer
+	var best, lastPay int64
+	var bestFrom *store.SellBuyer
+	for i := range buyers {
+		b := &buyers[i]
+		if b.State == store.BuyerBought {
+			return c, false, nil // sold; the sold notice has the card now
+		}
+		if !b.PayUntil.IsZero() && b.PayUntil.Unix() > lastPay {
+			lastPay = b.PayUntil.Unix()
+		}
+		if b.Muted || buyerGone(b.State) {
+			continue
+		}
+		if b.State == store.BuyerOffered && !b.PayUntil.IsZero() && !b.PayUntil.After(now) {
+			continue // payment window elapsed; waiting on sell_task to mark timed out
+		}
+		c.Buyers++
+		if b.State == store.BuyerOffered && b.PayUntil.After(now) && (payer == nil || b.PayUntil.After(payer.PayUntil)) {
+			payer = b
+		}
+		offer := b.LastOffer
+		if p, err := store.ParsePaise(b.Agreed); err == nil && p > offer {
+			offer = p
+		}
+		if offer > best {
+			best, bestFrom = offer, b
+		}
+	}
+	c.HadBuyers = len(buyers) > 0
+	// MoveSellTaskBuyer preserves pay_until on requeue, so lastPay advances
+	// across payment-timeout rounds; including c.Buyers updates the card when
+	// a buyer drops out without changing best.
+	c.Round = strconv.Itoa(len(buyers)) + "." + strconv.Itoa(c.Buyers) + "." + strconv.FormatInt(lastPay, 10)
+	c.Best = float64(best) / 100
+	if bestFrom != nil {
+		c.BestFrom = s.buyerLabel(ctx, bestFrom)
+	}
+	switch {
+	case ended:
+		if len(buyers) == 0 {
+			offers, err := s.st.SellTaskOffers(ctx, t.ID)
+			if err != nil {
+				return c, false, err
+			}
+			posted := false
+			for _, o := range offers {
+				if o.State == store.OfferPosted {
+					posted = true
+					break
+				}
+			}
+			if !posted {
+				return c, false, nil // never posted and never had a buyer
+			}
+		}
+		c.Step = notify.LiveExpired
+		c.Ends = t.EndedAt
+	case payer != nil:
+		c.Step = notify.LivePaying
+		p, _ := store.ParsePaise(payer.Amount)
+		c.Paying = float64(p) / 100
+		c.Payer = s.buyerLabel(ctx, payer)
+		c.PayUntil = payer.PayUntil
+	case c.Buyers > 0:
+		c.Step = notify.LiveHaggling
+	default:
+		offers, err := s.st.SellTaskOffers(ctx, t.ID)
+		if err != nil {
+			return c, false, err
+		}
+		groups := map[string]bool{}
+		for _, o := range offers {
+			if o.State == store.OfferPosted && o.RevokedAt.IsZero() {
+				groups[o.Group] = true
+			}
+		}
+		if len(groups) == 0 {
+			return c, false, nil
+		}
+		c.Step, c.Groups = notify.LivePosted, len(groups)
+	}
+	if loc := s.srv.Config().Location(); loc != nil {
+		c.PayUntil = c.PayUntil.In(loc)
+	}
+	return c, true, nil
+}
+
+// buyerGone reports a buyer who is out of the running.
+func buyerGone(state string) bool {
+	switch state {
+	case store.BuyerPassed, store.BuyerTimedOut, store.BuyerSkipped, store.BuyerToldSold, store.BuyerBought, store.BuyerMoved:
+		return true
+	}
+	return false
+}
+
+// buyerLabel is the name you gave a buyer, their WhatsApp name, or their
+// number.
+func (s *sellNotices) buyerLabel(ctx context.Context, b *store.SellBuyer) string {
+	if n := strings.TrimSpace(b.Name); n != "" {
+		return n
+	}
+	if n := s.st.PeerName(ctx, b.Peer, b.Alt); n != "" {
+		return n
+	}
+	return buyerPhone(b.Peer, b.Alt)
 }
 
 // reminders words the meals due a reminder now: from SellReminderLead
