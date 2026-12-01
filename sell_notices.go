@@ -28,6 +28,12 @@ type reminderFinder interface {
 	Find(ctx context.Context, u *accounts.User, due map[string]bool) ([]notify.Reminder, error)
 }
 
+type liveCardState struct {
+	fp    string // base ID (step + visible card hash)
+	id    string // delivery ID handed to Dispatcher for this visit
+	quiet bool   // whether this visit redraws quietly
+}
+
 // sellNotices is one account's source of sell reminders and sold pushes for
 // its notify.Dispatcher. Sales come from the database on every poll;
 // reminders read the ledger only while a meal is in its reminder window.
@@ -38,6 +44,7 @@ type sellNotices struct {
 		AlertDeliveriesForItems(ctx context.Context, userID int64, channel string, itemIDs []string) (map[string]store.AlertDelivery, error)
 		SentDeliveriesSince(ctx context.Context, since time.Time) ([]store.DeliveryRecord, error)
 		SellTasks(ctx context.Context, since time.Time) ([]store.SellTask, error)
+		SellTaskPool(ctx context.Context, id int64) ([]store.SellTask, error)
 		SellTaskBuyers(ctx context.Context, id int64) ([]store.SellBuyer, error)
 		SellTaskOffers(ctx context.Context, id int64) ([]store.SellOffer, error)
 		PeerName(ctx context.Context, jids ...string) string
@@ -50,7 +57,8 @@ type sellNotices struct {
 	found    []notify.Reminder
 	foundAt  time.Time
 	foundErr bool
-	covered  map[string]bool // meals due when found was read
+	covered  map[string]bool         // meals due when found was read
+	liveSeen map[int64]liveCardState // last live card per task for revisioning
 }
 
 func newSellNotices(id int64, srv *mcpserver.Server, st *store.Store, acc *accounts.Accounts, log *slog.Logger) *sellNotices {
@@ -186,6 +194,7 @@ func (s *sellNotices) liveCards(ctx context.Context, now time.Time) ([]notify.No
 	}
 	live := s.srv.Config().Live()
 	var out []notify.Notice
+	seen := map[int64]bool{}
 	for _, t := range ts {
 		extra := store.IsExtraSlot(t.Meal) || t.Extra != ""
 		if live.HiddenMeal(t.Meal) || (!extra && strings.Contains(t.Meal, "#")) {
@@ -206,9 +215,121 @@ func (s *sellNotices) liveCards(ctx context.Context, now time.Time) ([]notify.No
 		if err != nil {
 			return nil, err
 		}
-		if ok {
-			out = append(out, notify.LiveSaleNotice(c))
+		if !ok {
+			continue
 		}
+		seen[t.ID] = true
+		n, err := s.resolveLiveCard(ctx, t.ID, c)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	s.mu.Lock()
+	for id := range s.liveSeen {
+		if !seen[id] {
+			delete(s.liveSeen, id)
+		}
+	}
+	s.mu.Unlock()
+	return out, nil
+}
+
+// resolveLiveCard turns c into a Notice with a delivery ID that stays stable
+// while the card is unchanged, and gets a fresh unsent revision whenever the
+// card transitions to a different visible state (even if that state was sent
+// earlier, such as after ReviveSellTaskBuyer).
+func (s *sellNotices) resolveLiveCard(ctx context.Context, taskID int64, c notify.LiveSale) (notify.Notice, error) {
+	n := notify.LiveSaleNotice(c)
+	baseID := n.ID
+
+	s.mu.Lock()
+	prev, hasPrev := s.liveSeen[taskID]
+	s.mu.Unlock()
+
+	if hasPrev && prev.fp == baseID {
+		n.ID = prev.id
+		n.Quiet = prev.quiet
+		return n, nil
+	}
+	if hasPrev && c.Step == notify.LivePosted {
+		n.Quiet = true
+	}
+	id := baseID
+	if hasPrev {
+		var err error
+		id, err = s.unsentLiveID(ctx, baseID)
+		if err != nil {
+			return notify.Notice{}, err
+		}
+	}
+	n.ID = id
+	s.mu.Lock()
+	if s.liveSeen == nil {
+		s.liveSeen = map[int64]liveCardState{}
+	}
+	s.liveSeen[taskID] = liveCardState{fp: baseID, id: id, quiet: n.Quiet}
+	s.mu.Unlock()
+	return n, nil
+}
+
+// unsentLiveID returns baseID when it has not already been sent on Web Push,
+// or the first baseID|rN revision not yet marked AlertSent so revisiting an
+// earlier card state still passes noticeEligible.
+func (s *sellNotices) unsentLiveID(ctx context.Context, baseID string) (string, error) {
+	got, err := s.st.AlertDeliveriesForItems(ctx, s.userID, notify.ChannelWebPush, []string{baseID})
+	if err != nil {
+		return "", err
+	}
+	if rec, ok := got[baseID]; !ok || rec.Status != store.AlertSent {
+		return baseID, nil
+	}
+	const batch = 8
+	for start := 1; ; start += batch {
+		cands := make([]string, batch)
+		for i := range cands {
+			cands[i] = baseID + "|r" + strconv.Itoa(start+i)
+		}
+		got, err := s.st.AlertDeliveriesForItems(ctx, s.userID, notify.ChannelWebPush, cands)
+		if err != nil {
+			return "", err
+		}
+		for _, id := range cands {
+			if rec, ok := got[id]; !ok || rec.Status != store.AlertSent {
+				return id, nil
+			}
+		}
+	}
+}
+
+// taskOffers returns every offer carrying task t, including shared posts owned
+// by another task in t's pool run (such as when a friend's task leads the pool).
+func (s *sellNotices) taskOffers(ctx context.Context, t store.SellTask) ([]store.SellOffer, error) {
+	tasks := []store.SellTask{t}
+	if pooled(t) {
+		all, err := s.st.SellTaskPool(ctx, t.ID)
+		if err != nil {
+			return nil, err
+		}
+		p := poolView{}
+		for _, e := range all {
+			if !t.EndedAt.IsZero() && e.ID != t.ID && e.CreatedAt.After(t.EndedAt) {
+				continue
+			}
+			p.all = append(p.all, e)
+			if e.State == store.TaskActive {
+				p.active = append(p.active, e)
+			}
+		}
+		tasks = p.epoch(t.ID)
+	}
+	var out []store.SellOffer
+	for _, e := range tasks {
+		offers, err := s.st.SellTaskOffers(ctx, e.ID)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, offers...)
 	}
 	return out, nil
 }
@@ -236,15 +357,12 @@ func (s *sellNotices) liveCard(ctx context.Context, t store.SellTask, ended bool
 		return c, false, err
 	}
 	var payer *store.SellBuyer
-	var best, lastPay int64
+	var best int64
 	var bestFrom *store.SellBuyer
 	for i := range buyers {
 		b := &buyers[i]
 		if b.State == store.BuyerBought {
 			return c, false, nil // sold; the sold notice has the card now
-		}
-		if !b.PayUntil.IsZero() && b.PayUntil.Unix() > lastPay {
-			lastPay = b.PayUntil.Unix()
 		}
 		if b.Muted || buyerGone(b.State) {
 			continue
@@ -264,11 +382,7 @@ func (s *sellNotices) liveCard(ctx context.Context, t store.SellTask, ended bool
 			best, bestFrom = offer, b
 		}
 	}
-	c.HadBuyers = len(buyers) > 0
-	// MoveSellTaskBuyer preserves pay_until on requeue, so lastPay advances
-	// across payment-timeout rounds; including c.Buyers updates the card when
-	// a buyer drops out without changing best.
-	c.Round = strconv.Itoa(len(buyers)) + "." + strconv.Itoa(c.Buyers) + "." + strconv.FormatInt(lastPay, 10)
+	c.Redraw = len(buyers) > 0
 	c.Best = float64(best) / 100
 	if bestFrom != nil {
 		c.BestFrom = s.buyerLabel(ctx, bestFrom)
@@ -276,7 +390,7 @@ func (s *sellNotices) liveCard(ctx context.Context, t store.SellTask, ended bool
 	switch {
 	case ended:
 		if len(buyers) == 0 {
-			offers, err := s.st.SellTaskOffers(ctx, t.ID)
+			offers, err := s.taskOffers(ctx, t)
 			if err != nil {
 				return c, false, err
 			}
@@ -302,7 +416,7 @@ func (s *sellNotices) liveCard(ctx context.Context, t store.SellTask, ended bool
 	case c.Buyers > 0:
 		c.Step = notify.LiveHaggling
 	default:
-		offers, err := s.st.SellTaskOffers(ctx, t.ID)
+		offers, err := s.taskOffers(ctx, t)
 		if err != nil {
 			return c, false, err
 		}

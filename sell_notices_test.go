@@ -345,6 +345,12 @@ func TestSellNoticesLiveCard(t *testing.T) {
 		}
 		return out
 	}
+	markSent := func(n *notify.Notice) {
+		t.Helper()
+		if err := st.RecordAlertOutcome(ctx, 1, notify.ChannelWebPush, []string{n.ID}, store.AlertSent, "", time.Time{}, now); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	today := now.Format("2006-01-02")
 	id, err := st.CreateSellTask(ctx, store.SellTask{Date: today, Meal: "lunch", Mess: "kadamba", MinPaise: 3500, MaxPaise: 4500, CreatedAt: now, EndsAt: now.Add(3 * time.Hour)})
@@ -359,19 +365,46 @@ func TestSellNoticesLiveCard(t *testing.T) {
 		t.Fatalf("card before anything was posted: %+v", c)
 	}
 
-	for i, g := range []string{"g1@g.us", "g2@g.us"} {
-		oid := "o" + strings.Repeat("x", i+1)
-		if err := st.ClaimOfferPost(ctx, id, g, oid, 0, now); err != nil {
-			t.Fatal(err)
-		}
-		if err := st.SetOfferState(ctx, id, oid, store.OfferPosted); err != nil {
-			t.Fatal(err)
-		}
+	if err := st.ClaimOfferPost(ctx, id, "g1@g.us", "ox", 0, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetOfferState(ctx, id, "ox", store.OfferPosted); err != nil {
+		t.Fatal(err)
 	}
 	posted := card()
-	if posted == nil || posted.Tag != notify.LiveTag(id) || posted.Quiet || posted.Body != "Kadamba lunch · asking ₹45 in 2 groups" {
+	if posted == nil || posted.Tag != notify.LiveTag(id) || posted.Quiet || posted.Body != "Kadamba lunch · asking ₹45" {
 		t.Fatalf("posted card = %+v", posted)
 	}
+	markSent(posted)
+	// Repolling with no change keeps the exact same ID and quiet flag.
+	if same := card(); same == nil || same.ID != posted.ID || same.Quiet != posted.Quiet {
+		t.Fatalf("unchanged repoll = %+v, want %+v", same, posted)
+	}
+
+	// A second group finishing and a price edit both get quiet redraws.
+	if err := st.ClaimOfferPost(ctx, id, "g2@g.us", "oxx", 0, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetOfferState(ctx, id, "oxx", store.OfferPosted); err != nil {
+		t.Fatal(err)
+	}
+	posted2 := card()
+	if posted2 == nil || posted2.ID == posted.ID || !posted2.Quiet || posted2.Body != "Kadamba lunch · asking ₹45 in 2 groups" {
+		t.Fatalf("second group card = %+v", posted2)
+	}
+	markSent(posted2)
+	if _, err := st.SetSellTaskPrices(ctx, id, 3500, 4800); err != nil {
+		t.Fatalf("set prices: %v", err)
+	}
+	postedPrice := card()
+	if postedPrice == nil || postedPrice.ID == posted2.ID || !postedPrice.Quiet || postedPrice.Body != "Kadamba lunch · asking ₹48 in 2 groups" {
+		t.Fatalf("repriced posted card = %+v", postedPrice)
+	}
+	markSent(postedPrice)
+	if _, err := st.SetSellTaskPrices(ctx, id, 3500, 4500); err != nil {
+		t.Fatalf("restore prices: %v", err)
+	}
+	markSent(card())
 
 	a, b, cPeer := "919876543210@s.whatsapp.net", "919800001111@s.whatsapp.net", "919800002222@s.whatsapp.net"
 	for _, p := range []string{a, b, cPeer} {
@@ -396,6 +429,7 @@ func TestSellNoticesLiveCard(t *testing.T) {
 	if hag == nil || hag.Tag != posted.Tag || hag.ID == posted.ID || hag.Body != "Best ₹42 from +919876543210 · 2 buyers" {
 		t.Fatalf("haggling card = %+v", hag)
 	}
+	markSent(hag)
 
 	// Dropping one buyer without changing best still produces a new haggling ID.
 	if ok, err := st.MoveSellTaskBuyerFrom(ctx, id, b, []string{store.BuyerQueued}, store.BuyerPassed); err != nil || !ok {
@@ -405,9 +439,37 @@ func TestSellNoticesLiveCard(t *testing.T) {
 	if hagOne == nil || hagOne.ID == hag.ID || hagOne.Body != "Best ₹42 from +919876543210" {
 		t.Fatalf("after drop-out = %+v (was %+v)", hagOne, hag)
 	}
+	markSent(hagOne)
+
+	// Buyer a times out (quiet fallback to posted), then revives with the exact
+	// same offer via ReviveSellTaskBuyer: must get a fresh revision ID so
+	// noticeEligible sends it rather than sticking on posted.
+	if ok, err := st.MoveSellTaskBuyerFrom(ctx, id, a, []string{store.BuyerQueued}, store.BuyerTimedOut); err != nil || !ok {
+		t.Fatalf("timeout buyer: %v %v", ok, err)
+	}
+	backAfterTimeout := card()
+	if backAfterTimeout == nil || !strings.Contains(backAfterTimeout.ID, "posted") || !backAfterTimeout.Quiet {
+		t.Fatalf("fallback posted after timeout = %+v", backAfterTimeout)
+	}
+	markSent(backAfterTimeout)
+	if ok, err := st.ReviveSellTaskBuyer(ctx, id, a); err != nil || !ok {
+		t.Fatalf("revive buyer: %v %v", ok, err)
+	}
+	revived := card()
+	if revived == nil || !strings.Contains(revived.ID, "haggling") || revived.ID == hagOne.ID || revived.Body != hagOne.Body {
+		t.Fatalf("revived haggling = %+v (earlier %+v)", revived, hagOne)
+	}
+	markSent(revived)
+	if same := card(); same == nil || same.ID != revived.ID {
+		t.Fatalf("revived repoll changed ID: %+v vs %+v", same, revived)
+	}
+	if ok, err := st.MoveSellTaskBuyerFrom(ctx, id, a, []string{store.BuyerNegotiating}, store.BuyerQueued); err != nil || !ok {
+		t.Fatalf("requeue a: %v %v", ok, err)
+	}
 	if ok, err := st.MoveSellTaskBuyerFrom(ctx, id, b, []string{store.BuyerPassed}, store.BuyerQueued); err != nil || !ok {
 		t.Fatalf("restore buyer: %v %v", ok, err)
 	}
+	markSent(card())
 
 	until := now.Add(5 * time.Minute)
 	if ok, err := st.MoveSellTaskBuyer(ctx, id, a, store.BuyerQueued, store.BuyerOffered, "42.00", until); err != nil || !ok {
@@ -417,6 +479,7 @@ func TestSellNoticesLiveCard(t *testing.T) {
 	if pay == nil || pay.Tag != posted.Tag || pay.Body != "+919876543210 is paying, by "+until.Format("3:04pm") || pay.Until.Unix() != until.Unix() {
 		t.Fatalf("paying card = %+v", pay)
 	}
+	markSent(pay)
 
 	// Once PayUntil has elapsed, the lapsed payer is excluded even before
 	// sell_task transitions them to timed_out.
@@ -426,10 +489,11 @@ func TestSellNoticesLiveCard(t *testing.T) {
 	if lapsed == nil || !strings.Contains(lapsed.ID, "haggling") || lapsed.Body != "Best ₹38 from +919800001111" {
 		t.Fatalf("lapsed payer card = %+v", lapsed)
 	}
+	markSent(lapsed)
 	now = savedNow
 
 	// The payer runs out of time: the card goes back to haggling under a
-	// new ID, so it is sent again rather than counted as already sent.
+	// fresh revision ID, so it is sent again rather than counted as already sent.
 	if ok, err := st.MoveSellTaskBuyer(ctx, id, a, store.BuyerOffered, store.BuyerQueued, "", time.Time{}); err != nil || !ok {
 		t.Fatalf("requeue buyer: %v %v", ok, err)
 	}
@@ -437,15 +501,16 @@ func TestSellNoticesLiveCard(t *testing.T) {
 	if again == nil || !strings.Contains(again.ID, "haggling") || again.ID == hag.ID {
 		t.Fatalf("haggling again = %+v (first %q)", again, hag.ID)
 	}
+	markSent(again)
 
-	// If every buyer passes, falling back to posted redraws quietly.
+	// If every buyer passes, falling back to posted redraws quietly with a fresh ID.
 	for _, p := range []string{a, b} {
 		if ok, err := st.MoveSellTaskBuyerFrom(ctx, id, p, []string{store.BuyerQueued}, store.BuyerPassed); err != nil || !ok {
 			t.Fatalf("pass %s: %v %v", p, ok, err)
 		}
 	}
 	backToPosted := card()
-	if backToPosted == nil || !strings.Contains(backToPosted.ID, "posted") || !backToPosted.Quiet || backToPosted.ID == posted.ID {
+	if backToPosted == nil || !strings.Contains(backToPosted.ID, "posted") || !backToPosted.Quiet || backToPosted.ID == posted.ID || backToPosted.ID == backAfterTimeout.ID {
 		t.Fatalf("fallback posted = %+v", backToPosted)
 	}
 	for _, p := range []string{a, b} {
@@ -561,5 +626,60 @@ func TestSellNoticesLiveCardEdgeCases(t *testing.T) {
 	wantURL := "sales.html#sell=" + today + "%7Cdinner%23e1"
 	if n, ok := byTag[notify.LiveTag(extraID)]; !ok || n.URL != wantURL {
 		t.Fatalf("extra task card = %+v, want URL %q", n, wantURL)
+	}
+
+	// Pooled follower task: a friend's task leads the pool and owns the group
+	// posts, so the seller's own meal gets its posted (and later expired) card
+	// from the pool's shared offers.
+	friendLeader, err := st.CreateSellTask(ctx, store.SellTask{Date: today, Meal: "snacks#f1", Mess: "palash", Diet: "veg", MinPaise: 2500, MaxPaise: 3500, CreatedAt: now.Add(-10 * time.Minute), EndsAt: now.Add(time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, g := range []string{"g1@g.us", "g2@g.us"} {
+		oid := "op" + strings.Repeat("x", i+1)
+		if err := st.ClaimOfferPost(ctx, friendLeader, g, oid, 0, now.Add(-9*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.SetOfferState(ctx, friendLeader, oid, store.OfferPosted); err != nil {
+			t.Fatal(err)
+		}
+	}
+	follower, err := st.CreateSellTask(ctx, store.SellTask{Date: today, Meal: "snacks", Mess: "palash", Diet: "veg", MinPaise: 2500, MaxPaise: 3500, CreatedAt: now.Add(-5 * time.Minute), EndsAt: now.Add(time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err = sn.Notices(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byTag = map[string]notify.Notice{}
+	for _, n := range got {
+		if strings.HasPrefix(n.ID, "live:") {
+			byTag[n.Tag] = n
+		}
+	}
+	if _, ok := byTag[notify.LiveTag(friendLeader)]; ok {
+		t.Fatalf("friend leader got a card: %+v", byTag[notify.LiveTag(friendLeader)])
+	}
+	if n, ok := byTag[notify.LiveTag(follower)]; !ok || n.Body != "Palash snacks · asking ₹35 in 2 groups" {
+		t.Fatalf("pooled follower posted card = %+v", n)
+	}
+	// When the follower expires without ever getting a buyer, it still emits
+	// expired because its pool had a posted offer.
+	if ok, err := st.EndSellTask(ctx, follower, store.TaskExpired, "", now.Add(-time.Minute)); err != nil || !ok {
+		t.Fatalf("expire follower: %v %v", ok, err)
+	}
+	got, err = sn.Notices(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var followerExp *notify.Notice
+	for i := range got {
+		if got[i].Tag == notify.LiveTag(follower) {
+			followerExp = &got[i]
+		}
+	}
+	if followerExp == nil || !strings.Contains(followerExp.ID, "expired") {
+		t.Fatalf("pooled follower expired card = %+v", followerExp)
 	}
 }

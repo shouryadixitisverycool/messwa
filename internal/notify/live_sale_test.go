@@ -11,23 +11,28 @@ func TestLiveSaleNoticeSteps(t *testing.T) {
 	base := LiveSale{TaskID: 7, Date: "2026-11-30", Meal: "lunch", Mess: "kadamba", Ask: 45, Ends: ends}
 
 	posted := base
-	posted.Step, posted.Groups, posted.Round = LivePosted, 3, "0.0.0"
+	posted.Step, posted.Groups = LivePosted, 1
 	p := LiveSaleNotice(posted)
 	if p.Tag != "sale:7" || p.Quiet || p.Kind != KindSold || p.Until != ends {
 		t.Fatalf("posted = %+v", p)
 	}
-	if p.Body != "Kadamba lunch · asking ₹45 in 3 groups" {
+	if p.Body != "Kadamba lunch · asking ₹45" {
 		t.Fatalf("posted body = %q", p.Body)
 	}
-	// Returning to posted after buyers clear out redraws quietly.
-	postedAgain := posted
-	postedAgain.HadBuyers, postedAgain.Round = true, "1.0.0"
-	if pa := LiveSaleNotice(postedAgain); !pa.Quiet || pa.ID == p.ID {
-		t.Fatalf("posted again = %+v", pa)
+	// Another group or a price change gets a new card ID.
+	postedMore := posted
+	postedMore.Groups, postedMore.Redraw = 3, true
+	if pm := LiveSaleNotice(postedMore); !pm.Quiet || pm.ID == p.ID || pm.Body != "Kadamba lunch · asking ₹45 in 3 groups" {
+		t.Fatalf("posted more groups = %+v", pm)
+	}
+	postedCheaper := posted
+	postedCheaper.Ask, postedCheaper.Redraw = 40, true
+	if pc := LiveSaleNotice(postedCheaper); !pc.Quiet || pc.ID == p.ID {
+		t.Fatalf("posted cheaper = %+v", pc)
 	}
 
 	hag := base
-	hag.Step, hag.Buyers, hag.Best, hag.BestFrom, hag.Round = LiveHaggling, 3, 42, "Aarav", "3.3.0"
+	hag.Step, hag.Buyers, hag.Best, hag.BestFrom = LiveHaggling, 3, 42, "Aarav"
 	h := LiveSaleNotice(hag)
 	if h.Body != "Best ₹42 from Aarav · 3 buyers" || h.Tag != "sale:7" || !h.Quiet {
 		t.Fatalf("haggling = %+v", h)
@@ -40,10 +45,10 @@ func TestLiveSaleNoticeSteps(t *testing.T) {
 	if h2 := LiveSaleNotice(hag); h2.ID == h.ID || h2.Tag != h.Tag || h2.Title != h.Title {
 		t.Fatalf("better offer = %+v, was %+v", h2, h)
 	}
-	// Back to the same offer after a payer timed out: a new round, sent again.
-	hag.Best, hag.Round = 42, "3.2.1764500000"
+	// A buyer dropping out without changing best gets a new ID.
+	hag.Best, hag.Buyers = 42, 2
 	if h3 := LiveSaleNotice(hag); h3.ID == h.ID {
-		t.Fatal("haggling again after a timeout kept its old ID")
+		t.Fatalf("buyer count change kept old ID: %+v", h3)
 	}
 
 	// An extra meal keeps its full slot in the dashboard URL.

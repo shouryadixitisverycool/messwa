@@ -2,7 +2,7 @@ package notify
 
 import (
 	"fmt"
-	"math"
+	"hash/fnv"
 	"net/url"
 	"strconv"
 	"time"
@@ -34,13 +34,10 @@ type LiveSale struct {
 	Payer    string  // paying: who; untrusted
 	PayUntil time.Time
 	Ends     time.Time // when the task stops; for expired, when it ended
-	// HadBuyers is true once the task has had at least one buyer, so returning
-	// to posted after buyers clear out redraws quietly instead of ringing again.
-	HadBuyers bool
-	// Round changes whenever the sale could step back to a card it showed
-	// before, such as haggling again after a payer ran out of time, so the
-	// step goes out again instead of counting as sent.
-	Round string
+	// Redraw is true when a posted card is updating an already-shown card
+	// (for example after buyers clear out, a price edit, or another group
+	// finishing), so it redraws quietly instead of ringing again.
+	Redraw bool
 }
 
 // LiveTag is the notification tag a sell task's card keeps for its whole
@@ -79,11 +76,8 @@ func LiveSaleNotice(s LiveSale) Notice {
 		Until: s.Ends,
 	}
 	stepKey := fmt.Sprintf("live:%d|%s", s.TaskID, s.Step)
-	id := stepKey
-	if s.Round != "" && (s.Step == LivePosted || s.Step == LiveHaggling) {
-		id += "|" + s.Round
-	}
 	var lines []string
+	var extraKey int64
 	switch s.Step {
 	case LivePosted:
 		lines = []string{
@@ -91,13 +85,12 @@ func LiveSaleNotice(s LiveSale) Notice {
 			capWord(what) + " is up for grabs",
 			"Your " + what + " is on the market",
 		}
-		n.Quiet = s.HadBuyers
+		n.Quiet = s.Redraw
 		n.Body = name + " · asking " + rupees(s.Ask)
 		if s.Groups > 1 {
 			n.Body += fmt.Sprintf(" in %d groups", s.Groups)
 		}
 	case LiveHaggling:
-		id += "|" + paiseKey(s.Best)
 		lines = []string{"Someone wants your " + what, "A buyer bit"}
 		if s.Buyers > 1 {
 			lines = []string{"Bidding war on your " + what, "They're lining up for your " + what}
@@ -112,13 +105,13 @@ func LiveSaleNotice(s LiveSale) Notice {
 			n.Body += fmt.Sprintf(" · %d buyers", s.Buyers)
 		}
 	case LivePaying:
-		id += "|" + paiseKey(s.Paying) + "|" + strconv.FormatInt(s.PayUntil.Unix(), 10)
 		amt := rupees(s.Paying)
 		lines = []string{amt + " is on its way", "Almost there: " + amt}
 		n.Body = buyerName(s.Payer) + " is paying"
 		if !s.PayUntil.IsZero() {
 			n.Body += ", by " + s.PayUntil.Format("3:04pm")
 			n.Until = s.PayUntil
+			extraKey = s.PayUntil.Unix()
 		}
 	case LiveExpired:
 		lines = []string{
@@ -135,11 +128,9 @@ func LiveSaleNotice(s LiveSale) Notice {
 	default:
 		return Notice{}
 	}
-	n.ID = id
 	n.Title = pickLine(lines, stepKey)
+	h := fnv.New64a()
+	fmt.Fprintf(h, "%s\x00%s\x00%s\x00%d", n.Title, n.Body, n.URL, extraKey)
+	n.ID = fmt.Sprintf("%s|%x", stepKey, h.Sum64())
 	return n
-}
-
-func paiseKey(rupees float64) string {
-	return strconv.FormatInt(int64(math.Round(rupees*100)), 10)
 }
