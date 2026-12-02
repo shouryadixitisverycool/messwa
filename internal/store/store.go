@@ -157,6 +157,9 @@ func Open(path string) (*Store, error) {
 		// Accounts made before self sign-up were all made by an admin.
 		{"users", "status TEXT NOT NULL DEFAULT 'active'"},
 		{"users", "status_at INTEGER"},
+		// Accounts from before the walkthrough have used the dashboard
+		// already, so they start with it done. AddUser writes 0.
+		{"users", "tour_done INTEGER NOT NULL DEFAULT 1"},
 		{"attention_resolved", "kind TEXT NOT NULL DEFAULT ''"},
 		{"attention_resolved", "resolved_at INTEGER NOT NULL DEFAULT 0"},
 	} {

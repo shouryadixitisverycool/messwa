@@ -56,6 +56,21 @@ html:has(body.has-shell) { scroll-padding-top: calc(var(--shell-h) + 8px); }
   background: var(--calm-bad); box-shadow: 0 0 0 2px var(--calm-bg);
 }
 
+/* ---------- help ---------- */
+
+/* The ? that starts the page's tour (tour.js). It sits just left of the
+   avatar, so it takes the auto margin that pushes them both right. */
+.shell-help {
+  display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; margin-left: auto;
+  border-radius: 50%; border: 1px solid var(--calm-line-2); background: none; cursor: pointer;
+  color: var(--calm-muted); font: var(--w-bold) var(--t-md)/1 var(--sans);
+  transition: color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-spring);
+}
+.shell-help[hidden] { display: none; }
+.shell-help:hover { color: var(--calm-text); border-color: var(--calm-muted); }
+.shell-help:active { transform: scale(.94); }
+.shell-help:not([hidden]) + .shell-me { margin-left: calc(var(--sp-2) - var(--sp-5)); }
+
 /* ---------- avatar menu ---------- */
 
 .shell-me { position: relative; flex: none; margin-left: auto; }
@@ -125,6 +140,7 @@ html:has(body.has-shell) { scroll-padding-top: calc(var(--shell-h) + 8px); }
   .shell { position: relative; background: none; border-bottom: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
   .shell-in { padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); gap: var(--sp-3); }
   .shell-name { display: none; }
+  .shell-help:not([hidden]) + .shell-me { margin-left: calc(var(--sp-2) - var(--sp-3)); }
   .shell-here { display: block; flex: 1; min-width: 0; font: var(--w-bold) var(--t-lg)/1 var(--sans); letter-spacing: -.01em; color: var(--calm-text); }
   /* The bar names the page here, so the h1 stays for screen readers only,
      and a head with nothing else in it takes no room. */

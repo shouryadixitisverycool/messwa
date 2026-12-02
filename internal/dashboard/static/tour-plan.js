@@ -1,0 +1,138 @@
+'use strict';
+
+// The walkthroughs' script: which stops each tour makes and where the card
+// goes. It touches no DOM, so tour_test.cjs runs it in node. tour.js draws
+// them.
+//
+// "welcome" runs once for a new account, starting on Home, and ends on the
+// ? button. Each other tour is a page's help, named by the page's
+// data-page, and the ? button in the top bar starts it.
+//
+// A stop:
+//   page    the data-page it runs on; the tour goes there first
+//   target  CSS selector; the first visible match gets the spotlight
+//   title, body
+//   needs   a selector that must match for body to fit; when it doesn't,
+//           the stop shows otherwise instead (still on target)
+//   empty   what to say, centred, when target isn't on screen. A stop
+//           without one is left out when its target isn't there.
+
+const LIVE_BODY = "Each running sale gets a card here. Buyers' offers sit on the price bar, and tapping a buyer opens the chat. Edit prices changes your range, Stop selling takes the offer down, and Sold · send QR finishes a sale paid some other way.";
+const LIVE_EMPTY = "When a meal is on sale, its card shows up here with every buyer's offer. That's where you open a buyer's chat, change the price or stop the sale.";
+const SELL_TAIL = 'set your lowest and highest price, then Start now, or Schedule it to go up just before the meal. The bot posts and haggles from your WhatsApp, so you can close this tab.';
+const NO_MEALS = `Today's meals show up here once you register them on the mess site. Tap one, ${SELL_TAIL}`;
+
+const TOURS = {
+  welcome: [
+    {
+      page: 'home', target: '#rail', title: 'Sell a meal',
+      body: `Tap one of today's meals, ${SELL_TAIL}`,
+      needs: '#railNodes button',
+      otherwise: NO_MEALS,
+      empty: NO_MEALS,
+    },
+    { page: 'home', target: '#liveSales', title: 'While it sells', body: LIVE_BODY, empty: LIVE_EMPTY },
+    {
+      page: 'money', target: '#jar', title: 'Your earnings',
+      body: "The jar fills with what you've earned this month, measured against your mess bill. Further down, tap a scheduled meal in the calendar to change its price or unschedule it.",
+    },
+    {
+      page: 'money', target: '#pills .mp-rule', title: 'Recurring rules',
+      body: 'Sell the same meals every week, like every weekday lunch. A rule schedules each one for you.',
+      empty: 'Recurring rules sell the same meals every week, like every weekday lunch. Add one from the + Rule button on this page.',
+    },
+    {
+      page: 'money', target: '.shell-help', title: 'Help on any page',
+      body: 'Tap ? on any page for a tour of everything on it, one feature at a time. Settings and alerts are under your avatar.',
+    },
+  ],
+
+  home: [
+    { page: 'home', target: '#verdict', title: 'At a glance', body: "This line sums up your day: what needs you, or that you're all set." },
+    { page: 'home', target: '#rail', title: "Today's meals", body: 'Each meal today and where it stands: registered, scheduled, on sale or sold. Tap one to sell it.' },
+    { page: 'home', target: '#fixes', title: 'Needs you', body: "Problems the bot can't sort out alone, like a refund to send or a sale that stopped. Each card has the button that fixes it." },
+    { page: 'home', target: '#liveSales', title: 'Selling now', body: LIVE_BODY, empty: LIVE_EMPTY },
+    { page: 'home', target: '#nudge', title: 'Next meal', body: "Your next meal that nobody is selling yet. Sell it from here, or skip it." },
+    { page: 'home', target: '.attn-bell', title: 'Alerts on this device', body: 'Turn on alerts so this device pings you when a buyer or a sale needs you.' },
+    { page: 'home', target: '.shell-avatar', title: 'Your menu', body: 'Settings, your account and the welcome tour live here.' },
+  ],
+
+  buy: [
+    { page: 'buy', target: '#day', title: "Today's meals", body: 'The day from 6am to midnight, one block per meal. The bright one is being served now. A coin means you sold or offered that meal.' },
+    { page: 'buy', target: '#tabs', title: 'Messes', body: 'One tab per mess. Keys 1 to 5 switch between them.' },
+    { page: 'buy', target: '#grid', title: 'Listings', body: 'Everyone selling or asking for a meal in your groups, merged so each one shows once. Tap a listing for the seller, the price and its posts.' },
+    { page: 'buy', target: '#ctlRow', title: 'Sort and filter', body: 'Sort by newest or by price, and filter by diet, meal, sold or wanted. KEYS lists the keyboard shortcuts.' },
+    { page: 'buy', target: '#pulse', title: 'Market pulse', body: 'How busy the groups are and how many meals sold, over the window you pick.' },
+  ],
+
+  money: [
+    { page: 'money', target: '#jar', title: 'This month', body: "What you've earned this month. The jar fills toward your mess bill." },
+    { page: 'money', target: '#recap', title: 'Weekly recap', body: 'A summary of each week: what sold and for how much. The arrows go to earlier weeks.' },
+    { page: 'money', target: '#pills .mp-rule', title: 'Recurring rules', body: 'Sell the same meals every week, like every weekday lunch. A rule schedules each one for you, and you can pause it any time.' },
+    { page: 'money', target: '#pills .add:not(.mp-rule)', title: "A friend's meal", body: "Sell a meal for a friend. It runs like your own sales but stays out of your totals." },
+    { page: 'money', target: '.week', title: 'The calendar', body: 'Every meal you registered, four weeks back and four ahead. Tap one to see what happened to it, or to sell, schedule or unschedule it.' },
+    { page: 'money', target: '#calMulti', title: 'Pick several', body: 'Turn this on to set many meals at once, like scheduling a whole week.' },
+    { page: 'money', target: '#lfilter', title: 'Show only', body: 'Narrow the calendar to one kind of meal, like sold or scheduled.' },
+  ],
+
+  settings: [
+    { page: 'settings', target: '#lib', title: 'How the bot sells', body: 'Your main settings read as one sentence. Tap a blank to change it: the groups, when offers go up, who can buy, how the bot haggles, how buyers pay and when it reposts.' },
+    { page: 'settings', target: '#notifyHost', title: 'Alerts', body: 'Pick how you hear about problems: a WhatsApp message to yourself, a push on this device, or both. Alerts save on their own.' },
+    { page: 'settings', target: '#adv', title: 'Advanced', body: 'Finer controls, like the gap between group posts and how long to keep chats.' },
+    { page: 'settings', target: '#save', title: 'Save', body: 'Changes wait here until you save them. Undo puts them back.' },
+  ],
+
+  account: [
+    { page: 'account', target: '#signupsBox', title: 'Sign-up requests', body: 'People waiting to join. Approve or decline them here.' },
+    { page: 'account', target: 'section[aria-label="WhatsApp"]', title: 'WhatsApp', body: 'The WhatsApp the bot sells from. Link it again here if it gets logged out.' },
+    { page: 'account', target: 'section[aria-label="Mess API key"]', title: 'Mess API key', body: 'Lets messwa read your registered meals and fetch the meal QR it sends buyers.' },
+    { page: 'account', target: 'section[aria-label="MCP tokens"]', title: 'MCP tokens', body: 'Let an AI assistant use messwa for you. Make one token per device and revoke it when you stop using it.' },
+    { page: 'account', target: 'section[aria-label="Password"]', title: 'Password', body: 'Changing it signs you out everywhere else.' },
+  ],
+};
+
+// Where each page lives, for a tour that moves between them.
+const TOUR_HREF = { home: './', buy: 'buy.html', money: 'sales.html', settings: 'settings.html', account: 'account.html' };
+
+// hasHelp reports whether a page has its own ? tour.
+function hasHelp(page) { return page !== 'welcome' && Object.hasOwn(TOURS, page); }
+
+// planStops is the stops a tour makes. Stops on page whose target isn't
+// shown (shown(selector) is false) and that have nothing to say without
+// it are left out. Stops on other pages stay, since they can't be checked
+// from here.
+function planStops(stops, page, shown) {
+  return stops.filter((s) => s.page !== page || s.empty || shown(s.target));
+}
+
+// stopText is what a stop says, given what's on screen: its target shown,
+// and whether its needs selector matches.
+function stopText(stop, targetShown, needsMet) {
+  if (!targetShown) return stop.empty || stop.body;
+  if (stop.needs && !needsMet) return stop.otherwise || stop.body;
+  return stop.body;
+}
+
+// placeCard works out where the card goes, in viewport pixels. hole is the
+// spotlight's rect (or null for a centred card), card the card's size,
+// view the space it may use: {w, h, top, bottom}, where bottom stops above
+// a phone's tab bar. Phones (w <= 720) get a card the full width less the
+// gutters. It returns {left, top, width, side}, side being where the card
+// sits: 'below', 'above', 'over' (on top of a target too tall for either)
+// or 'centre'.
+function placeCard(hole, card, view) {
+  const gap = 12, edge = 16;
+  const width = view.w <= 720 ? view.w - edge * 2 : Math.min(card.w, view.w - edge * 2);
+  const clampX = (x) => Math.max(edge, Math.min(x, view.w - edge - width));
+  if (!hole) {
+    return { left: clampX((view.w - width) / 2), top: Math.max(view.top + edge, (view.top + view.bottom - card.h) / 2), width, side: 'centre' };
+  }
+  const left = clampX(hole.left + hole.width / 2 - width / 2);
+  const below = view.bottom - (hole.top + hole.height) - gap;
+  const above = hole.top - view.top - gap;
+  if (below >= card.h + edge / 2) return { left, top: hole.top + hole.height + gap, width, side: 'below' };
+  if (above >= card.h + edge / 2) return { left, top: hole.top - gap - card.h, width, side: 'above' };
+  // Neither side has room: the target fills the screen, so the card sits
+  // over its bottom edge.
+  return { left, top: Math.max(view.top + edge, view.bottom - card.h - edge), width, side: 'over' };
+}

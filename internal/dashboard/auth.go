@@ -339,6 +339,22 @@ func authRoutes(mux *http.ServeMux, acc *accounts.Accounts, srv *mcpserver.Serve
 		writeJSON(w, r, meResp{User: s.User, CSRF: s.CSRF, CanStoreKeys: acc.CanStoreKeys(), MCPURL: mcpURL})
 	}))
 
+	// tour.js marks the first-run walkthrough done when it's finished or
+	// skipped, so it doesn't start again on another device.
+	mux.Handle("POST /api/tour", member(func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Done bool `json:"done"`
+		}
+		if !readJSON(w, r, &in) {
+			return
+		}
+		if err := acc.SetTourDone(r.Context(), accounts.UserFrom(r.Context()).ID, in.Done); err != nil {
+			jsonError(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+
 	mux.Handle("POST /api/password", signedIn(func(w http.ResponseWriter, r *http.Request) {
 		var in struct{ Current, New string }
 		if !readJSON(w, r, &in) {

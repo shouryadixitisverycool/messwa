@@ -73,6 +73,9 @@ type User struct {
 	// they asked for approval.
 	StatusAt  time.Time `json:"-"`
 	CreatedAt time.Time `json:"-"`
+	// TourDone is false until the user finishes or skips the first-run
+	// walkthrough on the dashboard.
+	TourDone bool `json:"tour_done"`
 }
 
 func (u *User) IsAdmin() bool { return u != nil && u.Role == Admin && u.Status == Active }
@@ -206,7 +209,7 @@ func toUser(r *store.UserRecord) *User {
 	}
 	return &User{
 		ID: r.ID, Name: r.Name, Role: Role(r.Role), HasMessKey: len(r.MessKey) > 0, MessKeyAt: r.MessKeyAt, Disabled: r.Disabled,
-		Status: Status(r.Status), StatusAt: r.StatusAt, CreatedAt: r.CreatedAt,
+		Status: Status(r.Status), StatusAt: r.StatusAt, CreatedAt: r.CreatedAt, TourDone: r.TourDone,
 	}
 }
 
@@ -410,6 +413,12 @@ func (a *Accounts) SetDisabled(ctx context.Context, id int64, disabled bool) err
 		return a.st.DeleteSessions(ctx, id, nil)
 	}
 	return nil
+}
+
+// SetTourDone records whether the user has finished the first-run
+// walkthrough.
+func (a *Accounts) SetTourDone(ctx context.Context, id int64, done bool) error {
+	return a.st.SetTourDone(ctx, id, done)
 }
 
 func (a *Accounts) Remove(ctx context.Context, id int64) error { return a.st.RemoveUser(ctx, id) }

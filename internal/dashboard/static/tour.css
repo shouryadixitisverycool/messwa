@@ -1,0 +1,55 @@
+/* The walkthroughs (tour.js): a dimmed page with one spotlit spot and a
+   card. The overlay covers everything, tab bar and sheets included, but
+   not toasts (70). */
+
+.tour { position: fixed; inset: 0; z-index: 65; }
+/* The spotlight is a clear box whose huge shadow dims the rest. */
+.tour-hole {
+  position: fixed; border-radius: var(--r-md); pointer-events: none;
+  box-shadow: 0 0 0 2px var(--calm-accent), 0 0 0 200vmax rgba(5, 7, 10, .74);
+  transition: left var(--dur-2) var(--ease-in-out), top var(--dur-2) var(--ease-in-out),
+    width var(--dur-2) var(--ease-in-out), height var(--dur-2) var(--ease-in-out);
+}
+.tour.no-hole { background: rgba(5, 7, 10, .74); }
+.tour.no-hole .tour-hole { display: none; }
+
+.tour-card {
+  position: fixed; box-sizing: border-box; padding: var(--sp-4);
+  border-radius: var(--r-lg); border: 1px solid var(--calm-line-2); background: var(--calm-1);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .55);
+  color: var(--calm-text); font: var(--w-reg) var(--t-sm)/var(--lh-body) var(--sans);
+  animation: tour-in var(--dur-2) var(--ease-out);
+}
+@keyframes tour-in { from { opacity: 0; transform: translateY(4px); } }
+
+.tour-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-2); }
+.tour-count { font-size: var(--t-xs); color: var(--calm-dim); letter-spacing: .02em; }
+.tour-x {
+  display: grid; place-items: center; width: 28px; height: 28px; margin: -4px -4px -4px 0; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: var(--calm-muted); cursor: pointer; font-size: 14px;
+}
+.tour-x:hover { background: var(--calm-2); color: var(--calm-text); }
+.tour-title { margin: 0 0 var(--sp-1); font: var(--w-bold) var(--t-md)/var(--lh-tight) var(--sans); color: var(--calm-text); }
+.tour-body { margin: 0; color: var(--calm-muted); }
+
+.tour-foot { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-4); }
+.tour-dots { display: flex; flex-wrap: wrap; gap: 2px; flex: 1; min-width: 0; }
+/* Each dot is a stop; a wide hit area around a small mark. */
+.tour-dot {
+  width: 18px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; position: relative;
+}
+.tour-dot::after {
+  content: ""; position: absolute; left: 5px; top: 9px; width: 6px; height: 6px; border-radius: 3px;
+  background: var(--calm-line-2); transition: width var(--dur-2) var(--ease-out), background var(--dur-2) var(--ease-out);
+}
+.tour-dot:hover::after { background: var(--calm-muted); }
+.tour-dot.on { width: 26px; }
+.tour-dot.on::after { width: 14px; background: var(--calm-accent); }
+.tour-back[hidden] { display: none; }
+
+.tour button:focus-visible { outline: 2px solid var(--calm-accent); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-hole { transition: none; }
+  .tour-card { animation: none; }
+}
