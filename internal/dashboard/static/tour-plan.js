@@ -17,7 +17,7 @@
 //   empty   what to say, centred, when target isn't on screen. A stop
 //           without one is left out when its target isn't there.
 
-const LIVE_BODY = "Each running sale gets a card here. Buyers' offers sit on the price bar, and tapping a buyer opens the chat. Edit prices changes your range, Stop selling takes the offer down, and Sold · send QR finishes a sale paid some other way.";
+const LIVE_BODY = "Each running sale gets a card here. Buyers' offers sit on the price bar. Tap a buyer to open the chat, or to mark them paid with Sold · send QR when they paid some other way. Edit prices changes your range, and Stop selling takes the offer down.";
 const LIVE_EMPTY = "When a meal is on sale, its card shows up here with every buyer's offer. That's where you open a buyer's chat, change the price or stop the sale.";
 const SELL_TAIL = 'set your lowest and highest price, then Start now, or Schedule it to go up just before the meal. The bot posts and haggles from your WhatsApp, so you can close this tab.';
 const NO_MEALS = `Today's meals show up here once you register them on the mess site. Tap one, ${SELL_TAIL}`;
@@ -37,8 +37,8 @@ const TOURS = {
       body: "The jar fills with what you've earned this month, measured against your mess bill. Further down, tap a scheduled meal in the calendar to change its price or unschedule it.",
     },
     {
-      page: 'money', target: '#pills .mp-rule', title: 'Recurring rules',
-      body: 'Sell the same meals every week, like every weekday lunch. A rule schedules each one for you.',
+      page: 'money', target: '#pills .add.mp-rule', title: 'Recurring rules',
+      body: 'Tap + Rule to sell the same meals every week, like every weekday lunch. The rule schedules each one for you.',
       empty: 'Recurring rules sell the same meals every week, like every weekday lunch. Add one from the + Rule button on this page.',
     },
     {
@@ -59,16 +59,16 @@ const TOURS = {
 
   buy: [
     { page: 'buy', target: '#day', title: "Today's meals", body: 'The day from 6am to midnight, one block per meal. The bright one is being served now. A coin means you sold or offered that meal.' },
-    { page: 'buy', target: '#tabs', title: 'Messes', body: 'One tab per mess. Keys 1 to 5 switch between them.' },
+    { page: 'buy', target: '#tabs', title: 'Messes', body: 'One tab per mess, with a count of what each has on offer.' },
     { page: 'buy', target: '#grid', title: 'Listings', body: 'Everyone selling or asking for a meal in your groups, merged so each one shows once. Tap a listing for the seller, the price and its posts.' },
-    { page: 'buy', target: '#ctlRow', title: 'Sort and filter', body: 'Sort by newest or by price, and filter by diet, meal, sold or wanted. KEYS lists the keyboard shortcuts.' },
+    { page: 'buy', target: '#ctlRow', title: 'Sort and filter', body: 'Sort by newest or by price, and filter by diet, meal, sold or wanted. Tap a button again to flip or cycle it.' },
     { page: 'buy', target: '#pulse', title: 'Market pulse', body: 'How busy the groups are and how many meals sold, over the window you pick.' },
   ],
 
   money: [
     { page: 'money', target: '#jar', title: 'This month', body: "What you've earned this month. The jar fills toward your mess bill." },
     { page: 'money', target: '#recap', title: 'Weekly recap', body: 'A summary of each week: what sold and for how much. The arrows go to earlier weeks.' },
-    { page: 'money', target: '#pills .mp-rule', title: 'Recurring rules', body: 'Sell the same meals every week, like every weekday lunch. A rule schedules each one for you, and you can pause it any time.' },
+    { page: 'money', target: '#pills .add.mp-rule', title: 'Recurring rules', body: 'Tap + Rule to sell the same meals every week, like every weekday lunch. Each rule then gets its own pill here; tap it to change or pause the rule.' },
     { page: 'money', target: '#pills .add:not(.mp-rule)', title: "A friend's meal", body: "Sell a meal for a friend. It runs like your own sales but stays out of your totals." },
     { page: 'money', target: '.week', title: 'The calendar', body: 'Every meal you registered, four weeks back and four ahead. Tap one to see what happened to it, or to sell, schedule or unschedule it.' },
     { page: 'money', target: '#calMulti', title: 'Pick several', body: 'Turn this on to set many meals at once, like scheduling a whole week.' },
