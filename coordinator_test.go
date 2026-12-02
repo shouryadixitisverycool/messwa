@@ -717,6 +717,47 @@ func TestCoordinatorBuyPostClaimRenewedWhileAwaitingTurn(t *testing.T) {
 	})
 }
 
+// A seller who joins after the wave settled and only gets a slot once a
+// lease expires must not reuse a phrasing another seller already posted.
+func TestCoordinatorLateArrivalAvoidsUsedVariant(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(filepath.Join(t.TempDir(), "board.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	now := time.Date(2026, 11, 21, 7, 15, 0, 0, time.UTC)
+	c := newPostCoordinator(st, testLogger(), time.UTC)
+	c.now = func() time.Time { return now }
+	c.waveCoalesce = time.Second
+	c.prices = nil
+	b := coordBucket{Date: "2026-11-21", Meal: "dinner", Mess: "kadamba", Diet: "veg"}
+
+	early := coordKey{UserID: 1, TaskID: 1}
+	c.Register(ctx, coordTask{Key: early, Bucket: b, EndsAt: now.Add(2 * time.Hour), CreatedAt: now, Groups: []string{"g1"}})
+	now = now.Add(2 * time.Second)
+	c.settleWave(ctx, early)
+	if g, _, _, _, _ := c.tryAcquireGroup(early); g != "g1" {
+		t.Fatalf("early seller got %q, want g1", g)
+	}
+	c.NotePosted(early, "g1", now)
+
+	late := coordKey{UserID: 2, TaskID: 2}
+	c.Register(ctx, coordTask{Key: late, Bucket: b, EndsAt: now.Add(2 * time.Hour), CreatedAt: now, Groups: []string{"g1"}})
+	// Force the clash a hash collision would cause.
+	c.mu.Lock()
+	c.byKey[late].variant = c.byKey[early].variant
+	c.mu.Unlock()
+
+	now = now.Add(defaultStaleLease + time.Minute)
+	if g, _, _, _, _ := c.tryAcquireGroup(late); g != "g1" {
+		t.Fatalf("late seller got %q after the lease expired, want g1", g)
+	}
+	if c.OfferVariant(late) == c.OfferVariant(early) {
+		t.Fatalf("late seller reused variant %d", c.OfferVariant(early))
+	}
+}
+
 func TestCoordinatorRestartPreservesVariantAndAccumulatesPendingFairness(t *testing.T) {
 	ctx := context.Background()
 	st, err := store.Open(filepath.Join(t.TempDir(), "board.db"))

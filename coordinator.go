@@ -418,6 +418,25 @@ func (c *postCoordinator) wakeAllLocked(bs *bucketState) {
 	}
 }
 
+// avoidUsedVariantLocked moves e off a phrasing another seller in its bucket
+// already posted or locked in, as for a late arrival that never got a wave
+// assignment. It keeps e's variant when all are taken. c.mu must be held.
+func (c *postCoordinator) avoidUsedVariantLocked(bs *bucketState, e *coordEntry) {
+	used := map[int]bool{}
+	for _, x := range bs.entries {
+		if x != e && (x.variantFrozen || len(x.posted) > 0 || len(x.inFlight) > 0) {
+			used[x.variant] = true
+		}
+	}
+	for tries := 0; tries < offerVariantCount; tries++ {
+		cand := (e.variant + tries) % offerVariantCount
+		if !used[cand] {
+			e.variant = cand
+			return
+		}
+	}
+}
+
 // OfferVariant returns the phrasing variant index assigned to key so multiple
 // accounts in the same wave use distinct natural phrasings.
 func (c *postCoordinator) OfferVariant(key coordKey) int {
@@ -1151,6 +1170,9 @@ func (c *postCoordinator) tryAcquireGroup(key coordKey) (group string, waitUntil
 			continue
 		}
 		if l, ok := bs.leases[g]; !ok || !l.ExpiresAt.After(now) {
+			if !e.variantFrozen {
+				c.avoidUsedVariantLocked(bs, e)
+			}
 			e.inFlight[g] = true
 			e.variantFrozen = true
 			bs.leases[g] = coordLease{Holder: key, PostedAt: now, ExpiresAt: now.Add(inFlightLeaseTimeout), InFlight: true}

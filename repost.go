@@ -111,7 +111,6 @@ func (r *reposter) round(ctx context.Context, o *groupOffer) bool {
 	for _, c := range copies {
 		byGroup[c.Group] = append(byGroup[c.Group], c)
 	}
-	sent := 0
 	alive := false
 	for _, g := range groups {
 		n, ok := r.plan(ctx, rules, byGroup[g.JID.String()])
@@ -126,16 +125,11 @@ func (r *reposter) round(ctx context.Context, o *groupOffer) bool {
 			r.log.Info("not reposting: the task keeps its remaining sends for buyers", "group", g.Name)
 			return false
 		}
-		// Wait post_gap before claiming the in-flight lease so the slot does
-		// not sit idle or risk expiring during the sleep.
-		if sent > 0 && r.gap > 0 {
-			timer := time.NewTimer(r.gap)
-			select {
-			case <-ctx.Done():
-				timer.Stop()
-				return false
-			case <-timer.C:
-			}
+		// Wait post_gap since this offer's last group send, first post or
+		// repost, before claiming the in-flight lease so the slot does not
+		// sit idle or risk expiring during the sleep.
+		if err := o.waitGap(ctx, r.gap); err != nil {
+			return false
 		}
 		if r.paused != nil && r.paused() {
 			return true
@@ -150,7 +144,14 @@ func (r *reposter) round(ctx context.Context, o *groupOffer) bool {
 			}
 			return false
 		}
-		sent++
+		if !o.claimGroupSend(r.gap) {
+			// The first round posted meanwhile; try this group next round.
+			if r.onRepostCancel != nil {
+				r.onRepostCancel(g.JID.String())
+			}
+			alive = true
+			continue
+		}
 		why := n.Why(rules)
 		g = refreshGroup(ctx, o.conn, r.log, g)
 		p, err := r.send(ctx, o, g, n.Current.Seq+1)
