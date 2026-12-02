@@ -158,8 +158,17 @@ function countTo(node, v) {
   jarCount = requestAnimationFrame(tick);
 }
 
+// jarPractice shows the welcome tour's practice sale of amount landing in
+// the jar, on top of what's really there, with the usual coins and count.
+// jarPractice(0) takes it back out. Nothing is saved.
+let jarExtra = 0;
+function jarPractice(amount) {
+  jarExtra = Math.max(0, amount || 0);
+  if (D && D.month) renderJar();
+}
+
 function renderJar() {
-  const M = D.month;
+  const M = jarExtra ? { ...D.month, earned: D.month.earned + jarExtra } : D.month;
   const box = $('jar');
   let svg = box.querySelector('.jar-svg');
   if (!svg) { svg = jarSvg(); $('jarArt').replaceChildren(svg); }
@@ -179,7 +188,9 @@ function renderJar() {
   $('jarOf').textContent = M.fee > 0 ? `of ${rupees(M.fee)}` : 'No bill';
   box.classList.toggle('full', M.fee > 0 && M.earned >= M.fee);
 
-  const want = jarCoins(M);
+  // The practice sale drops a handful of coins, so the tour has something
+  // to show even when one sale is a sliver of the bill.
+  const want = jarExtra ? Math.min(jarSpots.length, jarCoins(D.month) + 6) : jarCoins(M);
   if (want < jarShown) {
     // A deleted sale or a new month: take coins off the top, falling ones too.
     for (let i = want; i < jarShown; i++) dropCoinOff(i);

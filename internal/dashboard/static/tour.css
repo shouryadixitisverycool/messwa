@@ -76,3 +76,6 @@
 @media (prefers-reduced-motion: reduce) {
   .live-sale.is-demo { transition: none; }
 }
+
+/* The practice sale's coin flies to the Money tab above the dimming. */
+.fly-coin.tour-coin { z-index: 70; }

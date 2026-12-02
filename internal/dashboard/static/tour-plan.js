@@ -26,8 +26,11 @@
 //   interact clicks reach the target (and allow, if set) instead of the
 //           overlay; tour.js catches the ones that would act for real
 //   act     what tapping the target, or the card's button, does: pick a
-//           meal, start the practice sale, edit its price, stop it. 'open'
-//           instead runs as the stop shows: it opens a buyer's row
+//           meal, start the practice sale, edit its price, sell it
+//   show    what runs as the stop shows: 'open' opens a buyer's row, 'jar'
+//           drops the practice sale's money into the Money jar
+//   sold    the body to use once the practice sale has sold; {amount} is
+//           what it sold for
 //   button  the label of the card's button on such a stop
 //   noBack  no Back button: the stop before it can't be shown again
 
@@ -71,18 +74,18 @@ const TOURS = {
       interact: true,
     },
     {
-      step: 2, demo: true, page: 'home', target: '.live-sale.is-demo .live-buyer.open .live-acts', title: 'When a buyer needs you', act: 'open',
+      step: 2, demo: true, page: 'home', target: '.live-sale.is-demo .live-buyer.open .live-acts', title: 'When a buyer needs you', show: 'open',
       body: "Sold · send QR finishes a sale they paid for outside WhatsApp Pay and sends them the meal QR. Mute stops the bot replying to them. Open chat, on a real buyer, jumps to them in WhatsApp.",
     },
     {
       step: 2, demo: true, page: 'home', target: '.live-sale.is-demo .live-foot .live-pill:not(.stop)', title: 'Change the price',
-      body: 'Edit prices changes your range while it sells. Prices already quoted or agreed stand. Tap it to drop your opening price.',
+      body: 'Edit prices changes your range while it sells, and Stop selling beside it takes the offer down. Prices already quoted or agreed stand. Tap Edit prices to drop your opening price.',
       interact: true, act: 'edit', button: 'Drop it',
     },
     {
-      step: 2, demo: true, page: 'home', target: '.live-sale.is-demo .live-pill.stop', title: 'Stop selling',
-      body: 'Stop selling takes the offer down and deletes your posts in the groups. Tap it to end this practice sale.',
-      interact: true, act: 'stop', button: 'Stop it',
+      step: 2, demo: true, page: 'home', target: '.live-sale.is-demo .live-buyer[data-key="kabir"]', title: 'Sold',
+      body: "Kabir agreed a price and is paying on WhatsApp Pay. The bot checks the payment, sends him the meal QR, and the money is yours. Tap Sell it to watch.",
+      act: 'sell', button: 'Sell it',
     },
     // Without the practice sale: the same two steps, told.
     {
@@ -96,7 +99,8 @@ const TOURS = {
     {
       step: 3, page: 'money', target: '#jar', title: 'Your earnings',
       body: "The jar fills with what you've earned this month, measured against your mess bill.",
-      noBack: true,
+      sold: "Kabir's {amount} just went in. The jar fills with what you've earned this month, measured against your mess bill. This practice money comes back out when the tour ends.",
+      show: 'jar', noBack: true,
     },
     {
       step: 4, page: 'money', target: '.week', title: 'The calendar',
