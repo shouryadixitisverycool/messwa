@@ -177,13 +177,13 @@
   function say(s, n) {
     T.lit = lit(s, n);
     T.title.textContent = s.title;
-    T.body.textContent = stopText(s, !!n, met(s));
+    T.body.textContent = s.sold && T.sold ? s.sold.replace('{amount}', `₹${T.sold}`) : stopText(s, !!n, met(s));
   }
 
   function draw() {
     const s = T.stops[T.at];
     // Open the buyer's row first, so the stop measures and scrolls to it.
-    if (s.act === 'open') demoOpen();
+    if (s.show === 'open') demoOpen();
     const rr = rectOf(s);
     const n = rr && rr.n;
     say(s, n);
@@ -191,7 +191,7 @@
     T.count.textContent = count.text;
     T.foot.hidden = false;
     T.back.hidden = T.at === 0 || !!s.noBack;
-    T.next.textContent = s.button && s.act !== 'open' ? s.button : T.at === T.stops.length - 1 ? 'Done' : 'Next';
+    T.next.textContent = s.button && s.act ? s.button : T.at === T.stops.length - 1 ? 'Done' : 'Next';
     // Steps of the welcome tour are marks; a help tour's dots jump to a stop.
     const stepped = !!s.step;
     T.dots.replaceChildren(...Array.from({ length: count.dots }, (_, i) => {
@@ -224,6 +224,8 @@
     }
     place();
     T.next.focus({ preventScroll: true });
+    // The practice sale's money lands in the jar once the spotlight is on it.
+    if (s.show === 'jar' && T.sold && typeof jarPractice === 'function') after(reduced.matches ? 0 : 450, () => jarPractice(T.sold));
   }
 
   // ---------- moving ----------
@@ -235,7 +237,7 @@
   function goNext() {
     if (!T || !T.stops || T.busy) return;
     const s = T.stops[T.at];
-    if (s.act && s.act !== 'open') return act(s, null);
+    if (s.act) return act(s, null);
     return T.at === T.stops.length - 1 ? end(true) : step(1);
   }
   function goBack() {
@@ -259,7 +261,7 @@
     if (!T || !T.stops || i < 0 || i >= T.stops.length) return;
     const s = T.stops[i];
     if (s.page !== page) {
-      try { sessionStorage.setItem(RESUME, JSON.stringify({ name: T.name, at: TOURS[T.name].indexOf(s) })); } catch { /* starts over there */ }
+      try { sessionStorage.setItem(RESUME, JSON.stringify({ name: T.name, at: TOURS[T.name].indexOf(s), sold: T.sold || 0 })); } catch { /* starts over there */ }
       // Take the overlay down first, so going Back in the browser doesn't
       // bring it back from the page cache.
       teardown();
@@ -462,18 +464,67 @@
     nextSoon(900);
   }
 
-  function demoStop() {
+  // demoSell is the practice sale selling: Kabir's payment arrives, the
+  // bot sends his QR and tells the others it's gone, and a coin flies from
+  // his row to the Money tab, where the tour goes next with the amount.
+  function demoSell() {
     if (T.busy) return;
-    const card = document.querySelector('.live-sale.is-demo');
-    if (card) card.classList.add('demo-gone');
-    if (typeof toast === 'function') toast('Practice sale stopped');
+    const v = T.demoSale;
+    const k = v && v.buyers.find((b) => b.key === 'kabir');
+    if (!k) return nextSoon();
     T.busy = true;
-    after(reduced.matches ? 0 : 450, () => {
-      T.demoSale = null;
-      window.liveDemo(null);
+    const amt = k.asked || k.agreed || v.max;
+    const t = now();
+    k.state = 'bought';
+    delete k.pay_until;
+    k.events = [...(k.events || []), { kind: 'image', at: t }, { kind: 'qr_sent', at: t + 1 }];
+    for (const b of v.buyers) if (b.key === 'aarav' || b.key === 'meera') b.state = 'told_sold';
+    v.chats.kabir = [...v.chats.kabir,
+      { id: 'k5', from_me: false, at: t, kind: 'payment', text: `Paid INR ${amt}.00` },
+      { id: 'k6', from_me: true, at: t + 1, kind: 'text', text: `Got your ₹${amt}, thanks! Here's the QR for your ${v.meal}. Show it at the mess counter.` }];
+    window.liveDemo({ ...v });
+    const row = document.querySelector('.live-sale.is-demo .live-buyer[data-key="kabir"]');
+    if (row && !row.classList.contains('open')) {
+      T.pass = true;
+      try { row.querySelector('.live-row').click(); } finally { T.pass = false; }
+    }
+    if (typeof toast === 'function') toast(`Practice: sold to Kabir for ₹${amt}`);
+    T.sold = amt;
+    // A beat to see Kabir's row say Bought it, motion or not.
+    after(1600, () => flyCoin(document.querySelector('.live-sale.is-demo .live-buyer[data-key="kabir"] .live-amt'), () => {
       T.busy = false;
       step(1);
-    });
+    }));
+  }
+
+  // flyCoin flies a coin from el to the Money tab, the way Home marks a
+  // real sale, above the tour's dimming, then calls done.
+  function flyCoin(from, done) {
+    const tab = document.querySelector('.shell-tab[data-tab="money"]');
+    if (reduced.matches || !from || !tab || !tab.animate) { done(); return; }
+    const a = from.getBoundingClientRect(), b = tab.getBoundingClientRect();
+    const x0 = a.left + a.width / 2, y0 = a.top + a.height / 2;
+    const x1 = b.left + b.width / 2, y1 = b.top + b.height / 2;
+    const cx = (x0 + x1) / 2, cy = Math.min(y0, y1) - 140;
+    const coin = el('div', 'fly-coin tour-coin');
+    coin.append(svgEl(icon('coin')));
+    document.body.append(coin);
+    const frames = [];
+    for (let i = 0; i <= 16; i++) {
+      const k = i / 16, u = 1 - k;
+      const x = u * u * x0 + 2 * u * k * cx + k * k * x1;
+      const y = u * u * y0 + 2 * u * k * cy + k * k * y1;
+      frames.push({ transform: `translate(${x - 14}px, ${y - 14}px) scale(${1.3 - k * 0.6}) rotate(${k * 540}deg)`, opacity: k > 0.9 ? (1 - k) * 10 : 1 });
+    }
+    const t = T;
+    coin.animate(frames, { duration: 1100, easing: 'cubic-bezier(.45,0,.25,1)' }).finished
+      .catch(() => {})
+      .then(() => {
+        coin.remove();
+        if (T !== t) return;
+        tab.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });
+        after(320, done);
+      });
   }
 
   // after runs fn after ms for this tour only: teardown clears it, and a
@@ -496,7 +547,7 @@
       nextSoon();
     } else if (s.act === 'start') demoStart();
     else if (s.act === 'edit') demoEdit();
-    else if (s.act === 'stop') demoStop();
+    else if (s.act === 'sell') demoSell();
   }
 
   // PRACTICE says what a practice card's other buttons would do for real.
@@ -533,7 +584,6 @@
     if (pill) {
       stop();
       if (s.act === 'edit' && !pill.classList.contains('stop') && pill.closest('.live-foot')) return demoEdit();
-      if (s.act === 'stop' && pill.classList.contains('stop')) return demoStop();
       const li = pill.closest('.live-buyer');
       const who = li ? li.querySelector('.live-name')?.textContent || 'them' : '';
       const say_ = PRACTICE[pill.textContent.trim()];
@@ -544,7 +594,7 @@
   // start puts the overlay up at once, waits for the page to draw what the
   // tour points at, then runs tour name from stop at (an index into the
   // full list).
-  async function start(name, at = 0) {
+  async function start(name, at = 0, sold = 0) {
     if (T || !TOURS[name]) return;
     // A sheet already open would sit under the overlay with its own keys.
     if (document.querySelector('.modal:not([hidden])')) return;
@@ -555,7 +605,7 @@
       ? a : document.querySelector('.shell-help:not([hidden])') || document.querySelector('.shell-avatar');
     if (document.body.classList.contains('shell-menu-open')) document.querySelector('.shell-avatar')?.click();
     try { for (const p of document.querySelectorAll(':popover-open')) p.hidePopover(); } catch { /* no popovers here */ }
-    const t = T = Object.assign(build(), { name, inerted: [], lit: null, back0, timers: new Set(), busy: false });
+    const t = T = Object.assign(build(), { name, inerted: [], lit: null, back0, timers: new Set(), busy: false, sold: +sold || 0 });
     document.body.append(T.root);
     hush(true);
     addEventListener('keydown', onKey, true);
@@ -602,6 +652,8 @@
     if (!T) return;
     T.watch.disconnect();
     if (T.demoSale) window.liveDemo(null);
+    // The practice money comes back out of the jar.
+    if (T.sold && typeof jarPractice === 'function') jarPractice(0);
     demoCloseSheet();
     removeEventListener('keydown', onKey, true);
     for (const ev of ['click', 'pointerdown', 'mousedown']) removeEventListener(ev, guard, true);
@@ -660,7 +712,7 @@
     sessionStorage.removeItem(RESUME);
   } catch { resume = null; }
   if (resume && TOURS[resume.name] && TOURS[resume.name][resume.at]?.page === page) {
-    start(resume.name, resume.at);
+    start(resume.name, resume.at, resume.sold);
   } else if (!fromHash() && AUTO_TOURS[page]) {
     const name = AUTO_TOURS[page];
     me().then((m) => { if (Array.isArray(m.tours_done) && !m.tours_done.includes(name)) start(name); }).catch(() => {});

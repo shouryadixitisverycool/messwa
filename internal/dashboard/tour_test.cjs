@@ -21,9 +21,13 @@ test('the welcome tour has six steps and ends on the ? button', () => {
   assert.equal(w.find((s) => s.step === 4).target, '.week');
 });
 
-test('the practice sale covers picking, pricing, starting, buyers, editing and stopping', () => {
+test('the practice sale covers picking, pricing, starting, buyers, editing and selling', () => {
   const demo = TOURS.welcome.filter((s) => s.demo);
-  assert.deepEqual([...demo.map((s) => s.act || '')], ['pick', '', 'start', '', '', '', 'open', 'edit', 'stop']);
+  assert.deepEqual([...demo.map((s) => s.act || '')], ['pick', '', 'start', '', '', '', '', 'edit', 'sell']);
+  // It ends by selling, and the money lands in the jar on the Money tab.
+  const jar = TOURS.welcome.find((s) => s.step === 3);
+  assert.equal(jar.show, 'jar');
+  assert.match(jar.sold, /\{amount\} just went in/);
   // Every step the practice sale makes has a told stand-in without it.
   for (const n of new Set(demo.map((s) => s.step))) assert.ok(TOURS.welcome.some((s) => s.nodemo && s.step === n), `step ${n}`);
   const plan = (demo_) => planStops(TOURS.welcome, 'home', () => false, demo_).filter((s) => s.page === 'home');
