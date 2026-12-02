@@ -110,8 +110,13 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; }
+/* A column at least a screen tall, so the site credit (margin-top: auto)
+   sits at the bottom of a short page. */
 body {
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
+  min-height: 100dvh;
   color: var(--text);
   font: 14px/1.45 var(--sans);
   background:
@@ -851,6 +856,7 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
 .auto-note[hidden] { display: none; }
 
 .site-credit {
+  margin-top: auto;
   padding: 12px 20px 28px;
   color: var(--muted);
   font: 10px/1.8 Pixel, monospace;
