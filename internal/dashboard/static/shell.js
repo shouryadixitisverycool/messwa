@@ -19,6 +19,10 @@
 //
 // It sets a dot on the Home tab while attention.js reports alerts, and
 // exposes shellBadge(tab, on) for other pages to do the same.
+//
+// The ? button beside the avatar starts the page's help tour. It stays
+// hidden until tour.js, on pages that load it, wires it up. The menu's
+// Welcome tour runs the first-run tour again on Home.
 
 const SHELL_TABS = [
   { id: 'home', name: 'Home', href: './', art: '<path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10v9h11v-9"/>' },
@@ -124,9 +128,14 @@ function shellBadge(tab, on) {
   // signOut (common.js) also stops push alerts on this browser.
   out.addEventListener('click', signOut);
 
+  const again = el('a', 'shell-item');
+  again.href = './#tour';
+  again.setAttribute('role', 'menuitem');
+  again.append(shellSvg('<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>'), el('span', '', 'Welcome tour'));
+
   const sep = el('div', 'shell-sep');
   sep.setAttribute('role', 'separator');
-  list.append(item('settings'), item('account'), admin, sep, out);
+  list.append(item('settings'), item('account'), again, admin, sep, out);
   menu.append(who, list);
   me_.append(avatar, menu);
 
@@ -163,7 +172,14 @@ function shellBadge(tab, on) {
     if (e.key === 'Escape' && !menu.hidden) { e.stopImmediatePropagation(); openMenu(false); avatar.focus(); }
   }, true);
 
-  inner.append(brand, title, tabs, me_);
+  // Help for this page; tour.js shows it where the page has a tour.
+  const help = el('button', 'shell-help', '?');
+  help.type = 'button';
+  help.hidden = true;
+  help.setAttribute('aria-label', 'Help for this page');
+  help.title = 'Help for this page';
+
+  inner.append(brand, title, tabs, help, me_);
   bar.append(inner);
   document.body.prepend(bar);
   document.body.classList.add('has-shell');

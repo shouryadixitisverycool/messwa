@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -51,5 +52,48 @@ func TestAccountsStore(t *testing.T) {
 	st.db.QueryRow(`SELECT (SELECT count(*) FROM sessions) + (SELECT count(*) FROM mcp_tokens)`).Scan(&n)
 	if n != 0 {
 		t.Errorf("removing a user left %d sessions and tokens", n)
+	}
+}
+
+// Accounts from before the welcome tour have used the dashboard already,
+// so the migration marks them done; accounts made after start without it.
+func TestTourDoneMigration(t *testing.T) {
+	ctx := context.Background()
+	dbPath := filepath.Join(t.TempDir(), "legacy.db")
+	raw, err := sql.Open("sqlite", "file:"+dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, role TEXT NOT NULL, pw_hash TEXT NOT NULL, mess_key BLOB, mess_key_at INTEGER, created_at INTEGER NOT NULL, disabled INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'active', status_at INTEGER)`,
+		`INSERT INTO users(id,name,role,pw_hash,created_at) VALUES(1,'old','member','h',1)`,
+	} {
+		if _, err := raw.Exec(q); err != nil {
+			raw.Close()
+			t.Fatal(err)
+		}
+	}
+	raw.Close()
+
+	st, err := Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if u, _ := st.UserByName(ctx, "old"); u == nil || !u.TourDone {
+		t.Errorf("an existing account should have the tour done: %+v", u)
+	}
+	id, err := st.AddUser(ctx, "new", "member", "h", "pending", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u, _ := st.User(ctx, id); u == nil || u.TourDone {
+		t.Errorf("a new account should start without the tour done: %+v", u)
+	}
+	if err := st.SetTourDone(ctx, id, true); err != nil {
+		t.Fatal(err)
+	}
+	if u, _ := st.User(ctx, id); !u.TourDone {
+		t.Error("SetTourDone didn't stick")
 	}
 }

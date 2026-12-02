@@ -59,15 +59,18 @@ type UserRecord struct {
 	// active or declined. See accounts.Status.
 	Status   string
 	StatusAt time.Time
+	// TourDone is true once the user has finished or skipped the
+	// dashboard's first-run walkthrough.
+	TourDone bool
 }
 
-const userCols = `id,name,role,pw_hash,mess_key,mess_key_at,created_at,disabled,status,status_at`
+const userCols = `id,name,role,pw_hash,mess_key,mess_key_at,created_at,disabled,status,status_at,tour_done`
 
 func scanUser(row interface{ Scan(...any) error }) (*UserRecord, error) {
 	var u UserRecord
 	var keyAt, statusAt sql.NullInt64
 	var created int64
-	err := row.Scan(&u.ID, &u.Name, &u.Role, &u.PWHash, &u.MessKey, &keyAt, &created, &u.Disabled, &u.Status, &statusAt)
+	err := row.Scan(&u.ID, &u.Name, &u.Role, &u.PWHash, &u.MessKey, &keyAt, &created, &u.Disabled, &u.Status, &statusAt, &u.TourDone)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -86,7 +89,7 @@ func scanUser(row interface{ Scan(...any) error }) (*UserRecord, error) {
 
 // AddUser creates a user with a sign-up status and returns its ID.
 func (s *Store) AddUser(ctx context.Context, name, role, pwHash, status string, now time.Time) (int64, error) {
-	res, err := s.db.ExecContext(ctx, `INSERT INTO users(id,name,role,pw_hash,created_at,status,status_at) VALUES((SELECT coalesce(max(id),0)+1 FROM (SELECT id FROM users UNION ALL SELECT id FROM account_ids)),?,?,?,?,?,?)`, name, role, pwHash, now.Unix(), status, now.Unix())
+	res, err := s.db.ExecContext(ctx, `INSERT INTO users(id,name,role,pw_hash,created_at,status,status_at,tour_done) VALUES((SELECT coalesce(max(id),0)+1 FROM (SELECT id FROM users UNION ALL SELECT id FROM account_ids)),?,?,?,?,?,?,0)`, name, role, pwHash, now.Unix(), status, now.Unix())
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
 			return 0, ErrNameTaken
@@ -162,6 +165,12 @@ func (s *Store) SetStatus(ctx context.Context, id int64, status string, from []s
 	}
 	n, _ := res.RowsAffected()
 	return n > 0, nil
+}
+
+// SetTourDone records whether the user has finished the first-run
+// walkthrough.
+func (s *Store) SetTourDone(ctx context.Context, id int64, done bool) error {
+	return s.updateUser(ctx, `UPDATE users SET tour_done=? WHERE id=?`, done, id)
 }
 
 func (s *Store) SetDisabled(ctx context.Context, id int64, disabled bool) error {

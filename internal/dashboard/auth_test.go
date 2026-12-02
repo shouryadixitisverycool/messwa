@@ -574,3 +574,39 @@ func TestAccountEvents(t *testing.T) {
 	expect(adminEvents, "admin, on approval")
 	quiet(raviEvents, "ravi")
 }
+
+func TestTourDone(t *testing.T) {
+	cfg := config.Default()
+	st := newTestStore(t)
+	d := startDashboard(t, cfg, st, mcpserver.New(cfg, st, nil), NewHub())
+	c := d.as(t, accounts.Member)
+
+	me := func() string {
+		res, err := c.Get(d.URL + "/api/me")
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		return string(body)
+	}
+	// A new account hasn't had the welcome tour yet.
+	if b := me(); !strings.Contains(b, `"tour_done":false`) {
+		t.Fatalf("new account: %s", b)
+	}
+	res := c.send(t, "POST", "/api/tour", map[string]bool{"done": true})
+	res.Body.Close()
+	if res.StatusCode != http.StatusNoContent {
+		t.Fatalf("mark done: %d", res.StatusCode)
+	}
+	if b := me(); !strings.Contains(b, `"tour_done":true`) {
+		t.Errorf("after done: %s", b)
+	}
+	// Replaying from the menu doesn't need the server, but done:false
+	// works so a test or support can reset it.
+	res = c.send(t, "POST", "/api/tour", map[string]bool{"done": false})
+	res.Body.Close()
+	if b := me(); !strings.Contains(b, `"tour_done":false`) {
+		t.Errorf("after reset: %s", b)
+	}
+}
