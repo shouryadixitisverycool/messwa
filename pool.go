@@ -155,6 +155,17 @@ func (m *sellManager) syncPoolPause(t store.SellTask) {
 		if n := rt.neg.Load(); n != nil {
 			n.setPaused(allBusy)
 		}
+		// Only the pool's leader is registered with the coordinator; the
+		// calls are no-ops for the rest. A pool is hot only when every meal
+		// in it is reserved, matching waitUnreserved.
+		if m.coord != nil {
+			key := coordKey{UserID: rt.task.UserID, TaskID: rt.task.ID}
+			if allBusy {
+				m.coord.MarkHot(key)
+			} else {
+				m.coord.ClearHot(key)
+			}
+		}
 	}
 	m.notifyReserved()
 }

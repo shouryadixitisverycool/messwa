@@ -1132,7 +1132,7 @@ func (m *sellManager) runTask(ctx context.Context, t store.SellTask, s *sale, rt
 	s.send, s.sendPaid = gate.send, gate.sendPaid
 	s.muted = gate.muted
 	s.event = m.saleEvents(t.ID)
-	j := &taskJournal{st: m.st, t: t, coord: m.coord}
+	j := &taskJournal{st: m.st, t: t, syncHot: func() { m.syncPoolPause(t) }}
 	settings, err := taskSellSettings(m.cfg)
 	if err != nil {
 		return err
@@ -1251,7 +1251,7 @@ func (m *sellManager) runTask(ctx context.Context, t store.SellTask, s *sale, rt
 	if n == nil {
 		s.holding = func(on bool) {
 			if rt.holding.Swap(on) != on {
-				m.notifyReserved()
+				m.syncPoolPause(t)
 			}
 		}
 	}
@@ -1501,6 +1501,8 @@ func (m *sellManager) postCopies(ctx, syncCtx context.Context, t store.SellTask,
 			Variant:       detectedVar,
 			HasVariant:    hasDetectedVar,
 		})
+		// A resumed handoff or a reserved pool counts as hot too.
+		m.syncPoolPause(t)
 	}
 	// Each copy shows the opening price and the pool's count as they are
 	// now, after any range edit.
@@ -1579,6 +1581,7 @@ func (m *sellManager) postCopies(ctx, syncCtx context.Context, t store.SellTask,
 		return nil
 	}
 	posting.waitUnreserved = func(ctx context.Context) error { return m.waitUnreserved(ctx, t) }
+	posting.reserved = func() bool { return m.poolReserved(t) }
 	if coordinated {
 		if !first {
 			// Resumed tasks already have live copies: let the reposter run
@@ -1774,9 +1777,11 @@ func (m *sellManager) restore(ctx context.Context, t store.SellTask, queue *offe
 
 // taskJournal persists a task's queue so restarts don't repeat sends.
 type taskJournal struct {
-	st    *store.Store
-	t     store.SellTask
-	coord *postCoordinator
+	st *store.Store
+	t  store.SellTask
+	// syncHot, when set, recomputes the pool's reserved state, which marks
+	// its coordinator entry hot or not.
+	syncHot func()
 }
 
 // price is the task's max price as it is now, after any range edit: a task
@@ -1798,8 +1803,8 @@ func (j *taskJournal) price(ctx context.Context, buyer types.JID) (string, error
 
 func (j *taskJournal) arm(ctx context.Context, d store.Delivery) (time.Time, error) {
 	at, err := j.st.ArmTaskDelivery(ctx, j.t.ID, d)
-	if err == nil && j.coord != nil {
-		j.coord.MarkHot(coordKey{UserID: j.t.UserID, TaskID: j.t.ID})
+	if err == nil && j.syncHot != nil {
+		j.syncHot()
 	}
 	return at, err
 }
@@ -1812,13 +1817,10 @@ func (j *taskJournal) prompting(ctx context.Context, buyer types.JID, amount str
 	return ok, err
 }
 
+// clearHotIfIdle lets the pool post again once no meal in it is reserved.
 func (j *taskJournal) clearHotIfIdle(ctx context.Context) {
-	if j.coord == nil {
-		return
-	}
-	_, dstate, err := j.st.TaskDelivery(ctx, j.t.ID)
-	if err == nil && dstate != "armed" && dstate != "sending" && dstate != "sent" {
-		j.coord.ClearHot(coordKey{UserID: j.t.UserID, TaskID: j.t.ID})
+	if j.syncHot != nil {
+		j.syncHot()
 	}
 }
 

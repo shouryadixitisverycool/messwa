@@ -135,8 +135,18 @@ func (m *sellManager) sweepBuyPosts(ctx context.Context, t store.SellTask, s *sa
 			}
 			if known {
 				switch b.State {
-				case store.BuyerAgreed, store.BuyerOffered, store.BuyerParked:
+				case store.BuyerAgreed, store.BuyerOffered, store.BuyerParked, store.BuyerHandedOff:
+					// A handed-off buyer is chatting with you, so they count
+					// as taken too.
 					_, _ = m.st.ClaimBuyPost(ctx, l.ID, t.UserID, t.ID, now, buyPostClaimTTL)
+				case store.BuyerQueued:
+					// They have the opening DM and wait behind another
+					// buyer's session, which can outlast the lease. Once their
+					// own turn starts they stay queued until they reply, and a
+					// silent one should lose the lease like below.
+					if m.awaitingTurn(t.ID, queue, peer, alt) {
+						_, _ = m.st.ClaimBuyPost(ctx, l.ID, t.UserID, t.ID, now, buyPostClaimTTL)
+					}
 				case store.BuyerNegotiating:
 					// Renew while the buyer has engaged (replied at least once).
 					// If they stayed silent after our opening DM, let the 4m
@@ -199,6 +209,23 @@ func buyPostMatchesForExtra(l store.Listing, date, mess, diet, extra string) boo
 		return false
 	}
 	return true
+}
+
+// awaitingTurn reports whether the buyer at peer or alt is queued on task id
+// but has no turn running yet.
+func (m *sellManager) awaitingTurn(id int64, queue *offerQueue, peer, alt types.JID) bool {
+	waiting := func(j types.JID) bool {
+		if j.IsEmpty() {
+			return false
+		}
+		if rt := m.runningTask(id); rt != nil {
+			if n := rt.neg.Load(); n != nil {
+				return n.awaitingTurn(j)
+			}
+		}
+		return queue.isWaiting(j)
+	}
+	return waiting(peer) || waiting(alt)
 }
 
 // messageBuyPost queues l's poster after a private reply to their post. It

@@ -195,6 +195,14 @@ func (q *offerQueue) waiting() int {
 	return len(q.buyers)
 }
 
+// isWaiting reports whether peer is still waiting for their turn, as
+// opposed to having one running or never having joined.
+func (q *offerQueue) isWaiting(peer types.JID) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return slices.Contains(q.buyers, peer)
+}
+
 func (q *offerQueue) name(peer types.JID) string {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -448,6 +456,9 @@ type groupOffer struct {
 	// waitUnreserved, when set, waits while every meal for this offer is
 	// reserved for a paying buyer before posting another copy.
 	waitUnreserved func(context.Context) error
+	// reserved, when set, reports whether every meal for this offer is
+	// reserved right now.
+	reserved func() bool
 
 	stopPosting   context.CancelFunc
 	donePosting   chan struct{}
@@ -708,6 +719,11 @@ func (o *groupOffer) postCoordinated(ctx context.Context, log *slog.Logger, targ
 			if !ok {
 				break
 			}
+			if o.reserved != nil && o.reserved() {
+				// A buyer took the last meal while we waited for the slot.
+				coord.ReleaseInFlight(key, groupJID)
+				continue
+			}
 			g, exists := byJID[groupJID]
 			if !exists {
 				coord.NotePostFailed(key, groupJID)
@@ -759,6 +775,19 @@ func (o *groupOffer) postCoordinated(ctx context.Context, log *slog.Logger, targ
 // stops with stop or close, or when ctx ends. Call it at most once.
 func (o *groupOffer) keepInView(ctx context.Context, r *reposter) {
 	o.keepInViewAfter(ctx, r, false)
+}
+
+// stillPosting reports whether the first round of posting is still running.
+func (o *groupOffer) stillPosting() bool {
+	o.mu.Lock()
+	done := o.donePosting
+	o.mu.Unlock()
+	select {
+	case <-done:
+		return false
+	default:
+		return true
+	}
 }
 
 func (o *groupOffer) keepInViewAfter(ctx context.Context, r *reposter, afterFirst bool) {

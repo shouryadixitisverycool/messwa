@@ -666,6 +666,57 @@ func TestCoordinatorBuyPostClaimRenewedDuringNegotiation(t *testing.T) {
 	})
 }
 
+// A buy poster who got our opening DM while every session slot is taken
+// waits for a turn, which can outlast the lease. The claim must hold so a
+// second account doesn't DM them too.
+func TestCoordinatorBuyPostClaimRenewedWhileAwaitingTurn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		mf := newMultiAccountFixture(t, ctx, 2, 1)
+		for i := range 2 {
+			mf.users[i].cfg.Sell.MessageBuyPosts = true
+			mf.mgrs[i] = mf.users[i].negotiatingManager(ctx, 40)
+			mf.mgrs[i].coord = mf.coord
+		}
+
+		id, err := mf.mgrs[0].Start(ctx, 1, mf.date, "lunch", 30, 60, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(10 * time.Second)
+		synctest.Wait()
+		rt := mf.mgrs[0].runningTask(id)
+		if rt == nil || rt.neg.Load() == nil {
+			t.Fatal("account 1's task is not negotiating")
+		}
+		// Every session slot is busy, as with maxSessions buyers haggling.
+		n := rt.neg.Load()
+		for len(n.slots) < cap(n.slots) {
+			n.slots <- struct{}{}
+		}
+
+		mf.users[0].buyPost(buyerA, "lunch", "bakul", "", "need bakul lunch")
+		time.Sleep(buyPostSweep + 10*time.Second)
+		synctest.Wait()
+		if len(sentTo(mf.users[0].conn.messages(), buyerA)) == 0 {
+			t.Fatal("account 1 never messaged the buy poster")
+		}
+		if !n.awaitingTurn(buyerA) {
+			t.Fatal("buy poster should be waiting for a free session slot")
+		}
+		if _, err := mf.mgrs[1].Start(ctx, 2, mf.date, "lunch", 30, 60, ""); err != nil {
+			t.Fatal(err)
+		}
+
+		time.Sleep(buyPostClaimTTL + 90*time.Second)
+		synctest.Wait()
+		if got := sentTo(mf.users[1].conn.messages(), buyerA); len(got) != 0 {
+			t.Fatalf("other account messaged a buy poster who is waiting for their turn: %+v", got)
+		}
+	})
+}
+
 func TestCoordinatorRestartPreservesVariantAndAccumulatesPendingFairness(t *testing.T) {
 	ctx := context.Background()
 	st, err := store.Open(filepath.Join(t.TempDir(), "board.db"))

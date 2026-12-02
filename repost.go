@@ -174,7 +174,9 @@ func (r *reposter) round(ctx context.Context, o *groupOffer) bool {
 		}
 		r.log.Info("reposted the offer", "group", g.Name, "offer_id", p.ID, "repost", n.Current.Seq+1, "why", why)
 	}
-	return alive
+	// Groups still waiting for their first copy, as when a coordinated
+	// offer queues behind another account, get reposts once they post.
+	return alive || o.stillPosting()
 }
 
 // plan is repost.Plan for one group's copies, with the activity after the

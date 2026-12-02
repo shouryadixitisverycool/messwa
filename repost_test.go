@@ -434,3 +434,37 @@ func TestSellTaskRepostsPauseWhileBuyerHoldsTurn(t *testing.T) {
 		}
 	})
 }
+
+// A reposter started after the first copy keeps going while other groups
+// still wait for theirs, even if no posted group can get another copy.
+func TestRepostRoundWaitsForQueuedGroups(t *testing.T) {
+	st := openTestStore(t, filepath.Join(t.TempDir(), "data.db"))
+	g1 := types.NewJID("120363000000000001", types.GroupServer)
+	g2 := types.NewJID("120363000000000002", types.GroupServer)
+	conn := newFakeConn(g1)
+	o := watchGroupOffer(t.Context(), conn, newOfferQueue())
+	defer o.close()
+	posting := make(chan struct{})
+	closePosting := sync.OnceFunc(func() { close(posting) })
+	defer closePosting() // before o.close, which waits for posting to end
+	o.mu.Lock()
+	o.donePosting = posting
+	o.mu.Unlock()
+	targets := []offerTarget{{JID: g1, Name: "one"}, {JID: g2, Name: "two"}}
+	r := &reposter{
+		log: slog.New(slog.NewTextHandler(io.Discard, nil)), st: st,
+		rules: repost.Rules{On: true, Messages: 10, Max: 1}, end: time.Now().Add(time.Hour),
+		groups: func(context.Context) ([]offerTarget, error) { return targets, nil },
+		// g1 failed its only copy; g2 has none yet.
+		copies: func(context.Context) ([]repost.Copy, error) {
+			return []repost.Copy{{Group: g1.String(), ID: "a", At: time.Now(), State: repost.Failed}}, nil
+		},
+	}
+	if !r.round(t.Context(), o) {
+		t.Fatal("reposting ended while a group still waits for its first copy")
+	}
+	closePosting()
+	if r.round(t.Context(), o) {
+		t.Fatal("reposting kept going with no group left to repost")
+	}
+}
