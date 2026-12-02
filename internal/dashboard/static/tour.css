@@ -18,6 +18,9 @@
 
 .tour-card {
   position: fixed; box-sizing: border-box; padding: var(--sp-4);
+  /* A short window or a big zoom scrolls the card, not its buttons off
+     the screen. */
+  max-height: calc(100dvh - 32px - var(--tabbar-top, 0px)); overflow-y: auto; overscroll-behavior: contain;
   border-radius: var(--r-lg); border: 1px solid var(--calm-line-2); background: var(--calm-1);
   box-shadow: 0 18px 50px rgba(0, 0, 0, .55);
   color: var(--calm-text); font: var(--w-reg) var(--t-sm)/var(--lh-body) var(--sans);

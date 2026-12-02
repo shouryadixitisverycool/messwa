@@ -41,6 +41,28 @@ CREATE TABLE IF NOT EXISTS mcp_tokens (
 );
 `
 
+// migrateTourDone adds users.tour_done. Accounts from before the
+// walkthrough have used the dashboard already, so they start with it done,
+// except ones still waiting for approval. The column and that update land
+// together, so an interrupted start tries both again; AddUser writes 0.
+func migrateTourDone(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec("ALTER TABLE users ADD COLUMN tour_done INTEGER NOT NULL DEFAULT 1"); err != nil {
+		if strings.Contains(err.Error(), "duplicate column") {
+			return nil
+		}
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE users SET tour_done=0 WHERE status IN ('pending','requested')`); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // ErrNameTaken is returned when a user name is already in use.
 var ErrNameTaken = errors.New("that name is taken")
 

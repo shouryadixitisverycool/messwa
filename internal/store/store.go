@@ -164,17 +164,9 @@ func Open(path string) (*Store, error) {
 			return nil, fmt.Errorf("migrate: %w", err)
 		}
 	}
-	// Accounts from before the walkthrough have used the dashboard already,
-	// so they start with it done, except ones still waiting for approval.
-	// That runs once, when the column arrives; AddUser writes 0.
-	if _, err := db.Exec("ALTER TABLE users ADD COLUMN tour_done INTEGER NOT NULL DEFAULT 1"); err == nil {
-		if _, err := db.Exec(`UPDATE users SET tour_done=0 WHERE status IN ('pending','requested')`); err != nil {
-			db.Close()
-			return nil, fmt.Errorf("migrate tour_done: %w", err)
-		}
-	} else if !strings.Contains(err.Error(), "duplicate column") {
+	if err := migrateTourDone(db); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("migrate: %w", err)
+		return nil, fmt.Errorf("migrate tour_done: %w", err)
 	}
 	if err := migratePaymentText(db); err != nil {
 		db.Close()
