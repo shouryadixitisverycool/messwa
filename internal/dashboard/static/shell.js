@@ -1,6 +1,6 @@
 'use strict';
 
-// The app shell: the top bar, the three main tabs (Home, Buy, Money) and
+// The app shell: the top bar, the three main tabs (Home, Buy, Sell) and
 // the avatar menu (Settings, Account, and for admins Insights and Usage).
 // On phones the tabs move to a bar at the bottom of the screen.
 //
@@ -27,7 +27,7 @@
 const SHELL_TABS = [
   { id: 'home', name: 'Home', href: './', art: '<path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10v9h11v-9"/>' },
   { id: 'buy', name: 'Buy', href: 'buy.html', art: '<path d="M5 8h14l-1.2 11H6.2z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/>' },
-  { id: 'money', name: 'Money', href: 'sales.html', art: '<rect x="3.5" y="6.5" width="17" height="11" rx="2"/><circle cx="12" cy="12" r="2.4"/><path d="M7 9.5v5M17 9.5v5"/>' },
+  { id: 'money', name: 'Sell', href: 'sales.html', art: '<rect x="3.5" y="6.5" width="17" height="11" rx="2"/><circle cx="12" cy="12" r="2.4"/><path d="M7 9.5v5M17 9.5v5"/>' },
 ];
 const SHELL_MENU = {
   settings: { name: 'Settings', href: 'settings.html', art: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6"/>' },
