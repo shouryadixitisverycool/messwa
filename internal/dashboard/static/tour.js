@@ -182,6 +182,8 @@
 
   function draw() {
     const s = T.stops[T.at];
+    // Open the buyer's row first, so the stop measures and scrolls to it.
+    if (s.act === 'open') demoOpen();
     const rr = rectOf(s);
     const n = rr && rr.n;
     say(s, n);
@@ -222,7 +224,6 @@
     }
     place();
     T.next.focus({ preventScroll: true });
-    if (s.act === 'open') demoOpen();
   }
 
   // ---------- moving ----------
@@ -285,6 +286,23 @@
     // Keys in an interact stop's target, like the price slider's arrows,
     // work as usual.
     const s = T.stops && T.stops[T.at];
+    // Tab stays within the card and, on an interact stop, its target.
+    if (e.key === 'Tab') {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      const pool = [...T.card.querySelectorAll('button')];
+      if (s && s.interact) {
+        for (const n of document.querySelectorAll(s.target + (s.allow ? ', ' + s.allow : ''))) {
+          pool.push(...n.querySelectorAll('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])'));
+        }
+      }
+      const stops = pool.filter((b) => !b.closest('[hidden]') && !b.disabled && b.getClientRects().length);
+      if (!stops.length) return;
+      let i = stops.indexOf(document.activeElement);
+      if (i < 0) i = e.shiftKey ? 0 : -1;
+      stops[(i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
+      return;
+    }
     if (s && s.interact && allowed(s, e.target) && !T.card.contains(e.target)) return;
     e.stopImmediatePropagation();
     if (plain && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
@@ -292,14 +310,6 @@
       if (e.key === 'ArrowRight' && T.stops && T.at < T.stops.length - 1) goNext();
       if (e.key === 'ArrowLeft') goBack();
       return;
-    }
-    // Keep Tab inside the card.
-    if (e.key === 'Tab') {
-      const stops = [...T.card.querySelectorAll('button')].filter((b) => !b.closest('[hidden]'));
-      let i = stops.indexOf(document.activeElement);
-      if (i < 0) i = e.shiftKey ? 0 : -1;
-      e.preventDefault();
-      stops[(i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
     }
     // Other keys, like the board's 1-5 or R, wait until the tour ends.
   }
@@ -452,6 +462,7 @@
   }
 
   function demoStop() {
+    if (T.busy) return;
     const card = document.querySelector('.live-sale.is-demo');
     if (card) card.classList.add('demo-gone');
     if (typeof toast === 'function') toast('Practice sale stopped');
@@ -513,7 +524,7 @@
     const sb = tgt.closest('#sheet button');
     if (sb && !sb.closest('.pr-in')) {
       stop();
-      if (/CANCEL/.test(sb.textContent)) { demoCloseSheet(); step(-2); return; }
+      if (/CANCEL/.test(sb.textContent)) { if (!T.busy) { demoCloseSheet(); step(-2); } return; }
       if (sb.closest('.sell-acts') && s.act === 'start') demoStart();
       return;
     }
@@ -568,8 +579,7 @@
     if (T !== t) return;
     // A sheet the page opened meanwhile (a link to a sale) is real: step
     // aside rather than run over it. An auto tour tries again next visit.
-    const sheetUp = document.getElementById('modal');
-    if (sheetUp && !sheetUp.hidden) { teardown(); return; }
+    if (document.querySelector('.modal:not([hidden])')) { teardown(); return; }
     const all = TOURS[name];
     T.demo = canDemo();
     const keep = planStops(all, page, (sel) => !!shown(sel), T.demo);
