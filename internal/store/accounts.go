@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"sort"
 	"strings"
 	"time"
 )
@@ -41,26 +42,44 @@ CREATE TABLE IF NOT EXISTS mcp_tokens (
 );
 `
 
-// migrateTourDone adds users.tour_done. Accounts from before the
-// walkthrough have used the dashboard already, so they start with it done,
-// except ones still waiting for approval. The column and that update land
-// together, so an interrupted start tries both again; AddUser writes 0.
-func migrateTourDone(db *sql.DB) error {
+// existingTours is what accounts from before the walkthroughs start with:
+// they have used the dashboard already, so the tours that start on their
+// own (the welcome tour on Home, the Buy tab's) count as done.
+const existingTours = "buy,welcome"
+
+// migrateTours adds users.tours, the walkthroughs an account has finished
+// or closed, comma-separated. Accounts still waiting for approval haven't
+// seen the dashboard, so they start with none. The column and that update
+// land together, so an interrupted start tries both again; AddUser writes
+// none.
+func migrateTours(db *sql.DB) error {
 	tx, err := db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.Exec("ALTER TABLE users ADD COLUMN tour_done INTEGER NOT NULL DEFAULT 1"); err != nil {
+	if _, err := tx.Exec("ALTER TABLE users ADD COLUMN tours TEXT NOT NULL DEFAULT '" + existingTours + "'"); err != nil {
 		if strings.Contains(err.Error(), "duplicate column") {
 			return nil
 		}
 		return err
 	}
-	if _, err := tx.Exec(`UPDATE users SET tour_done=0 WHERE status IN ('pending','requested')`); err != nil {
+	if _, err := tx.Exec(`UPDATE users SET tours='' WHERE status IN ('pending','requested')`); err != nil {
 		return err
 	}
 	return tx.Commit()
+}
+
+// splitTours turns the tours column into a sorted list, never nil.
+func splitTours(s string) []string {
+	out := []string{}
+	for _, t := range strings.Split(s, ",") {
+		if t = strings.TrimSpace(t); t != "" {
+			out = append(out, t)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // ErrNameTaken is returned when a user name is already in use.
@@ -81,18 +100,19 @@ type UserRecord struct {
 	// active or declined. See accounts.Status.
 	Status   string
 	StatusAt time.Time
-	// TourDone is true once the user has finished or skipped the
-	// dashboard's first-run walkthrough.
-	TourDone bool
+	// Tours are the dashboard walkthroughs the user has finished or
+	// closed, sorted.
+	Tours []string
 }
 
-const userCols = `id,name,role,pw_hash,mess_key,mess_key_at,created_at,disabled,status,status_at,tour_done`
+const userCols = `id,name,role,pw_hash,mess_key,mess_key_at,created_at,disabled,status,status_at,tours`
 
 func scanUser(row interface{ Scan(...any) error }) (*UserRecord, error) {
 	var u UserRecord
 	var keyAt, statusAt sql.NullInt64
 	var created int64
-	err := row.Scan(&u.ID, &u.Name, &u.Role, &u.PWHash, &u.MessKey, &keyAt, &created, &u.Disabled, &u.Status, &statusAt, &u.TourDone)
+	var tours string
+	err := row.Scan(&u.ID, &u.Name, &u.Role, &u.PWHash, &u.MessKey, &keyAt, &created, &u.Disabled, &u.Status, &statusAt, &tours)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -100,6 +120,7 @@ func scanUser(row interface{ Scan(...any) error }) (*UserRecord, error) {
 		return nil, err
 	}
 	u.CreatedAt = time.Unix(created, 0)
+	u.Tours = splitTours(tours)
 	if keyAt.Valid {
 		u.MessKeyAt = time.Unix(keyAt.Int64, 0)
 	}
@@ -111,7 +132,7 @@ func scanUser(row interface{ Scan(...any) error }) (*UserRecord, error) {
 
 // AddUser creates a user with a sign-up status and returns its ID.
 func (s *Store) AddUser(ctx context.Context, name, role, pwHash, status string, now time.Time) (int64, error) {
-	res, err := s.db.ExecContext(ctx, `INSERT INTO users(id,name,role,pw_hash,created_at,status,status_at,tour_done) VALUES((SELECT coalesce(max(id),0)+1 FROM (SELECT id FROM users UNION ALL SELECT id FROM account_ids)),?,?,?,?,?,?,0)`, name, role, pwHash, now.Unix(), status, now.Unix())
+	res, err := s.db.ExecContext(ctx, `INSERT INTO users(id,name,role,pw_hash,created_at,status,status_at,tours) VALUES((SELECT coalesce(max(id),0)+1 FROM (SELECT id FROM users UNION ALL SELECT id FROM account_ids)),?,?,?,?,?,?,'')`, name, role, pwHash, now.Unix(), status, now.Unix())
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
 			return 0, ErrNameTaken
@@ -189,10 +210,35 @@ func (s *Store) SetStatus(ctx context.Context, id int64, status string, from []s
 	return n > 0, nil
 }
 
-// SetTourDone records whether the user has finished the first-run
-// walkthrough.
-func (s *Store) SetTourDone(ctx context.Context, id int64, done bool) error {
-	return s.updateUser(ctx, `UPDATE users SET tour_done=? WHERE id=?`, done, id)
+// SetTour records whether the user has finished (or closed) the
+// walkthrough called name.
+func (s *Store) SetTour(ctx context.Context, id int64, name string, done bool) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var cur string
+	if err := tx.QueryRowContext(ctx, `SELECT tours FROM users WHERE id=?`, id).Scan(&cur); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return errors.New("no such user")
+		}
+		return err
+	}
+	keep := []string{}
+	for _, t := range splitTours(cur) {
+		if t != name {
+			keep = append(keep, t)
+		}
+	}
+	if done {
+		keep = append(keep, name)
+	}
+	sort.Strings(keep)
+	if _, err := tx.ExecContext(ctx, `UPDATE users SET tours=? WHERE id=?`, strings.Join(keep, ","), id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Store) SetDisabled(ctx context.Context, id int64, disabled bool) error {

@@ -575,7 +575,7 @@ func TestAccountEvents(t *testing.T) {
 	quiet(raviEvents, "ravi")
 }
 
-func TestTourDone(t *testing.T) {
+func TestTours(t *testing.T) {
 	cfg := config.Default()
 	st := newTestStore(t)
 	d := startDashboard(t, cfg, st, mcpserver.New(cfg, st, nil), NewHub())
@@ -590,23 +590,30 @@ func TestTourDone(t *testing.T) {
 		res.Body.Close()
 		return string(body)
 	}
-	// A new account hasn't had the welcome tour yet.
-	if b := me(); !strings.Contains(b, `"tour_done":false`) {
+	post := func(body any) int {
+		res := c.send(t, "POST", "/api/tour", body)
+		res.Body.Close()
+		return res.StatusCode
+	}
+	// A new account hasn't had any walkthrough yet.
+	if b := me(); !strings.Contains(b, `"tours_done":[]`) {
 		t.Fatalf("new account: %s", b)
 	}
-	res := c.send(t, "POST", "/api/tour", map[string]bool{"done": true})
-	res.Body.Close()
-	if res.StatusCode != http.StatusNoContent {
-		t.Fatalf("mark done: %d", res.StatusCode)
+	if code := post(map[string]any{"name": "welcome", "done": true}); code != http.StatusNoContent {
+		t.Fatalf("mark welcome done: %d", code)
 	}
-	if b := me(); !strings.Contains(b, `"tour_done":true`) {
-		t.Errorf("after done: %s", b)
+	post(map[string]any{"name": "buy", "done": true})
+	if b := me(); !strings.Contains(b, `"tours_done":["buy","welcome"]`) {
+		t.Errorf("after both: %s", b)
 	}
-	// Replaying from the menu doesn't need the server, but done:false
-	// works so a test or support can reset it.
-	res = c.send(t, "POST", "/api/tour", map[string]bool{"done": false})
-	res.Body.Close()
-	if b := me(); !strings.Contains(b, `"tour_done":false`) {
+	// done:false works too, so a test or support can reset one.
+	post(map[string]any{"name": "welcome", "done": false})
+	if b := me(); !strings.Contains(b, `"tours_done":["buy"]`) {
 		t.Errorf("after reset: %s", b)
+	}
+	for _, bad := range []string{"", "Welcome", "buy,welcome", "../x"} {
+		if code := post(map[string]any{"name": bad, "done": true}); code != http.StatusBadRequest {
+			t.Errorf("name %q: %d, want 400", bad, code)
+		}
 	}
 }

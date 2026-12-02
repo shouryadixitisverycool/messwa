@@ -7,14 +7,21 @@ const vm = require('node:vm');
 // tour-plan.js is a browser script, so it runs in a bare context here.
 const ctx = vm.createContext({});
 vm.runInContext(fs.readFileSync(path.join(__dirname, 'static/tour-plan.js'), 'utf8') +
-  '\nthis.TOURS = TOURS; this.TOUR_HREF = TOUR_HREF; this.hasHelp = hasHelp; this.planStops = planStops; this.stopText = stopText; this.placeCard = placeCard;', ctx);
-const { TOURS, TOUR_HREF, hasHelp, planStops, stopText, placeCard } = ctx;
+  '\nthis.TOURS = TOURS; this.TOUR_HREF = TOUR_HREF; this.AUTO_TOURS = AUTO_TOURS; this.hasHelp = hasHelp; this.planStops = planStops; this.stopText = stopText; this.placeCard = placeCard;', ctx);
+const { TOURS, TOUR_HREF, AUTO_TOURS, hasHelp, planStops, stopText, placeCard } = ctx;
 
 test('the welcome tour has five stops and ends on the ? button', () => {
   const w = TOURS.welcome;
   assert.equal(w.length, 5);
   assert.equal(w[0].page, 'home');
   assert.equal(w.at(-1).target, '.shell-help');
+});
+
+test('the welcome tour starts on Home and the Buy tour on Buy, by themselves', () => {
+  assert.deepEqual({ ...AUTO_TOURS }, { home: 'welcome', buy: 'buy' });
+  for (const [page, name] of Object.entries(AUTO_TOURS)) assert.equal(TOURS[name][0].page, page);
+  // The Buy tour opens on the board itself, the part a new user came for.
+  assert.equal(TOURS.buy[0].target, '#grid');
 });
 
 test('every stop names a page the tour can go to', () => {
@@ -46,8 +53,8 @@ test('a stop whose target is missing is left out unless it has something to say'
 test('what a stop says follows what is on screen', () => {
   const rail = TOURS.welcome[0];
   assert.match(stopText(rail, true, true), /^Tap one of today's meals/);
-  assert.match(stopText(rail, true, false), /register them on the mess site/);
-  assert.match(stopText(rail, false, false), /register them on the mess site/);
+  assert.match(stopText(rail, true, false), /register on the mess site/);
+  assert.match(stopText(rail, false, false), /register on the mess site/);
   const live = TOURS.welcome[1];
   assert.match(stopText(live, true, true), /Edit prices/);
   assert.match(stopText(live, false, true), /When a meal is on sale/);

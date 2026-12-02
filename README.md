@@ -133,7 +133,7 @@ Keys: `1`-`5` messes, arrows for pages, `R` `P` `D` `M` `S` `W` for the bottom r
 
 The board shows sellers' names and phone numbers from the groups. From DMs it shows each user only their own sell tasks' buyers (see [My sale](#my-sale)). The sales page below adds the names and numbers of people you sold to, for that user only.
 
-**Walkthroughs.** A new account's first visit to Home starts a five-stop tour: selling a meal, a running sale, the Money jar, recurring rules, and the ? button. It ends on that button, which sits beside the avatar on Home, Buy, Money, Settings and Account and walks through each feature on that page. Finishing or closing the welcome tour sets `tour_done` on the account, so it doesn't start again on another device. Accounts that existed before the tour start with it done. The avatar menu's Welcome tour runs it again. The stops and their text are in `internal/dashboard/static/tour-plan.js`.
+**Walkthroughs.** A new account's first visit to Home starts a five-stop tour: selling a meal, a running sale, the Money jar, recurring rules, and the ? button. Its first visit to Buy starts a tour of the board: the listings, buying one by messaging the seller, the mess tabs, sorting and filtering, the day bar and the market pulse. The ? button sits beside the avatar on Home, Buy, Money, Settings and Account and walks through each feature on that page. Finishing or closing a tour that started on its own adds it to the account's `tours` (`welcome`, `buy`), so it doesn't start again on another device. Accounts that existed before the tours start with both done. The avatar menu's Welcome tour runs Home's again. The stops and their text are in `internal/dashboard/static/tour-plan.js`.
 
 ### My sale
 

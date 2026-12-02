@@ -164,9 +164,9 @@ func Open(path string) (*Store, error) {
 			return nil, fmt.Errorf("migrate: %w", err)
 		}
 	}
-	if err := migrateTourDone(db); err != nil {
+	if err := migrateTours(db); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("migrate tour_done: %w", err)
+		return nil, fmt.Errorf("migrate tours: %w", err)
 	}
 	if err := migratePaymentText(db); err != nil {
 		db.Close()

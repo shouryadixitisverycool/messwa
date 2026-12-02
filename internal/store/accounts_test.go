@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -55,10 +56,10 @@ func TestAccountsStore(t *testing.T) {
 	}
 }
 
-// Accounts from before the welcome tour have used the dashboard already,
-// so the migration marks them done, except ones still waiting for
-// approval. Accounts made after start without it.
-func TestTourDoneMigration(t *testing.T) {
+// Accounts from before the walkthroughs have used the dashboard already,
+// so the migration marks the tours that start on their own done, except for
+// ones still waiting for approval. Accounts made after start with none.
+func TestToursMigration(t *testing.T) {
 	ctx := context.Background()
 	dbPath := filepath.Join(t.TempDir(), "legacy.db")
 	raw, err := sql.Open("sqlite", "file:"+dbPath)
@@ -81,40 +82,47 @@ func TestTourDoneMigration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer st.Close()
-	if u, _ := st.UserByName(ctx, "old"); u == nil || !u.TourDone {
-		t.Errorf("an existing account should have the tour done: %+v", u)
+	tours := func(name string) string {
+		u, err := st.UserByName(ctx, name)
+		if err != nil || u == nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		return strings.Join(u.Tours, ",")
 	}
-	if u, _ := st.UserByName(ctx, "waiting"); u == nil || u.TourDone {
-		t.Errorf("an account waiting for approval should still get the tour: %+v", u)
+	if got := tours("old"); got != "buy,welcome" {
+		t.Errorf("an existing account should have both tours done, got %q", got)
+	}
+	if got := tours("waiting"); got != "" {
+		t.Errorf("an account waiting for approval should still get the tours, got %q", got)
 	}
 	id, err := st.AddUser(ctx, "new", "member", "h", "pending", time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if u, _ := st.User(ctx, id); u == nil || u.TourDone {
-		t.Errorf("a new account should start without the tour done: %+v", u)
+	if got := tours("new"); got != "" {
+		t.Errorf("a new account should start with no tours, got %q", got)
 	}
-	if err := st.SetTourDone(ctx, id, true); err != nil {
-		t.Fatal(err)
+	st.SetTour(ctx, id, "welcome", true)
+	st.SetTour(ctx, id, "buy", true)
+	st.SetTour(ctx, id, "welcome", true)
+	if got := tours("new"); got != "buy,welcome" {
+		t.Errorf("after both: %q", got)
 	}
-	if u, _ := st.User(ctx, id); !u.TourDone {
-		t.Error("SetTourDone didn't stick")
+	st.SetTour(ctx, id, "welcome", false)
+	if got := tours("new"); got != "buy" {
+		t.Errorf("after undoing welcome: %q", got)
 	}
 
-	// The migration runs once: opening the store again leaves the flag be,
-	// even for an account that is waiting again.
+	// The migration runs once: opening the store again leaves the list be.
 	w, _ := st.UserByName(ctx, "waiting")
-	if err := st.SetTourDone(ctx, w.ID, true); err != nil {
-		t.Fatal(err)
-	}
+	st.SetTour(ctx, w.ID, "welcome", true)
 	st.Close()
 	st, err = Open(dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	if u, _ := st.UserByName(ctx, "waiting"); u == nil || !u.TourDone {
-		t.Errorf("reopening the store reset tour_done: %+v", u)
+	if got := tours("waiting"); got != "welcome" {
+		t.Errorf("reopening the store changed tours: %q", got)
 	}
 }

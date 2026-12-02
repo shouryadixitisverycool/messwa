@@ -5,11 +5,11 @@
 // draws them.
 //
 // A page loads it after common.js, shell.js and tour-plan.js. It wires the
-// ? button shell.js puts in the top bar to the page's help tour, and on
-// Home it starts the welcome tour for an account that hasn't finished it
-// (api/me's tour_done) or that came from the menu's Welcome tour (#tour).
-// Finishing or closing the welcome tour tells the server, so it doesn't
-// start again on another device. A tour that moves to another page leaves
+// ? button shell.js puts in the top bar to the page's help tour. On Home it
+// starts the welcome tour, and on Buy the Buy tour, for an account that
+// hasn't finished it (AUTO_TOURS, api/me's tours_done); the menu's Welcome
+// tour (#tour) runs it again. Finishing or closing one of those tells the
+// server, so it doesn't start again on another device. A tour that moves to another page leaves
 // where it was in sessionStorage, and that page picks it up.
 //
 // The overlay goes up the moment a tour starts, before the page's data has
@@ -323,13 +323,16 @@
     return t;
   }
 
-  // end closes the tour. The welcome tour tells the server it's done
-  // whether it was finished or closed early: it isn't forced on anyone.
+  // end closes the tour. A tour that starts on its own tells the server it's
+  // done whether it was finished or closed early: it isn't forced on anyone.
+  // On Buy that's also true of the same tour started from ?.
   function end(finished) {
     const t = teardown();
     if (!t) return;
+    if (Object.values(AUTO_TOURS).includes(t.name)) {
+      send('POST', 'api/tour', { name: t.name, done: true }).catch(() => {});
+    }
     if (t.name === 'welcome') {
-      send('POST', 'api/tour', { done: true }).catch(() => {});
       if (finished && typeof toast === 'function') toast('Tap ? any time for help on a page');
     }
     if (t.back0 && t.back0.isConnected) t.back0.focus({ preventScroll: true });
@@ -364,7 +367,8 @@
   } catch { resume = null; }
   if (resume && TOURS[resume.name] && TOURS[resume.name][resume.at]?.page === page) {
     start(resume.name, resume.at);
-  } else if (!fromHash() && page === 'home') {
-    me().then((m) => { if (m.tour_done === false) start('welcome'); }).catch(() => {});
+  } else if (!fromHash() && AUTO_TOURS[page]) {
+    const name = AUTO_TOURS[page];
+    me().then((m) => { if (Array.isArray(m.tours_done) && !m.tours_done.includes(name)) start(name); }).catch(() => {});
   }
 })();
