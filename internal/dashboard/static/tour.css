@@ -14,6 +14,10 @@
     width var(--dur-2) var(--ease-in-out), height var(--dur-2) var(--ease-in-out);
 }
 .tour.no-hole { background: rgba(5, 7, 10, .74); }
+/* An interact stop lets clicks through to the page; tour.js's guard keeps
+   them to the spotlit part. */
+.tour.interact { pointer-events: none; }
+.tour.interact .tour-card { pointer-events: auto; }
 .tour.no-hole .tour-hole { display: none; }
 
 .tour-card {
@@ -43,7 +47,7 @@
 /* Each dot is a stop: a 22x28 hit area around a small mark, so seven
    still fit beside the buttons on a phone. */
 .tour-dot {
-  width: 22px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; position: relative;
+  display: inline-block; flex: none; width: 22px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; position: relative;
 }
 .tour-dot::after {
   content: ""; position: absolute; left: 8px; top: 11px; width: 6px; height: 6px; border-radius: 3px;
@@ -60,4 +64,15 @@
 @media (prefers-reduced-motion: reduce) {
   .tour.moving .tour-hole { transition: none; }
   .tour-card { animation: none; }
+}
+
+/* The welcome tour's practice sale (live.js's liveDemo). */
+.live-sale.is-demo .live-title b::after {
+  content: "Practice"; margin-left: var(--sp-2); padding: 2px 6px; border-radius: var(--r-pill); vertical-align: 2px;
+  background: var(--calm-2); color: var(--calm-muted); font: var(--w-med) var(--t-xs)/1 var(--sans); letter-spacing: .02em;
+}
+.live-sale.is-demo { transition: opacity var(--dur-3) var(--ease-out), transform var(--dur-3) var(--ease-out); }
+.live-sale.is-demo.demo-gone { opacity: 0; transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) {
+  .live-sale.is-demo { transition: none; }
 }

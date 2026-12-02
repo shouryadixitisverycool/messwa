@@ -17,6 +17,19 @@
 //           the stop shows otherwise instead (still on target)
 //   empty   what to say, centred, when target isn't on screen. A stop
 //           without one is left out when its target isn't there.
+//   union   spotlight every visible match of target together
+//   step    the welcome tour's numbered step this stop belongs to; the
+//           card counts steps, not stops
+//
+// The welcome tour's first two steps are a practice sale (tour.js's demo):
+//   demo    only when the page can run it; nodemo stops stand in otherwise
+//   interact clicks reach the target (and allow, if set) instead of the
+//           overlay; tour.js catches the ones that would act for real
+//   act     what tapping the target, or the card's button, does: pick a
+//           meal, start the practice sale, edit its price, stop it. 'open'
+//           instead runs as the stop shows: it opens a buyer's row
+//   button  the label of the card's button on such a stop
+//   noBack  no Back button: the stop before it can't be shown again
 
 const LIVE_BODY = "Each running sale gets a card here. Buyers' offers sit on the price bar. Tap a buyer to open the chat, or to mark them paid with Sold · send QR when they paid some other way. Edit prices changes your range, and Stop selling takes the offer down.";
 const LIVE_EMPTY = "When a meal is on sale, its card shows up here with every buyer's offer. That's where you open a buyer's chat, change the price or stop the sale.";
@@ -25,25 +38,77 @@ const NO_MEALS = `Today's meals show up here: register on the mess site, and any
 
 const TOURS = {
   welcome: [
+    // Step 1, a practice sale: pick a meal, set the prices, start it.
     {
-      page: 'home', target: '#rail', title: 'Sell a meal',
+      step: 1, demo: true, page: 'home', target: '#rail', title: 'Sell a meal',
+      body: "Tap one of today's meals.",
+      empty: 'Your meals show up here once you register them on the mess site. Tap Show me to try selling one.',
+      interact: true, act: 'pick', button: 'Show me',
+    },
+    {
+      step: 1, demo: true, page: 'home', target: '#sheet .pr-vals, #sheet .dual', union: true, title: 'Set your prices',
+      body: 'Drag the ends, or type the prices. The bot opens at the highest and haggles down, reaching the lowest only as the meal nears its end. It never goes below it.',
+      interact: true,
+    },
+    {
+      step: 1, demo: true, page: 'home', target: '#sheet .sell-acts', title: 'Start or schedule',
+      body: 'Start now posts the offer to your groups straight away. Schedule puts it up just before the meal starts, so you can set it up in the morning. Tap one: this is a practice run and nothing gets posted.',
+      interact: true, act: 'start', button: 'Start it',
+    },
+    // Step 2, the practice sale running.
+    {
+      step: 2, demo: true, page: 'home', target: '.live-sale.is-demo', title: 'While it sells',
+      body: 'Your sale gets a card here. This one is for practice and only you can see it. Buyers reply to your post in the groups, and the bot talks to each of them in their DMs.',
+      noBack: true,
+    },
+    {
+      step: 2, demo: true, page: 'home', target: '.live-sale.is-demo .live-track', title: "Every buyer's offer",
+      body: "Each buyer's offer is pinned on your price range, the shaded part: lowest on the left, opening price on the right.",
+    },
+    {
+      step: 2, demo: true, page: 'home', target: '.live-sale.is-demo .live-buyers', title: 'Talk to buyers',
+      body: 'Tap a buyer to see the haggle and their chat with the bot. Riya paid some other way, so her row says she needs you. Try opening it.',
+      interact: true,
+    },
+    {
+      step: 2, demo: true, page: 'home', target: '.live-sale.is-demo .live-buyer.open .live-acts', title: 'When a buyer needs you', act: 'open',
+      body: "Sold · send QR finishes a sale they paid for outside WhatsApp Pay and sends them the meal QR. Mute stops the bot replying to them. Open chat, on a real buyer, jumps to them in WhatsApp.",
+    },
+    {
+      step: 2, demo: true, page: 'home', target: '.live-sale.is-demo .live-foot .live-pill:not(.stop)', title: 'Change the price',
+      body: 'Edit prices changes your range while it sells. Prices already quoted or agreed stand. Tap it to drop your opening price.',
+      interact: true, act: 'edit', button: 'Drop it',
+    },
+    {
+      step: 2, demo: true, page: 'home', target: '.live-sale.is-demo .live-pill.stop', title: 'Stop selling',
+      body: 'Stop selling takes the offer down and deletes your posts in the groups. Tap it to end this practice sale.',
+      interact: true, act: 'stop', button: 'Stop it',
+    },
+    // Without the practice sale: the same two steps, told.
+    {
+      step: 1, nodemo: true, page: 'home', target: '#rail', title: 'Sell a meal',
       body: `Tap one of today's meals, ${SELL_TAIL}`,
       needs: '#railNodes button',
       otherwise: NO_MEALS,
       empty: NO_MEALS,
     },
-    { page: 'home', target: '#liveSales', title: 'While it sells', body: LIVE_BODY, empty: LIVE_EMPTY },
+    { step: 2, nodemo: true, page: 'home', target: '#liveSales', title: 'While it sells', body: LIVE_BODY, empty: LIVE_EMPTY },
     {
-      page: 'money', target: '#jar', title: 'Your earnings',
-      body: "The jar fills with what you've earned this month, measured against your mess bill. Further down, tap a scheduled meal in the calendar to change its price or unschedule it.",
+      step: 3, page: 'money', target: '#jar', title: 'Your earnings',
+      body: "The jar fills with what you've earned this month, measured against your mess bill.",
+      noBack: true,
     },
     {
-      page: 'money', target: '#pills .add.mp-rule', title: 'Recurring rules',
+      step: 4, page: 'money', target: '.week', title: 'The calendar',
+      body: 'Every meal you registered, a week at a time. Tap one coming up to sell it or schedule it ahead. Tap a scheduled one to change its price or unschedule it.',
+    },
+    {
+      step: 5, page: 'money', target: '#pills .add.mp-rule', title: 'Recurring rules',
       body: 'Tap + Rule to sell the same meals every week, like every weekday lunch. The rule schedules each one for you.',
       empty: 'Recurring rules sell the same meals every week, like every weekday lunch. Add one from the + Rule button on this page.',
     },
     {
-      page: 'money', target: '.shell-help', title: 'Help on any page',
+      step: 6, page: 'money', target: '.shell-help', title: 'Help on any page',
       body: 'Tap ? on any page for a tour of everything on it, one feature at a time. Settings and alerts are under your avatar.',
     },
   ],
@@ -110,12 +175,32 @@ const TOUR_HREF = { home: './', buy: 'buy.html', money: 'sales.html', settings: 
 // hasHelp reports whether a page has its own ? tour.
 function hasHelp(page) { return page !== 'welcome' && Object.hasOwn(TOURS, page); }
 
-// planStops is the stops a tour makes. Stops on page whose target isn't
-// shown (shown(selector) is false) and that have nothing to say without
-// it are left out. Stops on other pages stay, since they can't be checked
-// from here.
-function planStops(stops, page, shown) {
-  return stops.filter((s) => s.page !== page || s.empty || shown(s.target));
+// planStops is the stops a tour makes. A stop that is part of the practice
+// sale stays only when demo is true, and its stand-in only when it's false.
+// Stops on page whose target isn't shown (shown(selector) is false) and
+// that have nothing to say without it are left out; so are practice-sale
+// stops after the first, whose targets the practice itself puts up. Stops
+// on other pages stay, since they can't be checked from here.
+function planStops(stops, page, shown, demo = false) {
+  return stops.filter((s) => {
+    if (s.demo && !demo) return false;
+    if (s.nodemo && demo) return false;
+    if (s.page !== page) return true;
+    if (s.demo) return true;
+    return !!s.empty || shown(s.target);
+  });
+}
+
+// stopCount is the card's count: "Step 2 of 6" for the welcome tour, whose
+// stops carry steps, else "3 of 7". dots are the marks under it, one per
+// step (or stop), with the current one's index.
+function stopCount(stops, at) {
+  const s = stops[at];
+  if (s && s.step) {
+    const steps = [...new Set(stops.map((x) => x.step))].sort((a, b) => a - b);
+    return { text: `Step ${s.step} of ${steps[steps.length - 1]}`, dots: steps.length, on: steps.indexOf(s.step) };
+  }
+  return { text: `${at + 1} of ${stops.length}`, dots: stops.length, on: at };
 }
 
 // stopText is what a stop says, given what's on screen: its target shown,
