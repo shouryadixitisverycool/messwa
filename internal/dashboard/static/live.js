@@ -105,9 +105,10 @@ function liveVerdict(sales) {
 }
 
 // liveQueued reports whether an active sale is waiting in the cross-account
-// posting queue before its first group post goes out.
+// posting queue before its first group post goes out. The server sends queue
+// only until a post lands, so failed post rows don't hide it.
 function liveQueued(v) {
-  return !!(v && v.state === 'active' && !(v.posts && v.posts.length) && v.queue && v.queue.position > 0);
+  return !!(v && v.state === 'active' && v.queue && v.queue.position > 0);
 }
 
 // liveQueueText formats a queued sale's slot status using fmtTime(unixSec).
@@ -266,11 +267,12 @@ if (typeof document !== 'undefined' && document.getElementById('liveSales')) {
     const { title, tag } = liveTitle(v);
     const queued = liveQueued(v);
     const qTag = queued ? `Queued #${v.queue.position}` : '';
+    const qTitle = queued ? liveQueueText(v, hmz) : '';
     c.classList.toggle('is-queued', queued);
     c.setAttribute('aria-label', `${tag ? tag + ' ' : 'Your '}${liveMeal(v)} sale`);
     const t = c.querySelector('.live-title');
     const sub = [v.mess, v.diet].filter(Boolean).join(' · ');
-    const sig = JSON.stringify([title, tag, qTag, sub]);
+    const sig = JSON.stringify([title, tag, qTag, qTitle, sub]);
     if (t.dataset.sig !== sig) {
       t.dataset.sig = sig;
       const name = el('b', '', title);
@@ -282,7 +284,7 @@ if (typeof document !== 'undefined' && document.getElementById('liveSales')) {
       }
       if (qTag) {
         const qt = el('span', 'live-tag queue', qTag);
-        qt.title = liveQueueText(v, hmz);
+        qt.title = qTitle;
         t.append(qt);
       }
       if (sub) t.append(el('small', '', sub));

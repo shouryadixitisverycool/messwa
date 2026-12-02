@@ -2662,6 +2662,16 @@ func (n *negotiation) busy() bool {
 	return n.sold || !n.holder.IsEmpty() || n.pay.waiting() > 0
 }
 
+// awaitingTurn reports whether peer joined but has no session running yet,
+// as when every slot is taken. A buy poster in this state has our opening
+// DM and is still ours.
+func (n *negotiation) awaitingTurn(peer types.JID) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	ss := n.sessions[peer]
+	return ss != nil && ss.state == sessionWaiting
+}
+
 func (n *negotiation) isMoved(peer types.JID) bool {
 	n.mu.Lock()
 	defer n.mu.Unlock()
