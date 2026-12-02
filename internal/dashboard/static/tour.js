@@ -296,7 +296,8 @@
           pool.push(...n.querySelectorAll('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])'));
         }
       }
-      const stops = pool.filter((b) => !b.closest('[hidden]') && !b.disabled && b.getClientRects().length);
+      // Not what's hidden, disabled or inert, like a shut buyer row's buttons.
+      const stops = pool.filter((b) => !b.closest('[hidden], [inert]') && !b.disabled && b.getClientRects().length);
       if (!stops.length) return;
       let i = stops.indexOf(document.activeElement);
       if (i < 0) i = e.shiftKey ? 0 : -1;
