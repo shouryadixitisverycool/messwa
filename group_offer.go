@@ -459,6 +459,10 @@ type groupOffer struct {
 	// reserved, when set, reports whether every meal for this offer is
 	// reserved right now.
 	reserved func() bool
+	// lastGroupSend is when this offer last sent a copy to any group,
+	// first post or repost, so both loops keep post_gap between them.
+	// Guarded by mu.
+	lastGroupSend time.Time
 
 	stopPosting   context.CancelFunc
 	donePosting   chan struct{}
@@ -693,21 +697,12 @@ func (o *groupOffer) postCoordinated(ctx context.Context, log *slog.Logger, targ
 		defer close(done)
 		var errs []error
 		postedAny := false
-		var lastSent time.Time
 		for {
 			// Wait the per-account post gap before acquiring the next slot so
 			// the in-flight lease covers only the actual send, never a sleep.
-			if !lastSent.IsZero() && gap > 0 {
-				if wait := gap - time.Since(lastSent); wait > 0 {
-					timer := time.NewTimer(wait)
-					select {
-					case <-postCtx.Done():
-						timer.Stop()
-						o.postErr = postCtx.Err()
-						return
-					case <-timer.C:
-					}
-				}
+			if err := o.waitGap(postCtx, gap); err != nil {
+				o.postErr = err
+				return
 			}
 			if o.waitUnreserved != nil {
 				if err := o.waitUnreserved(postCtx); err != nil {
@@ -734,9 +729,13 @@ func (o *groupOffer) postCoordinated(ctx context.Context, log *slog.Logger, targ
 				o.postErr = postCtx.Err()
 				return
 			}
+			if !o.claimGroupSend(gap) {
+				// A repost went out while we waited for the slot.
+				coord.ReleaseInFlight(key, groupJID)
+				continue
+			}
 			g = refreshGroup(postCtx, o.conn, log, g)
 			p, err := send(postCtx, o, g, 0)
-			lastSent = time.Now()
 			if err != nil {
 				if postCtx.Err() != nil {
 					coord.ReleaseInFlight(key, groupJID)
@@ -775,6 +774,46 @@ func (o *groupOffer) postCoordinated(ctx context.Context, log *slog.Logger, targ
 // stops with stop or close, or when ctx ends. Call it at most once.
 func (o *groupOffer) keepInView(ctx context.Context, r *reposter) {
 	o.keepInViewAfter(ctx, r, false)
+}
+
+// gapLeft is how long until gap has passed since the last group send.
+func (o *groupOffer) gapLeft(gap time.Duration) time.Duration {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.lastGroupSend.IsZero() || gap <= 0 {
+		return 0
+	}
+	return max(0, gap-time.Since(o.lastGroupSend))
+}
+
+// claimGroupSend records a group send starting now, unless one started less
+// than gap ago. The first round and the reposter both call it right before
+// sending.
+func (o *groupOffer) claimGroupSend(gap time.Duration) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if gap > 0 && !o.lastGroupSend.IsZero() && time.Since(o.lastGroupSend) < gap {
+		return false
+	}
+	o.lastGroupSend = time.Now()
+	return true
+}
+
+// waitGap waits until gap has passed since the last group send.
+func (o *groupOffer) waitGap(ctx context.Context, gap time.Duration) error {
+	for {
+		wait := o.gapLeft(gap)
+		if wait <= 0 {
+			return ctx.Err()
+		}
+		timer := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-timer.C:
+		}
+	}
 }
 
 // stillPosting reports whether the first round of posting is still running.

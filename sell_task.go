@@ -892,6 +892,18 @@ func (m *sellManager) QueueStatus(id int64) (pos, total, waitPos int, nextAt tim
 		return 0, 0, 0, time.Time{}, false
 	}
 	st, queued := m.coord.QueueStatus(coordKey{UserID: rt.task.UserID, TaskID: rt.task.ID})
+	if !queued && pooled(rt.task) {
+		// Only the pool's leader registers with the coordinator, and every
+		// meal in the pool shares its posts.
+		for _, mate := range m.poolTasks(rt.task) {
+			if mate.task.ID == id {
+				continue
+			}
+			if st, queued = m.coord.QueueStatus(coordKey{UserID: mate.task.UserID, TaskID: mate.task.ID}); queued {
+				break
+			}
+		}
+	}
 	return st.Position, st.Total, st.WaitPos, st.NextAt, queued
 }
 
