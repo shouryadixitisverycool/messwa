@@ -67,7 +67,7 @@ const TOURS = {
     },
     {
       step: 2, demo: true, page: 'home', target: '.live-sale.is-demo .live-buyers', title: 'Talk to buyers',
-      body: 'Tap a buyer to see the haggle and their chat with the bot. Riya paid some other way, so her row says she needs you. Try opening it.',
+      body: "Tap a buyer to see the haggle and their chat with the bot. Riya's row says Paid another way: she needs you. Try opening it.",
       interact: true,
     },
     {
