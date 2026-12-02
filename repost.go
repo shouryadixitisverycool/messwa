@@ -45,6 +45,13 @@ type reposter struct {
 	// paused reports whether every meal for this offer is reserved for a
 	// paying buyer right now. While true, reposting waits without ending.
 	paused func() bool
+	// canRepost, onReposted, onRepostFailed, and onRepostCancel coordinate
+	// reposts across accounts so a repost never collides with a queued seller
+	// or fresh lease.
+	canRepost      func(groupJID string) bool
+	onReposted     func(groupJID string, at time.Time)
+	onRepostFailed func(groupJID string)
+	onRepostCancel func(groupJID string)
 }
 
 // current is the rules for this round.
@@ -119,7 +126,9 @@ func (r *reposter) round(ctx context.Context, o *groupOffer) bool {
 			r.log.Info("not reposting: the task keeps its remaining sends for buyers", "group", g.Name)
 			return false
 		}
-		if sent > 0 {
+		// Wait post_gap before claiming the in-flight lease so the slot does
+		// not sit idle or risk expiring during the sleep.
+		if sent > 0 && r.gap > 0 {
 			timer := time.NewTimer(r.gap)
 			select {
 			case <-ctx.Done():
@@ -128,17 +137,38 @@ func (r *reposter) round(ctx context.Context, o *groupOffer) bool {
 			case <-timer.C:
 			}
 		}
+		if r.paused != nil && r.paused() {
+			return true
+		}
+		if r.canRepost != nil && !r.canRepost(g.JID.String()) {
+			alive = true
+			continue
+		}
+		if ctx.Err() != nil {
+			if r.onRepostCancel != nil {
+				r.onRepostCancel(g.JID.String())
+			}
+			return false
+		}
 		sent++
 		why := n.Why(rules)
 		g = refreshGroup(ctx, o.conn, r.log, g)
 		p, err := r.send(ctx, o, g, n.Current.Seq+1)
 		if err != nil {
+			if ctx.Err() != nil && r.onRepostCancel != nil {
+				r.onRepostCancel(g.JID.String())
+			} else if r.onRepostFailed != nil {
+				r.onRepostFailed(g.JID.String())
+			}
 			r.log.Warn("repost failed or is uncertain; replies to it still count, and this group gets no more",
 				append(append([]any{"group", g.Name, "jid", g.JID, "err", err}, groupAttrs("listed_", g.listed)...), groupAttrs("", g.fresh)...)...)
 			continue
 		}
 		alive = alive || n.Current.Seq+1 < rules.Max
 		o.addPosted(p)
+		if r.onReposted != nil {
+			r.onReposted(g.JID.String(), p.At)
+		}
 		if r.record != nil {
 			r.record(p)
 		}

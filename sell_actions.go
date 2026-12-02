@@ -553,6 +553,9 @@ func (m *sellManager) acceptResend(taskCtx context.Context, t store.SellTask, ga
 			return fmt.Errorf("WhatsApp refused the post again: %w", err)
 		}
 		posting.addPosted(p)
+		if m.coord != nil {
+			m.coord.NotePosted(coordKey{UserID: t.UserID, TaskID: t.ID}, g.JID.String(), p.At)
+		}
 		record(p)
 		m.log.Info("offer resent by you", "task", t.ID, "group", g.Name, "offer_id", p.ID, "copy", last.Seq+1)
 		return nil

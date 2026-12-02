@@ -12,6 +12,7 @@
   overflow: hidden;
   animation: live-in var(--dur-3) var(--ease-out) both;
 }
+.live-sale.is-queued:not(.is-friend) { --live: #7ea6ff; --live-rgb: 126, 166, 255; }
 .live-sale.is-friend { --live: #c7a6ff; --live-rgb: 199, 166, 255; }
 @keyframes live-in { from { opacity: 0; transform: translateY(6px); } }
 
@@ -33,6 +34,7 @@
   color: var(--live); background: rgba(var(--live-rgb), .12);
 }
 .live-tag svg { width: 12px; height: 12px; }
+.live-tag.queue { color: #7ea6ff; background: rgba(126, 166, 255, .14); font-variant-numeric: tabular-nums; }
 .live-clock { flex: none; display: flex; align-items: center; gap: 6px; font-size: var(--t-sm); color: var(--calm-muted); font-variant-numeric: tabular-nums; }
 .live-clock svg { width: 22px; height: 22px; transform: rotate(-90deg); }
 .live-clock circle { fill: none; stroke-width: 3; }
@@ -157,6 +159,7 @@
 .live-pill.stop { color: var(--calm-bad); border-color: rgba(236, 106, 92, .35); }
 
 .live-empty { margin: 0; padding: var(--sp-3) var(--sp-4) var(--sp-4); border-top: 1px solid var(--calm-line); font-size: var(--t-sm); color: var(--calm-dim); }
+.live-empty.is-queue { color: #9ab9ff; font-variant-numeric: tabular-nums; }
 .live-empty[hidden] { display: none; }
 .live-done {
   display: block; width: 100%; min-height: 44px; padding: 0 var(--sp-4);

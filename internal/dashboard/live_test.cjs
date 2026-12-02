@@ -97,3 +97,19 @@ test('titles tag a friend', () => {
   assert.deepEqual(L.liveTitle(sale(1, { for_friend: true })), { title: 'Dinner', tag: "A friend's" });
   assert.deepEqual(L.liveTitle(sale(1, { extra: 'Egg' })), { title: 'Dinner · Egg', tag: '' });
 });
+
+test('queued sales show their slot position and time until posted', () => {
+  const fmt = () => '07:19';
+  const q1 = sale(1, { posts: [], queue: { position: 2, total: 5, wait_pos: 1, next_at: 1000 } });
+  const q2 = sale(2, { posts: [], queue: { position: 3, total: 5, wait_pos: 2, next_at: 1000 } });
+  const posted = sale(3, { posts: [{ group: 'g1', state: 'posted' }], queue: { position: 2, total: 5, wait_pos: 1, next_at: 1000 } });
+
+  assert.equal(L.liveQueued(q1), true);
+  assert.equal(L.liveQueued(posted), false);
+  assert.equal(L.liveQueued(sale(4)), false);
+  assert.equal(L.liveQueueText(q1, fmt), 'Queued · #2 of 5 · posting by 07:19');
+  assert.equal(L.liveQueueText(q2, fmt), 'Queued · #3 of 5 · next slot 07:19');
+  assert.equal(L.liveSub([q1]), 'Queued #2 of 5');
+  assert.equal(L.liveSub([q1, q2]), 'Queued for a group slot');
+  assert.equal(L.liveSub([q1, posted]), 'Waiting for buyers');
+});

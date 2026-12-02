@@ -104,6 +104,21 @@ function liveVerdict(sales) {
   return same ? `Selling ${sales.length} ${plural(word(sales[0]))}` : `Selling ${sales.length} meals`;
 }
 
+// liveQueued reports whether an active sale is waiting in the cross-account
+// posting queue before its first group post goes out.
+function liveQueued(v) {
+  return !!(v && v.state === 'active' && !(v.posts && v.posts.length) && v.queue && v.queue.position > 0);
+}
+
+// liveQueueText formats a queued sale's slot status using fmtTime(unixSec).
+function liveQueueText(v, fmtTime) {
+  if (!liveQueued(v)) return '';
+  const q = v.queue;
+  const waitPos = q.wait_pos || 1;
+  const when = q.next_at && fmtTime ? (waitPos > 1 ? ` · next slot ${fmtTime(q.next_at)}` : ` · posting by ${fmtTime(q.next_at)}`) : '';
+  return `Queued · #${q.position} of ${q.total}${when}`;
+}
+
 // liveSub is the line under that verdict: whose meals they are and how many
 // buyers need you.
 function liveSub(sales) {
@@ -118,7 +133,9 @@ function liveSub(sales) {
   const active = sales.reduce((n, v) => n + liveRows(v).active.length, 0);
   if (need) parts.push(need === 1 ? '1 buyer needs you' : `${need} buyers need you`);
   else if (active) parts.push(active === 1 ? '1 buyer active' : `${active} buyers active`);
-  else parts.push('Waiting for buyers');
+  else if (sales.length && sales.every((v) => liveQueued(v))) {
+    parts.push(sales.length === 1 ? `Queued #${sales[0].queue.position} of ${sales[0].queue.total}` : 'Queued for a group slot');
+  } else parts.push('Waiting for buyers');
   return parts.join(' · ');
 }
 
@@ -163,7 +180,7 @@ function liveInitial(b) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { liveBuyer, liveRows, liveSales, liveTitle, liveVerdict, liveSub, liveTrack, liveSteps, liveInitial, liveReason };
+  module.exports = { liveBuyer, liveRows, liveSales, liveTitle, liveVerdict, liveSub, liveTrack, liveSteps, liveInitial, liveReason, liveQueued, liveQueueText };
 }
 
 // ---------- the page ----------
@@ -247,10 +264,13 @@ if (typeof document !== 'undefined' && document.getElementById('liveSales')) {
 
   function fillCard(c, v) {
     const { title, tag } = liveTitle(v);
+    const queued = liveQueued(v);
+    const qTag = queued ? `Queued #${v.queue.position}` : '';
+    c.classList.toggle('is-queued', queued);
     c.setAttribute('aria-label', `${tag ? tag + ' ' : 'Your '}${liveMeal(v)} sale`);
     const t = c.querySelector('.live-title');
     const sub = [v.mess, v.diet].filter(Boolean).join(' · ');
-    const sig = JSON.stringify([title, tag, sub]);
+    const sig = JSON.stringify([title, tag, qTag, sub]);
     if (t.dataset.sig !== sig) {
       t.dataset.sig = sig;
       const name = el('b', '', title);
@@ -260,24 +280,42 @@ if (typeof document !== 'undefined' && document.getElementById('liveSales')) {
         tg.append(svg('friend'), document.createTextNode(tag));
         t.append(tg);
       }
+      if (qTag) {
+        const qt = el('span', 'live-tag queue', qTag);
+        qt.title = liveQueueText(v, hmz);
+        t.append(qt);
+      }
       if (sub) t.append(el('small', '', sub));
     }
     const ring = c.querySelector('.live-clock');
     ring.dataset.from = v.started || 0;
     ring.dataset.until = v.ends || 0;
     ring.title = v.ends ? `Ends ${hmz(v.ends)}` : '';
-    const note = c.querySelector('.live-note');
-    note.textContent = v.for_friend ? 'Kept out of your totals' : v.autopilot ? 'On autopilot. Buyers who would need you are skipped.' : '';
-    note.hidden = !note.textContent;
 
     const { active, done } = liveRows(v);
+    const qLine = queued ? liveQueueText(v, hmz) : '';
+    const note = c.querySelector('.live-note');
+    const noteParts = [];
+    if (v.for_friend) noteParts.push('Kept out of your totals');
+    else if (v.autopilot) noteParts.push('On autopilot. Buyers who would need you are skipped.');
+    if (qLine && active.length > 0) noteParts.push(qLine);
+    note.textContent = noteParts.join(' · ');
+    note.hidden = !note.textContent;
+
     drawTrack(c.querySelector('.live-track'), v, active);
     // One map over both lists, so a buyer who moves between them keeps
     // their row, open state, chat and all.
     const lists = c.querySelectorAll('.live-buyers');
     const have = new Map([...lists].flatMap((l) => [...l.children]).map((li) => [li.dataset.key, li]));
     drawRows(lists[0], v, active, have);
-    c.querySelector('.live-empty').hidden = active.length > 0;
+    const empty = c.querySelector('.live-empty');
+    empty.hidden = active.length > 0;
+    empty.classList.toggle('is-queue', queued);
+    if (queued) {
+      empty.textContent = `${qLine}. Posts to your groups when your slot opens.`;
+    } else {
+      empty.textContent = 'No replies yet. The offer is up in your groups.';
+    }
     const btn = c.querySelector('.live-done');
     btn.hidden = !done.length;
     const shown = showDone.has(v.id);

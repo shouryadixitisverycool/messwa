@@ -84,6 +84,12 @@ func (s *Server) ExtraSeller() (ExtraSeller, error) {
 	return es, nil
 }
 
+// QueueReporter is an optional SellTasks capability that reports a task's
+// cross-account posting queue position while waiting for its first group slot.
+type QueueReporter interface {
+	QueueStatus(id int64) (pos, total, waitPos int, nextAt time.Time, ok bool)
+}
+
 // SetSellTasks adds the sell task tools while the sell_tasks setting is on.
 func (s *Server) SetSellTasks(t SellTasks) { s.sell = t }
 
@@ -259,6 +265,16 @@ type SellTaskOut struct {
 	NeedsYou []SellNeedsYouOut `json:"needs_you,omitempty"`
 	// HandedOff is set once the task handed a buyer to the user.
 	HandedOff *SellHandoffOut `json:"handed_off,omitempty"`
+	// Queue is set while the task is waiting in the cross-account posting queue.
+	Queue *SellQueueOut `json:"queue,omitempty"`
+}
+
+// SellQueueOut describes a task's position in the cross-account posting queue.
+type SellQueueOut struct {
+	Position int    `json:"position"`
+	Total    int    `json:"total"`
+	WaitPos  int    `json:"wait_pos,omitempty"`
+	NextAt   string `json:"next_at,omitempty"`
 }
 
 type SellTasksOut struct {
@@ -418,6 +434,13 @@ func (s *Server) sellTaskOut(ctx context.Context, t store.SellTask) (SellTaskOut
 	}
 	if t.TargetPaise > 0 && t.MaxPaise > t.MinPaise && s.cfg.Live().Sell.SmartHaggle {
 		out.Target = store.FormatPaise(t.TargetPaise)
+	}
+	if t.State == store.TaskActive {
+		if qr, ok := s.sell.(QueueReporter); ok {
+			if pos, total, waitPos, nextAt, queued := qr.QueueStatus(t.ID); queued {
+				out.Queue = &SellQueueOut{Position: pos, Total: total, WaitPos: waitPos, NextAt: s.fmt(nextAt)}
+			}
+		}
 	}
 	events, err := s.st.SellTaskEvents(ctx, t.ID)
 	if err != nil {

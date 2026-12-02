@@ -53,22 +53,43 @@ func (m *sellManager) buyPostsWanted(t store.SellTask) bool {
 // messageBuyPosts sweeps for buy posts now and every buyPostSweep until ctx
 // ends or the queue closes.
 func (m *sellManager) messageBuyPosts(ctx context.Context, t store.SellTask, s *sale, gate *taskGate, queue *offerQueue) {
+	if m.coord != nil {
+		if !m.coord.WaitBuyPostTurn(ctx, coordKey{UserID: t.UserID, TaskID: t.ID}) {
+			return
+		}
+	}
 	sent := 0
 	for {
-		if !m.buyPostsWanted(t) {
+		if !m.buyPostsWanted(t) || queue.isClosed() {
 			return
 		}
-		if err := m.waitUnreserved(ctx, t); err != nil {
+		room := maxBuyPosts - sent
+		if room < 0 {
+			room = 0
+		}
+		resCh := m.resChanged()
+		reserved := m.poolReserved(t)
+		sent += m.sweepBuyPosts(ctx, t, s, gate, queue, room)
+		if queue.isClosed() {
 			return
 		}
-		sent += m.sweepBuyPosts(ctx, t, s, gate, queue, maxBuyPosts-sent)
-		if sent >= maxBuyPosts || queue.isClosed() {
-			return
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(buyPostSweep):
+		timer := time.NewTimer(buyPostSweep)
+		if reserved {
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return
+			case <-resCh:
+				timer.Stop()
+			case <-timer.C:
+			}
+		} else {
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return
+			case <-timer.C:
+			}
 		}
 	}
 }
@@ -76,9 +97,6 @@ func (m *sellManager) messageBuyPosts(ctx context.Context, t store.SellTask, s *
 // sweepBuyPosts messages up to room posters of open buy posts for t's meal
 // and queues them. It returns how many it messaged.
 func (m *sellManager) sweepBuyPosts(ctx context.Context, t store.SellTask, s *sale, gate *taskGate, queue *offerQueue, room int) int {
-	if m.poolReserved(t) {
-		return 0
-	}
 	now := time.Now()
 	sold := m.cfg.Live().Sold
 	rule := store.SoldRule{Emojis: sold.Emojis, ClosedEmojis: sold.ClosedEmojis, AdminsCount: sold.AdminsCount}
@@ -90,18 +108,54 @@ func (m *sellManager) sweepBuyPosts(ctx context.Context, t store.SellTask, s *sa
 		return 0
 	}
 	sent := 0
-	// Oldest first: whoever has waited longest hears first.
-	for i := len(ls) - 1; i >= 0 && sent < room; i-- {
-		if m.poolReserved(t) {
-			return sent
+	var buyersByPeer map[string]store.SellBuyer
+	if bs, err := m.st.SellTaskBuyers(ctx, t.ID); err == nil {
+		buyersByPeer = make(map[string]store.SellBuyer, len(bs))
+		for _, b := range bs {
+			buyersByPeer[b.Peer] = b
+			if b.Alt != "" {
+				buyersByPeer[b.Alt] = b
+			}
 		}
+	}
+	// Oldest first: whoever has waited longest hears first. Always iterate all
+	// matching buy posts so active claims are renewed even when room == 0 or
+	// the pool is currently reserved for a paying buyer.
+	for i := len(ls) - 1; i >= 0; i-- {
 		l := ls[i]
 		if !buyPostMatchesForExtra(l, t.Date, s.mess, s.diet, s.extra) {
 			continue
 		}
+		// Keep claims alive while this task is actively haggling or taking
+		// payment from the buy poster, and release immediately if they ended.
+		if peer, alt := m.posterJIDs(ctx, l); !peer.IsEmpty() {
+			b, known := buyersByPeer[peer.String()]
+			if !known && !alt.IsEmpty() {
+				b, known = buyersByPeer[alt.String()]
+			}
+			if known {
+				switch b.State {
+				case store.BuyerAgreed, store.BuyerOffered, store.BuyerParked:
+					_, _ = m.st.ClaimBuyPost(ctx, l.ID, t.UserID, t.ID, now, buyPostClaimTTL)
+				case store.BuyerNegotiating:
+					// Renew while the buyer has engaged (replied at least once).
+					// If they stayed silent after our opening DM, let the 4m
+					// lease expire naturally so another seller can try.
+					if b.LastOffer > 0 || b.BotMsgs > 1 {
+						_, _ = m.st.ClaimBuyPost(ctx, l.ID, t.UserID, t.ID, now, buyPostClaimTTL)
+					}
+				case store.BuyerPassed, store.BuyerTimedOut, store.BuyerSkipped:
+					_ = m.st.ReleaseBuyPostClaim(ctx, l.ID, t.UserID, t.ID)
+				}
+				continue
+			}
+		}
+		if sent >= room || m.poolReserved(t) {
+			continue
+		}
 		// Leave room for the buyers' replies, as reposts do.
 		if m.limits.left(t.ID) <= repostReserve {
-			return sent
+			continue
 		}
 		if m.messageBuyPost(ctx, t, s, gate, queue, rule, l) {
 			sent++
@@ -198,6 +252,14 @@ func (m *sellManager) messageBuyPost(ctx context.Context, t store.SellTask, s *s
 	if !ok {
 		return false
 	}
+	claimed, err := m.st.ClaimBuyPost(ctx, l.ID, t.UserID, t.ID, time.Now(), buyPostClaimTTL)
+	if err != nil {
+		m.log.Warn("could not claim buy post lease", "task", t.ID, "listing", l.ID, "err", err)
+		return false
+	}
+	if !claimed {
+		return false
+	}
 	text := s.lines(types.EmptyJID).forBuyer(l.SellerName).have(price)[0]
 	sent := false
 	chat := peer
@@ -226,6 +288,11 @@ func (m *sellManager) messageBuyPost(ctx context.Context, t store.SellTask, s *s
 		m.log.Info("messaged someone with a buy post", "task", t.ID, "buyer", peer, "listing", l.ID)
 		return true
 	})
+	if !sent {
+		if err := m.st.ReleaseBuyPostClaim(context.WithoutCancel(ctx), l.ID, t.UserID, t.ID); err != nil {
+			m.log.Warn("could not release unused buy post claim", "task", t.ID, "listing", l.ID, "err", err)
+		}
+	}
 	if sent && l.SellerName != "" {
 		if err := m.st.NameSellTaskBuyer(ctx, t.ID, peer.String(), l.SellerName); err != nil {
 			m.log.Warn("could not record the buyer's name", "task", t.ID, "err", err)

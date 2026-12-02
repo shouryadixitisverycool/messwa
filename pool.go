@@ -113,6 +113,14 @@ func (m *sellManager) poolReserved(t store.SellTask) bool {
 	return true
 }
 
+// resChanged returns a channel that closes on the next pool reservation change.
+func (m *sellManager) resChanged() <-chan struct{} {
+	m.mu.Lock()
+	ch := m.resCh
+	m.mu.Unlock()
+	return ch
+}
+
 // waitUnreserved blocks until t's pool has an unreserved meal or ctx ends.
 func (m *sellManager) waitUnreserved(ctx context.Context, t store.SellTask) error {
 	for {
@@ -314,6 +322,10 @@ func (m *sellManager) poolChanged(t store.SellTask) {
 	}
 	if len(p.active) == 0 {
 		return
+	}
+	if m.coord != nil {
+		floor, ask := poolPrices(p.active)
+		m.coord.UpdatePrices(coordKey{UserID: p.active[0].UserID, TaskID: p.active[0].ID}, floor, ask)
 	}
 	if rt := m.runningTask(p.active[0].ID); rt != nil {
 		m.lead(rt)

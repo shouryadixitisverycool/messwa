@@ -181,3 +181,55 @@ func TestQuietUntil(t *testing.T) {
 		t.Errorf("long silence: got %d, want %d", got, 100+600)
 	}
 }
+
+type fakeQueueSell struct {
+	pos, total, waitPos int
+	nextAt              time.Time
+	queued              bool
+}
+
+func (f fakeQueueSell) Start(context.Context, int64, string, string, int, int, string) (int64, error) {
+	return 0, nil
+}
+func (f fakeQueueSell) Cancel(context.Context, int64, bool) error        { return nil }
+func (f fakeQueueSell) SetPrices(context.Context, int64, int, int) error { return nil }
+func (f fakeQueueSell) QueueStatus(int64) (int, int, int, time.Time, bool) {
+	return f.pos, f.total, f.waitPos, f.nextAt, f.queued
+}
+
+func TestSaleViewIncludesQueueStatus(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	s := New(config.Default(), st, nil)
+	now := time.Unix(1795225560, 0)
+	s.SetClock(func() time.Time { return now })
+	next := now.Add(3 * time.Minute)
+	s.SetSellTasks(fakeQueueSell{pos: 2, total: 5, waitPos: 1, nextAt: next, queued: true})
+
+	id, err := st.CreateSellTask(ctx, store.SellTask{
+		Date: "2026-11-21", Meal: "breakfast", MinPaise: 2500, MaxPaise: 3500,
+		Mess: "kadamba", Diet: "veg", CreatedAt: now, EndsAt: now.Add(2 * time.Hour),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	views, err := s.SaleViews(ctx)
+	if err != nil || len(views) != 1 {
+		t.Fatalf("SaleViews = %+v, %v", views, err)
+	}
+	q := views[0].Queue
+	if q == nil || q.Position != 2 || q.Total != 5 || q.WaitPos != 1 || q.NextAt != next.Unix() {
+		t.Fatalf("SaleView.Queue = %+v, want pos=2 total=5 waitPos=1 next=%d", q, next.Unix())
+	}
+	out, err := s.sellTask(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Queue == nil || out.Queue.Position != 2 || out.Queue.Total != 5 || out.Queue.WaitPos != 1 || out.Queue.NextAt == "" {
+		t.Fatalf("SellTaskOut.Queue = %+v", out.Queue)
+	}
+}

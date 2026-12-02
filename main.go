@@ -420,7 +420,9 @@ func run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 
 	watchMealTimes(ctx, cfg, log)
 	hub := dashboard.NewHub()
-	manager := &deviceAccounts{ctx: ctx, cfg: cfg, log: log, st: st, acc: acc, hub: hub, users: map[int64]*deviceAccount{}}
+	coord := newPostCoordinator(st, log, cfg.Location())
+	coord.OnChange(hub.Notify)
+	manager := &deviceAccounts{ctx: ctx, cfg: cfg, log: log, st: st, acc: acc, hub: hub, coord: coord, users: map[int64]*deviceAccount{}}
 	defer manager.close()
 	registerWebPushChannel(ctx, cfg, st, log, manager)
 	acc.OnDecision(manager.decided)

@@ -221,6 +221,10 @@ func resolveSellSettings(cfg *config.Config, f sellFlags) (sellSettings, error) 
 	return s, nil
 }
 
+// offerVariantCount is the number of natural group-post phrasings offerText
+// can produce. Variant 0 is the default phrasing.
+const offerVariantCount = 6
+
 // offerDetails is what a built group offer says.
 type offerDetails struct {
 	Mess string
@@ -237,6 +241,9 @@ type offerDetails struct {
 	Extras []string
 	// Count is how many meals or extras the post offers; above 1 it says "x2".
 	Count int
+	// Variant picks a natural phrasing (0..offerVariantCount-1) so multiple
+	// messwa accounts do not post identical literal strings.
+	Variant int
 }
 
 // offerText builds the group post, e.g.
@@ -244,15 +251,55 @@ type offerDetails struct {
 // "sell kadamba non-veg dinner x2 55" for two, or
 // "sell kadamba dinner egg (extra only) x2 15" for two separately sold eggs.
 func offerText(o offerDetails) string {
-	parts := []string{"sell", portalItemLabel(o.Mess, o.Diet, o.Meal, o.Extra)}
+	v := o.Variant % offerVariantCount
+	if v < 0 {
+		v += offerVariantCount
+	}
+	diet := o.Diet
+	meal := baseMeal(o.Meal)
+	if o.Extra == "" && v == 3 && diet == "nonveg" {
+		diet = "nv"
+	}
+	if o.Extra == "" && v == 4 && meal == "breakfast" {
+		meal = "bf"
+	}
+	label := portalItemLabel(o.Mess, diet, meal, o.Extra)
 	if o.Extra != "" {
-		parts = append(parts, "(extra only)")
+		label += " (extra only)"
 	}
+	count := ""
 	if o.Count > 1 {
-		parts = append(parts, fmt.Sprintf("x%d", o.Count))
+		count = fmt.Sprintf("x%d", o.Count)
 	}
+	price := ""
 	if o.ShowPrice && o.Price != "" {
-		parts = append(parts, o.Price)
+		switch v {
+		case 1, 3, 4:
+			price = "@" + o.Price
+		case 5:
+			price = o.Price + "/-"
+		default:
+			price = o.Price
+		}
+	}
+	var parts []string
+	switch v {
+	case 1:
+		parts = []string{"selling", label, count, price}
+	case 2:
+		parts = []string{label, count, "available", price}
+	case 3:
+		parts = []string{"wts", label, count, price}
+	case 4:
+		if meal == "bf" {
+			parts = []string{"selling", label, count, price}
+		} else {
+			parts = []string{"available", label, count, price}
+		}
+	case 5:
+		parts = []string{label, count, "for sale", price}
+	default:
+		parts = []string{"sell", label, count, price}
 	}
 	if o.Day != "" {
 		parts = append(parts, "("+o.Day+")")
@@ -262,6 +309,40 @@ func offerText(o offerDetails) string {
 		text += " + extras: " + strings.Join(o.Extras, ", ")
 	}
 	return text
+}
+
+// detectOfferVariant recovers the phrasing variant (0..offerVariantCount-1)
+// from an already-posted offer's stored text so restarts and pool handovers
+// keep the exact wording without triggering spurious edits.
+func detectOfferVariant(text string) (int, bool) {
+	t := strings.ToLower(strings.TrimSpace(text))
+	if t == "" {
+		return 0, false
+	}
+	if idx := strings.Index(t, " + extras:"); idx >= 0 {
+		t = strings.TrimSpace(t[:idx])
+	}
+	switch {
+	case strings.HasPrefix(t, "sell "):
+		return 0, true
+	case strings.HasPrefix(t, "wts "):
+		return 3, true
+	case strings.HasPrefix(t, "available "):
+		return 4, true
+	case strings.HasPrefix(t, "selling "):
+		for _, tok := range strings.Fields(t) {
+			if tok == "bf" {
+				return 4, true
+			}
+		}
+		return 1, true
+	case strings.Contains(t, " for sale"):
+		return 5, true
+	case strings.Contains(t, " available"):
+		return 2, true
+	default:
+		return 0, false
+	}
 }
 
 // offerExtras picks the extra names to mention for a meal at mess: the ones

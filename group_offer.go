@@ -665,10 +665,103 @@ func (o *groupOffer) addPosted(p postedOffer) {
 	o.posted = append(o.posted, p)
 }
 
+// postCoordinated posts copies in the order coord grants group slots, waiting
+// gap between consecutive sends by the same account. Unlike post, it does not
+// block the caller on waitPosted when the task is queued behind another
+// account; replies, DMs, and cancellation keep working immediately. If every
+// group fails to send (and ctx wasn't cancelled), onAllFailed is called.
+func (o *groupOffer) postCoordinated(ctx context.Context, log *slog.Logger, targets []offerTarget, gap time.Duration, send sendCopy, onPosted func(postedOffer), coord *postCoordinator, key coordKey, onAllFailed func(error)) {
+	postCtx, stop := context.WithCancel(ctx)
+	done := make(chan struct{})
+	o.stopPosting, o.donePosting = stop, done
+	byJID := make(map[string]offerTarget, len(targets))
+	for _, g := range targets {
+		byJID[g.JID.String()] = g
+	}
+	go func() {
+		defer close(done)
+		var errs []error
+		postedAny := false
+		var lastSent time.Time
+		for {
+			// Wait the per-account post gap before acquiring the next slot so
+			// the in-flight lease covers only the actual send, never a sleep.
+			if !lastSent.IsZero() && gap > 0 {
+				if wait := gap - time.Since(lastSent); wait > 0 {
+					timer := time.NewTimer(wait)
+					select {
+					case <-postCtx.Done():
+						timer.Stop()
+						o.postErr = postCtx.Err()
+						return
+					case <-timer.C:
+					}
+				}
+			}
+			if o.waitUnreserved != nil {
+				if err := o.waitUnreserved(postCtx); err != nil {
+					o.postErr = err
+					return
+				}
+			}
+			groupJID, ok := coord.WaitNextGroup(postCtx, key)
+			if !ok {
+				break
+			}
+			g, exists := byJID[groupJID]
+			if !exists {
+				coord.NotePostFailed(key, groupJID)
+				continue
+			}
+			if postCtx.Err() != nil {
+				coord.ReleaseInFlight(key, groupJID)
+				o.postErr = postCtx.Err()
+				return
+			}
+			g = refreshGroup(postCtx, o.conn, log, g)
+			p, err := send(postCtx, o, g, 0)
+			lastSent = time.Now()
+			if err != nil {
+				if postCtx.Err() != nil {
+					coord.ReleaseInFlight(key, groupJID)
+				} else {
+					coord.NotePostFailed(key, groupJID)
+				}
+				errs = append(errs, fmt.Errorf("%s: %w", g.Name, err))
+				log.Warn("group offer copy failed or is uncertain; replies to it still count",
+					append(append([]any{"group", g.Name, "jid", g.JID, "err", err}, groupAttrs("listed_", g.listed)...), groupAttrs("", g.fresh)...)...)
+				continue
+			}
+			coord.NotePosted(key, groupJID, p.At)
+			postedAny = true
+			o.addPosted(p)
+			log.Info("group offer sent; waiting for a private reply", "group", p.GroupName, "offer_id", p.ID)
+			if onPosted != nil {
+				onPosted(p)
+			}
+			o.firstOnce.Do(func() { close(o.firstPosted) })
+		}
+		if !postedAny {
+			if len(errs) > 0 {
+				o.postErr = errors.Join(errs...)
+				if postCtx.Err() == nil && onAllFailed != nil {
+					onAllFailed(o.postErr)
+				}
+			} else if postCtx.Err() != nil {
+				o.postErr = postCtx.Err()
+			}
+		}
+	}()
+}
+
 // keepInView starts r reposting the offer once the first round of copies
-// is done. It stops with stop or close, or when ctx ends. Call it at most
-// once.
+// is done (or, when waitFirst is set, as soon as the first copy is up). It
+// stops with stop or close, or when ctx ends. Call it at most once.
 func (o *groupOffer) keepInView(ctx context.Context, r *reposter) {
+	o.keepInViewAfter(ctx, r, false)
+}
+
+func (o *groupOffer) keepInViewAfter(ctx context.Context, r *reposter, afterFirst bool) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.stopped || !r.enabled() {
@@ -678,12 +771,22 @@ func (o *groupOffer) keepInView(ctx context.Context, r *reposter) {
 	done := make(chan struct{})
 	o.stopReposting, o.doneReposting = stop, done
 	posting := o.donePosting
+	first := o.firstPosted
 	go func() {
 		defer close(done)
-		select {
-		case <-posting:
-		case <-ctx.Done():
-			return
+		if afterFirst {
+			select {
+			case <-first:
+			case <-posting:
+			case <-ctx.Done():
+				return
+			}
+		} else {
+			select {
+			case <-posting:
+			case <-ctx.Done():
+				return
+			}
 		}
 		r.run(ctx, o)
 	}()
