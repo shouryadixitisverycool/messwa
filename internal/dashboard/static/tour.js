@@ -35,10 +35,11 @@
     window.homeSalesLoaded = (...a) => { salesSeen = true; return drew(...a); };
   }
   const READY = {
-    home: () => loaded() && (salesSeen || (typeof N !== 'undefined' && N !== null)),
+    // A failed api/state never asks for api/sales, so that alone is ready.
+    home: () => (typeof failed !== 'undefined' && failed) || (loaded() && (salesSeen || (typeof N !== 'undefined' && N !== null))),
     money: loaded,
     buy: loaded,
-    settings: () => !document.getElementById('main')?.hidden,
+    settings: () => !document.getElementById('main')?.hidden || !document.getElementById('err')?.hidden,
     account: () => true,
   };
   const READY_MS = 6000;
@@ -176,9 +177,12 @@
     T.root.classList.add('moving');
     clearTimeout(T.glide);
     T.glide = setTimeout(() => T && T.root.classList.remove('moving'), 300);
-    if (n && !n.closest('.shell')) {
+    if (n) {
       const r = n.getBoundingClientRect();
       const v = view();
+      // The top bar sits above view()'s top on wide screens, where it
+      // sticks; on phones it scrolls away and has to come back.
+      if (n.closest('.shell')) v.top = 0;
       if (r.top < v.top || r.bottom > v.bottom) {
         n.scrollIntoView({ block: r.height < (v.bottom - v.top) * 0.5 ? 'center' : 'start', behavior: reduced.matches ? 'auto' : 'smooth' });
       }
@@ -189,7 +193,14 @@
 
   // ---------- moving ----------
 
-  function step(dir) { go(T.at + dir, dir); }
+  // step moves one stop along a fresh plan, so a part that loaded while
+  // this stop was up (the weekly recap after the jar) is the next one.
+  function step(dir) {
+    const cur = T.stops[T.at];
+    T.stops = planStops(TOURS[T.name], page, (sel) => sel === cur.target || !!shown(sel));
+    T.at = T.stops.indexOf(cur);
+    go(T.at + dir, dir);
+  }
 
   // go shows stop i, moving to its page first. dir is the way the tour is
   // going, so a stop whose target has gone since the plan is passed over.
