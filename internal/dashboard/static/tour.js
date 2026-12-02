@@ -109,14 +109,10 @@
     dots.setAttribute('aria-label', 'Stops');
     const back = el('button', 'btn tour-back', 'Back');
     back.type = 'button';
-    back.addEventListener('click', () => step(-1));
+    back.addEventListener('click', () => goBack());
     const next = el('button', 'btn primary tour-next', 'Next');
     next.type = 'button';
-    next.addEventListener('click', () => {
-      const s = T.stops[T.at];
-      if (s.act && s.act !== 'open') return act(s, null);
-      return T.at === T.stops.length - 1 ? end(true) : step(1);
-    });
+    next.addEventListener('click', () => goNext());
     foot.append(dots, back, next);
     foot.hidden = true;
     card.append(top, title, body, foot);
@@ -231,6 +227,22 @@
 
   // ---------- moving ----------
 
+  // goNext is the card's Next (and ArrowRight): a practice stop does its
+  // action, the last stop ends the tour. goBack is Back (and ArrowLeft),
+  // which some practice stops don't have. Neither does anything while a
+  // practice action is still moving the tour on.
+  function goNext() {
+    if (!T || !T.stops || T.busy) return;
+    const s = T.stops[T.at];
+    if (s.act && s.act !== 'open') return act(s, null);
+    return T.at === T.stops.length - 1 ? end(true) : step(1);
+  }
+  function goBack() {
+    if (!T || !T.stops || T.busy) return;
+    if (T.at === 0 || T.stops[T.at].noBack) return;
+    step(-1);
+  }
+
   // step moves one stop along a fresh plan, so a part that loaded while
   // this stop was up (the weekly recap after the jar) is the next one.
   function step(dir) {
@@ -277,9 +289,8 @@
     e.stopImmediatePropagation();
     if (plain && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
       e.preventDefault();
-      if (!T.stops) return;
-      if (e.key === 'ArrowRight' && T.at < T.stops.length - 1) step(1);
-      if (e.key === 'ArrowLeft' && T.at > 0) step(-1);
+      if (e.key === 'ArrowRight' && T.stops && T.at < T.stops.length - 1) goNext();
+      if (e.key === 'ArrowLeft') goBack();
       return;
     }
     // Keep Tab inside the card.
@@ -337,7 +348,10 @@
     let seg = today.find((x) => x.meal === meal) || today.find((x) => x.start > t + 60) || today[today.length - 1];
     let start = seg ? seg.start : t + 3600, end = seg ? seg.end : t + 7200;
     const name = seg ? seg.meal : meal || 'dinner';
-    if (start <= t + 60) { start += 86400; end += 86400; }
+    // The sheet offers Start now and Schedule only before the offer's own
+    // time, list_at around the meal's start (15 minutes before, by default).
+    const lead = Math.min(0, (N && N.list_at) || 0);
+    if (start + lead <= t + 60) { start += 86400; end += 86400; }
     const date = isoDay(start);
     const real = typeof ledgerCell === 'function' ? ledgerCell(date, name) : null;
     const anyMess = (N.days || []).flatMap((d) => d.cells || []).find((c) => c.mess);
@@ -405,6 +419,7 @@
   }
 
   function demoStart() {
+    if (T.busy) return;
     const c = T.demoCell || demoMeal('').c;
     const vals = [...document.querySelectorAll('#sheet .pr-num')].map((i) => Math.round(+i.value)).filter((x) => x > 0);
     let [lo, hi] = vals.length >= 2 ? [Math.min(...vals), Math.max(...vals)] : [40, 80];
@@ -420,10 +435,14 @@
   function demoOpen() {
     if (document.querySelector('.live-sale.is-demo .live-buyer.open')) return;
     const row = document.querySelector('.live-sale.is-demo .live-buyer.t-need .live-row') || document.querySelector('.live-sale.is-demo .live-row');
-    if (row) row.click();
+    if (!row) return;
+    // The tour's own click, not the user's: the guard lets it through.
+    T.pass = true;
+    try { row.click(); } finally { T.pass = false; }
   }
 
   function demoEdit() {
+    if (T.busy) return;
     const v = T.demoSale;
     if (!v) return nextSoon();
     v.max = Math.max(v.min + 5, v.max - 10);
@@ -436,17 +455,29 @@
     const card = document.querySelector('.live-sale.is-demo');
     if (card) card.classList.add('demo-gone');
     if (typeof toast === 'function') toast('Practice sale stopped');
-    setTimeout(() => {
-      if (T) { T.demoSale = null; window.liveDemo(null); }
-      if (T) step(1);
-    }, reduced.matches ? 0 : 450);
+    T.busy = true;
+    after(reduced.matches ? 0 : 450, () => {
+      T.demoSale = null;
+      window.liveDemo(null);
+      T.busy = false;
+      step(1);
+    });
   }
 
+  // after runs fn after ms for this tour only: teardown clears it, and a
+  // tour started since never sees it.
+  function after(ms, fn) {
+    const t = T;
+    const id = setTimeout(() => { if (T === t) { T.timers.delete(id); fn(); } }, ms);
+    T.timers.add(id);
+  }
   // nextSoon moves on once the page has drawn what the next stop points at.
-  function nextSoon(ms = 120) { setTimeout(() => { if (T) step(1); }, ms); }
+  // Until then the tour is busy, so a second tap can't skip a stop.
+  function nextSoon(ms = 120) { T.busy = true; after(ms, () => { T.busy = false; step(1); }); }
 
   // act does what stop s's button, or a tap on its target, stands for.
   function act(s, node) {
+    if (T.busy) return;
     if (s.act === 'pick') {
       const name = node ? (node.querySelector('.rail-meal')?.textContent || '').toLowerCase() : '';
       demoOpenSheet(name);
@@ -470,17 +501,17 @@
   // meal on the rail, the sheet's buttons, the practice card's) do the
   // practice version instead.
   function guard(e) {
-    if (!T || !T.stops) return;
-    const s = T.stops[T.at];
+    if (!T || T.pass) return;
     const tgt = e.target;
-    if (!s || !tgt || !tgt.closest || T.card.contains(tgt)) return;
+    if (!tgt || !tgt.closest || T.card.contains(tgt)) return;
     const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
-    if (!s.interact || !allowed(s, tgt)) return stop();
+    const s = T.stops && T.stops[T.at];
+    if (!s || !s.interact || !allowed(s, tgt)) return stop();
     if (e.type !== 'click') return;
     const rail = tgt.closest('#rail .rail-node');
     if (rail) { stop(); if (s.act === 'pick') act(s, rail); return; }
     const sb = tgt.closest('#sheet button');
-    if (sb && T.sheet && !sb.closest('.pr-in')) {
+    if (sb && !sb.closest('.pr-in')) {
       stop();
       if (/CANCEL/.test(sb.textContent)) { demoCloseSheet(); step(-2); return; }
       if (sb.closest('.sell-acts') && s.act === 'start') demoStart();
@@ -512,11 +543,13 @@
       ? a : document.querySelector('.shell-help:not([hidden])') || document.querySelector('.shell-avatar');
     if (document.body.classList.contains('shell-menu-open')) document.querySelector('.shell-avatar')?.click();
     try { for (const p of document.querySelectorAll(':popover-open')) p.hidePopover(); } catch { /* no popovers here */ }
-    const t = T = Object.assign(build(), { name, inerted: [], lit: null, back0 });
+    const t = T = Object.assign(build(), { name, inerted: [], lit: null, back0, timers: new Set(), busy: false });
     document.body.append(T.root);
     hush(true);
     addEventListener('keydown', onKey, true);
-    for (const ev of ['click', 'pointerdown', 'mousedown', 'touchstart']) addEventListener(ev, guard, { capture: true, passive: false });
+    // Not touchstart: cancelling that would stop a phone scrolling the page.
+    for (const ev of ['click', 'pointerdown', 'mousedown']) addEventListener(ev, guard, true);
+    addEventListener('transitionend', later, true);
     addEventListener('scroll', later, { capture: true, passive: true });
     addEventListener('resize', later);
     // Changes to the page, but not the overlay's own, move the spotlight.
@@ -533,6 +566,10 @@
     if (waited) await wait(150);
     // Closed, or replaced by another tour, while it waited.
     if (T !== t) return;
+    // A sheet the page opened meanwhile (a link to a sale) is real: step
+    // aside rather than run over it. An auto tour tries again next visit.
+    const sheetUp = document.getElementById('modal');
+    if (sheetUp && !sheetUp.hidden) { teardown(); return; }
     const all = TOURS[name];
     T.demo = canDemo();
     const keep = planStops(all, page, (sel) => !!shown(sel), T.demo);
@@ -556,7 +593,9 @@
     if (T.demoSale) window.liveDemo(null);
     demoCloseSheet();
     removeEventListener('keydown', onKey, true);
-    for (const ev of ['click', 'pointerdown', 'mousedown', 'touchstart']) removeEventListener(ev, guard, { capture: true });
+    for (const ev of ['click', 'pointerdown', 'mousedown']) removeEventListener(ev, guard, true);
+    removeEventListener('transitionend', later, true);
+    for (const id of T.timers) clearTimeout(id);
     removeEventListener('scroll', later, { capture: true });
     removeEventListener('resize', later);
     clearTimeout(T.glide);
