@@ -23,19 +23,21 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
   // READY says when a page has drawn what its stops point at: the globals
-  // its scripts fill from the API. Help waits for it (up to READY_MS) and
-  // then plans which stops to make.
-  // Home's api/sales can fail (no mess key yet), which leaves N null, so
-  // Home counts as ready once app.js has handed the answer on either way.
+  // its scripts fill from the API (D, N and failed are app.js's or
+  // sales.js's). A tour waits for it, up to READY_MS. Home needs both
+  // api/state and api/sales; api/sales can fail (no mess key yet), which
+  // leaves N null, so Home counts it as in once app.js has passed the
+  // answer on either way.
+  const loaded = () => (typeof D !== 'undefined' && D !== null) || (typeof failed !== 'undefined' && failed);
   let salesSeen = false;
   if (typeof window.homeSalesLoaded === 'function') {
     const drew = window.homeSalesLoaded;
     window.homeSalesLoaded = (...a) => { salesSeen = true; return drew(...a); };
   }
   const READY = {
-    home: () => salesSeen || (typeof N !== 'undefined' && N !== null),
-    money: () => (typeof D !== 'undefined' && D !== null) || (typeof failed !== 'undefined' && failed),
-    buy: () => typeof D !== 'undefined' && D !== null,
+    home: () => loaded() && (salesSeen || (typeof N !== 'undefined' && N !== null)),
+    money: loaded,
+    buy: loaded,
     settings: () => !document.getElementById('main')?.hidden,
     account: () => true,
   };
@@ -118,10 +120,12 @@
     if (!T || !T.stops) return;
     const s = T.stops[T.at];
     const n = shown(s.target);
-    // A target that turned up (or went) since the card was drawn changes
-    // what the card says.
-    if (!!n !== T.lit) say(s, n);
+    // A target that turned up (or went) since the card was drawn, or meals
+    // that loaded late, change what the card says.
+    if (lit(s, n) !== T.lit) say(s, n);
     const v = view();
+    // The top bar is the one thing above the line view() draws under it.
+    if (n && n.closest('.shell')) v.top = 0;
     const pad = 6;
     let vis = null;
     if (n) {
@@ -142,11 +146,13 @@
   let queued = 0;
   function later() { if (!queued) queued = requestAnimationFrame(() => { queued = 0; place(); }); }
 
+  const met = (s) => !s.needs || !!document.querySelector(s.needs);
+  const lit = (s, n) => `${!!n}${met(s)}`;
   // say fills in the card's text for stop s, whose target is n (or null).
   function say(s, n) {
-    T.lit = !!n;
+    T.lit = lit(s, n);
     T.title.textContent = s.title;
-    T.body.textContent = stopText(s, !!n, !s.needs || !!document.querySelector(s.needs));
+    T.body.textContent = stopText(s, !!n, met(s));
   }
 
   function draw() {
@@ -170,7 +176,7 @@
     T.root.classList.add('moving');
     clearTimeout(T.glide);
     T.glide = setTimeout(() => T && T.root.classList.remove('moving'), 300);
-    if (n) {
+    if (n && !n.closest('.shell')) {
       const r = n.getBoundingClientRect();
       const v = view();
       if (r.top < v.top || r.bottom > v.bottom) {
@@ -202,7 +208,10 @@
       const j = i + dir;
       if (j >= 0 && j < T.stops.length) return go(j, dir);
     }
-    T.at = i;
+    // Plan again around this stop: parts that loaded late (the weekly
+    // recap, Home's cards) join, and ones that went leave.
+    T.stops = planStops(TOURS[T.name], page, (sel) => sel === s.target || !!shown(sel));
+    T.at = T.stops.indexOf(s);
     draw();
   }
 
@@ -211,9 +220,13 @@
     const plain = !e.altKey && !e.ctrlKey && !e.metaKey;
     e.stopImmediatePropagation();
     if (e.key === 'Escape') { e.preventDefault(); end(false); return; }
-    if (!T.stops) return;
-    if (plain && e.key === 'ArrowRight') { e.preventDefault(); if (T.at < T.stops.length - 1) step(1); return; }
-    if (plain && e.key === 'ArrowLeft') { e.preventDefault(); if (T.at > 0) step(-1); return; }
+    if (plain && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      e.preventDefault();
+      if (!T.stops) return;
+      if (e.key === 'ArrowRight' && T.at < T.stops.length - 1) step(1);
+      if (e.key === 'ArrowLeft' && T.at > 0) step(-1);
+      return;
+    }
     // Keep Tab inside the card.
     if (e.key === 'Tab') {
       const stops = [...T.card.querySelectorAll('button')].filter((b) => !b.closest('[hidden]'));
@@ -242,11 +255,14 @@
     if (T || !TOURS[name]) return;
     // A sheet already open would sit under the overlay with its own keys.
     if (document.querySelector('.modal:not([hidden])')) return;
+    // Focus goes back where it was, unless that was nowhere or in a menu or
+    // popover that's about to close.
+    const a = document.activeElement;
+    const back0 = a && a !== document.body && a !== document.documentElement && !a.closest('.shell-menu, [popover]')
+      ? a : document.querySelector('.shell-help:not([hidden])') || document.querySelector('.shell-avatar');
     if (document.body.classList.contains('shell-menu-open')) document.querySelector('.shell-avatar')?.click();
     try { for (const p of document.querySelectorAll(':popover-open')) p.hidePopover(); } catch { /* no popovers here */ }
-    const back0 = document.activeElement;
-    T = Object.assign(build(), { name, inerted: [], lit: null });
-    T.back0 = back0 && !back0.closest('.shell-menu') ? back0 : document.querySelector('.shell-help:not([hidden])') || document.querySelector('.shell-avatar');
+    const t = T = Object.assign(build(), { name, inerted: [], lit: null, back0 });
     document.body.append(T.root);
     hush(true);
     addEventListener('keydown', onKey, true);
@@ -260,10 +276,12 @@
 
     const ready = READY[page] || (() => true);
     const until = Date.now() + READY_MS;
-    while (T && !ready() && Date.now() < until) await wait(100);
+    let waited = false;
+    while (T === t && !ready() && Date.now() < until) { waited = true; await wait(100); }
     // One more beat for what the page draws from that data.
-    await wait(150);
-    if (!T) return;
+    if (waited) await wait(150);
+    // Closed, or replaced by another tour, while it waited.
+    if (T !== t) return;
     const all = TOURS[name];
     const keep = planStops(all, page, (sel) => !!shown(sel));
     if (!keep.length) { end(false); return; }
@@ -324,6 +342,9 @@
     return true;
   }
   addEventListener('hashchange', fromHash);
+  // Leaving the page another way (the browser's Back) takes the overlay
+  // down, so the page cache can't bring it back.
+  addEventListener('pagehide', () => teardown());
 
   let resume = null;
   try {

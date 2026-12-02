@@ -157,9 +157,6 @@ func Open(path string) (*Store, error) {
 		// Accounts made before self sign-up were all made by an admin.
 		{"users", "status TEXT NOT NULL DEFAULT 'active'"},
 		{"users", "status_at INTEGER"},
-		// Accounts from before the walkthrough have used the dashboard
-		// already, so they start with it done. AddUser writes 0.
-		{"users", "tour_done INTEGER NOT NULL DEFAULT 1"},
 		{"attention_resolved", "kind TEXT NOT NULL DEFAULT ''"},
 		{"attention_resolved", "resolved_at INTEGER NOT NULL DEFAULT 0"},
 	} {
@@ -167,11 +164,17 @@ func Open(path string) (*Store, error) {
 			return nil, fmt.Errorf("migrate: %w", err)
 		}
 	}
-	// Accounts still waiting for approval haven't seen the dashboard, so
-	// tour_done's default of 1 shouldn't skip the tour for them.
-	if _, err := db.Exec(`UPDATE users SET tour_done=0 WHERE tour_done=1 AND status IN ('pending','requested')`); err != nil {
+	// Accounts from before the walkthrough have used the dashboard already,
+	// so they start with it done, except ones still waiting for approval.
+	// That runs once, when the column arrives; AddUser writes 0.
+	if _, err := db.Exec("ALTER TABLE users ADD COLUMN tour_done INTEGER NOT NULL DEFAULT 1"); err == nil {
+		if _, err := db.Exec(`UPDATE users SET tour_done=0 WHERE status IN ('pending','requested')`); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("migrate tour_done: %w", err)
+		}
+	} else if !strings.Contains(err.Error(), "duplicate column") {
 		db.Close()
-		return nil, fmt.Errorf("migrate tour_done: %w", err)
+		return nil, fmt.Errorf("migrate: %w", err)
 	}
 	if err := migratePaymentText(db); err != nil {
 		db.Close()
