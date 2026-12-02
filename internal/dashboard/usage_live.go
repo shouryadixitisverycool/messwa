@@ -57,11 +57,30 @@ type liveTask struct {
 	Reposts int `json:"reposts"`
 	// InLine buyers replied and are waiting or haggling; Paying have the
 	// payment prompt, the first of them due by PayUntil.
-	InLine    int    `json:"in_line"`
-	Paying    int    `json:"paying"`
-	PayUntil  int64  `json:"pay_until,omitempty"`
-	LastReply int64  `json:"last_reply,omitempty"`
-	Error     string `json:"error,omitempty"`
+	InLine    int   `json:"in_line"`
+	Paying    int   `json:"paying"`
+	PayUntil  int64 `json:"pay_until,omitempty"`
+	LastReply int64 `json:"last_reply,omitempty"`
+	// Queue is the task's place in its meal's posting order across accounts.
+	Queue *liveQueue `json:"queue,omitempty"`
+	Error string     `json:"error,omitempty"`
+}
+
+// liveQueue is where a task stands in the cross-account posting order.
+// Tasks with the same Bucket compete for the same group slots.
+type liveQueue struct {
+	Bucket   string  `json:"bucket"`
+	Rank     int     `json:"rank"`
+	Total    int     `json:"total"`
+	State    string  `json:"state"`
+	LongShot bool    `json:"long_shot,omitempty"`
+	WavePos  int     `json:"wave_pos,omitempty"`
+	Lead     float64 `json:"lead"`
+	Order    float64 `json:"order"`
+	Groups   int     `json:"groups"`
+	Posted   int     `json:"posted"`
+	NextAt   int64   `json:"next_at,omitempty"`
+	Pooled   bool    `json:"pooled,omitempty"`
 }
 
 type liveMedian struct {
@@ -144,6 +163,10 @@ func (l *liveSource) task(ctx context.Context, srv *mcpserver.Server, uid int64,
 		Handoff: t.Handoff, Created: unix(t.CreatedAt), Ends: unix(t.EndsAt)}
 	if v, ok := l.marketAsk(ctx, srv, uid, t); ok {
 		lt.Market = &v
+	}
+	if q, ok := srv.QueueStanding(t.ID); ok {
+		lt.Queue = &liveQueue{Bucket: q.Bucket, Rank: q.Rank, Total: q.Total, State: q.State, LongShot: q.LongShot, WavePos: q.WavePos,
+			Lead: q.Lead, Order: q.Order, Groups: q.Groups, Posted: q.Posted, NextAt: unix(q.NextAt), Pooled: q.Pooled}
 	}
 	offers, err := srv.SellTaskOffers(ctx, t.ID)
 	if err != nil {

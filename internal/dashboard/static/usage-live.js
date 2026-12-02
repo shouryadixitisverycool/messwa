@@ -65,6 +65,67 @@ function lvState(t, now) {
   return ['', 'Waiting for buyers'];
 }
 
+// Posting order: tasks whose queue has the same bucket compete for the same
+// group slots across accounts, and the coordinator ranks them. Busy and
+// failed tasks have rank 0 and sort last.
+const lvRank = (t) => (t.queue && t.queue.rank) || 1e9;
+
+function lvOrderText(q, now) {
+  switch (q.state) {
+    case 'posting': return 'posting now';
+    case 'live': return q.posted >= q.groups ? 'posted' : `posted in ${q.posted} of ${q.groups}`;
+    case 'next': return q.next_at && q.next_at > now ? `next, by ${lvClock(q.next_at)}` : 'next';
+    case 'waiting': return 'waiting';
+    case 'busy': return 'with a buyer';
+    default: return 'posts failed';
+  }
+}
+
+// why lists what moved a task up or down the order, as [short, long].
+function lvWhy(q) {
+  const bits = [];
+  if (q.wave_pos) bits.push([`won slot ${q.wave_pos}`, `won slot ${q.wave_pos} in this round`]);
+  if (q.long_shot) bits.push(['high ask', 'ask well above the usual price, so it goes after the rest']);
+  if (q.lead > 0.05) bits.push(['owed a turn', 'lost out to other sellers before, so it moves up']);
+  else if (q.lead < -0.05) bits.push(['had a turn', 'went first before, so it gives way']);
+  if (q.pooled) bits.push(['pooled', 'shares the posts of their other meal']);
+  return bits;
+}
+
+// lvOrder is the posting order strip for the tasks in one meal section, one
+// row per bucket that has two or more sellers.
+function lvOrder(rows, now) {
+  const by = new Map();
+  for (const t of rows) {
+    if (!t.queue || t.queue.pooled) continue;
+    const k = t.queue.bucket;
+    if (!by.has(k)) by.set(k, []);
+    by.get(k).push(t);
+  }
+  const lists = [...by.values()].filter((ts) => ts.length > 1);
+  if (!lists.length) return null;
+  const box = el('div', 'lv-order');
+  for (const ts of lists) {
+    ts.sort((a, b) => lvRank(a) - lvRank(b));
+    const row = el('div', 'lv-orow');
+    const [, , mess, diet, extra] = ts[0].queue.bucket.split('|');
+    const what = [cap(mess) || 'Any mess', diet, extra].filter(Boolean).join(' ');
+    row.append(el('span', 'lv-ok', lists.length > 1 ? `ORDER · ${what.toUpperCase()}` : 'POSTING ORDER'));
+    const ol = el('ol');
+    for (const t of ts) {
+      const q = t.queue;
+      const li = el('li', 'q-' + q.state);
+      li.append(el('b', '', q.rank ? String(q.rank) : '·'), el('span', 'who', t.user), el('span', 'qs', lvOrderText(q, now)));
+      const why = lvWhy(q);
+      if (why.length) li.title = why.map((w) => w[1]).join('; ');
+      ol.append(li);
+    }
+    row.append(ol);
+    box.append(row);
+  }
+  return box;
+}
+
 // window is the serving slot for a task, from today's schedule.
 function lvWindow(t) {
   const s = (LV.data.meals || []).find((m) => m.date === t.date && m.meal === lvBase(t.meal));
@@ -103,6 +164,9 @@ function lvRender() {
     let g = groups.find((x) => x.k === k);
     if (!g) groups.push(g = { k, meal: lvBase(t.meal), date: t.date, w: t.w, rows: [] });
     g.rows.push(t);
+  }
+  for (const g of groups) {
+    g.rows.sort((a, b) => ((a.queue && a.queue.bucket) || '').localeCompare((b.queue && b.queue.bucket) || '') || lvRank(a) - lvRank(b));
   }
   const opts = [['all', 'ALL'], ...[...new Set(groups.map((g) => g.meal))].map((m) => [m, m.toUpperCase()]), ['problems', 'PROBLEMS']];
   if (!opts.some(([v]) => v === LV.filter)) LV.filter = 'all';
@@ -150,7 +214,10 @@ function lvRender() {
     h.append(el('b', '', `${g.meal.toUpperCase()}${day.toUpperCase()} · ${rows.length}`), el('span', '', when), tr);
     const grid = el('div', 'lv-cards');
     grid.append(...rows.map((t) => lvCard(t, frac)));
-    sec.append(h, grid);
+    sec.append(h);
+    const order = LV.filter === 'problems' ? null : lvOrder(g.rows, now);
+    if (order) sec.append(order);
+    sec.append(grid);
     nodes.push(sec);
   }
   if (!nodes.length) {
@@ -192,6 +259,13 @@ function lvCard(t, frac) {
   const posts = t.failed ? `${t.groups} of ${t.groups + t.failed} groups` : `${t.groups} ${t.groups === 1 ? 'group' : 'groups'}`;
   const l3 = el('div', 'lv-l2', `${posts} · ${reposts}${t.handoff === 'on_reply' ? ' · hands off on reply' : ''}`);
   b.append(l1, l2, st, l3);
+  const q = t.queue;
+  if (q && q.rank && q.total > 1) {
+    const why = lvWhy(q);
+    const line = el('div', 'lv-l2 lv-q', [`#${q.rank} of ${q.total} in posting order`, ...why.map((w) => w[0])].join(' · '));
+    if (why.length) line.title = why.map((w) => w[1]).join('; ');
+    b.append(line);
+  }
   c.append(tile, b);
   c.setAttribute('aria-label', `${t.user}, ${t.mess} ${t.meal}, ${t.st[1]}`);
   return c;
