@@ -7,14 +7,35 @@ const vm = require('node:vm');
 // tour-plan.js is a browser script, so it runs in a bare context here.
 const ctx = vm.createContext({});
 vm.runInContext(fs.readFileSync(path.join(__dirname, 'static/tour-plan.js'), 'utf8') +
-  '\nthis.TOURS = TOURS; this.TOUR_HREF = TOUR_HREF; this.AUTO_TOURS = AUTO_TOURS; this.hasHelp = hasHelp; this.planStops = planStops; this.stopText = stopText; this.placeCard = placeCard;', ctx);
-const { TOURS, TOUR_HREF, AUTO_TOURS, hasHelp, planStops, stopText, placeCard } = ctx;
+  '\nthis.TOURS = TOURS; this.TOUR_HREF = TOUR_HREF; this.AUTO_TOURS = AUTO_TOURS; this.hasHelp = hasHelp; this.planStops = planStops; this.stopText = stopText; this.placeCard = placeCard; this.stopCount = stopCount;', ctx);
+const { TOURS, TOUR_HREF, AUTO_TOURS, hasHelp, planStops, stopText, placeCard, stopCount } = ctx;
 
-test('the welcome tour has five stops and ends on the ? button', () => {
+test('the welcome tour has six steps and ends on the ? button', () => {
   const w = TOURS.welcome;
-  assert.equal(w.length, 5);
+  assert.deepEqual([...new Set(w.map((s) => s.step))], [1, 2, 3, 4, 5, 6]);
   assert.equal(w[0].page, 'home');
   assert.equal(w.at(-1).target, '.shell-help');
+  // Step 1 asks for a tap and no more; the calendar is a step of its own.
+  assert.equal(w[0].body, "Tap one of today's meals.");
+  assert.equal(w.find((s) => s.step === 3).body, "The jar fills with what you've earned this month, measured against your mess bill.");
+  assert.equal(w.find((s) => s.step === 4).target, '.week');
+});
+
+test('the practice sale covers picking, pricing, starting, buyers, editing and stopping', () => {
+  const demo = TOURS.welcome.filter((s) => s.demo);
+  assert.deepEqual([...demo.map((s) => s.act || '')], ['pick', '', 'start', '', '', '', 'open', 'edit', 'stop']);
+  // Every step the practice sale makes has a told stand-in without it.
+  for (const n of new Set(demo.map((s) => s.step))) assert.ok(TOURS.welcome.some((s) => s.nodemo && s.step === n), `step ${n}`);
+  const plan = (demo_) => planStops(TOURS.welcome, 'home', () => false, demo_).filter((s) => s.page === 'home');
+  assert.ok(plan(true).every((s) => s.demo));
+  assert.ok(plan(false).every((s) => s.nodemo));
+});
+
+test('the welcome tour counts steps, a help tour counts stops', () => {
+  const w = planStops(TOURS.welcome, 'home', () => true, true);
+  const live = w.findIndex((s) => s.title === 'Talk to buyers');
+  assert.deepEqual({ ...stopCount(w, live) }, { text: 'Step 2 of 6', dots: 6, on: 1 });
+  assert.deepEqual({ ...stopCount(TOURS.money, 2) }, { text: '3 of 7', dots: 7, on: 2 });
 });
 
 test('the welcome tour starts on Home and the Buy tour on Buy, by themselves', () => {
@@ -51,11 +72,11 @@ test('a stop whose target is missing is left out unless it has something to say'
 });
 
 test('what a stop says follows what is on screen', () => {
-  const rail = TOURS.welcome[0];
+  const rail = TOURS.welcome.find((s) => s.nodemo && s.step === 1);
   assert.match(stopText(rail, true, true), /^Tap one of today's meals/);
   assert.match(stopText(rail, true, false), /register on the mess site/);
   assert.match(stopText(rail, false, false), /register on the mess site/);
-  const live = TOURS.welcome[1];
+  const live = TOURS.welcome.find((s) => s.nodemo && s.step === 2);
   assert.match(stopText(live, true, true), /Edit prices/);
   assert.match(stopText(live, false, true), /When a meal is on sale/);
 });

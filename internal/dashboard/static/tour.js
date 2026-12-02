@@ -16,6 +16,13 @@
 // loaded. It swallows clicks and keys and makes the page inert, so a tour
 // can't start a sale. It sits above the tab bar and sheets (z 65) and below
 // toasts.
+//
+// The welcome tour's first two steps are a practice sale on Home. The
+// stops marked interact let clicks through to their target, and this file
+// catches every one that would act for real: a meal on the rail opens the
+// sell sheet on a made-up copy of that meal, its buttons start a practice
+// sale (live.js's liveDemo) instead of posting, and the practice card's
+// buttons change only the practice sale. Nothing reaches api/sell-action.
 
 (() => {
   const page = document.body.dataset.page || '';
@@ -43,6 +50,21 @@
     account: () => true,
   };
   const READY_MS = 6000;
+
+  // rectOf is where stop s's target sits: the first visible match, or with
+  // s.union every visible match together. n is the element (the first).
+  function rectOf(s) {
+    const ns = [];
+    for (const n of document.querySelectorAll(s.target)) {
+      if (n.closest('[hidden]')) continue;
+      const r = n.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) { ns.push([n, r]); if (!s.union) break; }
+    }
+    if (!ns.length) return null;
+    const r = ns.reduce((a, [, b]) => ({ left: Math.min(a.left, b.left), top: Math.min(a.top, b.top), right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom) }),
+      { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
+    return { n: ns[0][0], left: r.left, top: r.top, width: r.right - r.left, height: r.bottom - r.top, bottom: r.bottom };
+  }
 
   // shown is the first visible element matching sel, or null.
   function shown(sel) {
@@ -90,7 +112,11 @@
     back.addEventListener('click', () => step(-1));
     const next = el('button', 'btn primary tour-next', 'Next');
     next.type = 'button';
-    next.addEventListener('click', () => (T.at === T.stops.length - 1 ? end(true) : step(1)));
+    next.addEventListener('click', () => {
+      const s = T.stops[T.at];
+      if (s.act && s.act !== 'open') return act(s, null);
+      return T.at === T.stops.length - 1 ? end(true) : step(1);
+    });
     foot.append(dots, back, next);
     foot.hidden = true;
     card.append(top, title, body, foot);
@@ -120,17 +146,19 @@
   function place() {
     if (!T || !T.stops) return;
     const s = T.stops[T.at];
-    const n = shown(s.target);
+    const r = rectOf(s);
+    const n = r && r.n;
     // A target that turned up (or went) since the card was drawn, or meals
     // that loaded late, change what the card says.
     if (lit(s, n) !== T.lit) say(s, n);
     const v = view();
-    // The top bar is the one thing above the line view() draws under it.
+    // The top bar is the one thing above the line view() draws under it,
+    // and a sheet the one thing over the tab bar below it.
     if (n && n.closest('.shell')) v.top = 0;
+    if (n && n.closest('#modal')) v.bottom = innerHeight;
     const pad = 6;
     let vis = null;
-    if (n) {
-      const r = n.getBoundingClientRect();
+    if (r) {
       const hole = { left: r.left - pad, top: r.top - pad, width: r.width + pad * 2, height: r.height + pad * 2 };
       Object.assign(T.hole.style, { left: hole.left + 'px', top: hole.top + 'px', width: hole.width + 'px', height: hole.height + 'px' });
       // Clip to the screen, so a tall target still leaves the card a place.
@@ -158,37 +186,47 @@
 
   function draw() {
     const s = T.stops[T.at];
-    const n = shown(s.target);
+    const rr = rectOf(s);
+    const n = rr && rr.n;
     say(s, n);
-    T.count.textContent = `${T.at + 1} of ${T.stops.length}`;
+    const count = stopCount(T.stops, T.at);
+    T.count.textContent = count.text;
     T.foot.hidden = false;
-    T.back.hidden = T.at === 0;
-    T.next.textContent = T.at === T.stops.length - 1 ? 'Done' : 'Next';
-    T.dots.replaceChildren(...T.stops.map((x, i) => {
-      const d = el('button', 'tour-dot' + (i === T.at ? ' on' : ''));
+    T.back.hidden = T.at === 0 || !!s.noBack;
+    T.next.textContent = s.button && s.act !== 'open' ? s.button : T.at === T.stops.length - 1 ? 'Done' : 'Next';
+    // Steps of the welcome tour are marks; a help tour's dots jump to a stop.
+    const stepped = !!s.step;
+    T.dots.replaceChildren(...Array.from({ length: count.dots }, (_, i) => {
+      const d = el(stepped ? 'span' : 'button', 'tour-dot' + (i === count.on ? ' on' : ''));
+      if (stepped) { d.setAttribute('aria-hidden', 'true'); return d; }
       d.type = 'button';
-      d.setAttribute('aria-label', x.title);
+      d.setAttribute('aria-label', T.stops[i].title);
       if (i === T.at) d.setAttribute('aria-current', 'step');
       d.addEventListener('click', () => go(i, i < T.at ? -1 : 1));
       return d;
     }));
+    // An interact stop lets clicks reach the page, which can't be inert then.
+    T.root.classList.toggle('interact', !!s.interact);
+    hush(!s.interact);
     // The spotlight glides from one stop to the next, but not while it
     // follows a scroll.
     T.root.classList.add('moving');
     clearTimeout(T.glide);
     T.glide = setTimeout(() => T && T.root.classList.remove('moving'), 300);
-    if (n) {
-      const r = n.getBoundingClientRect();
+    // A target in the sell sheet is scrolled to within the sheet.
+    if (n && n.closest('#sheet')) n.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+    else if (n) {
       const v = view();
       // The top bar sits above view()'s top on wide screens, where it
       // sticks; on phones it scrolls away and has to come back.
       if (n.closest('.shell')) v.top = 0;
-      if (r.top < v.top || r.bottom > v.bottom) {
-        n.scrollIntoView({ block: r.height < (v.bottom - v.top) * 0.5 ? 'center' : 'start', behavior: reduced.matches ? 'auto' : 'smooth' });
+      if (rr.top < v.top || rr.bottom > v.bottom) {
+        n.scrollIntoView({ block: rr.height < (v.bottom - v.top) * 0.5 ? 'center' : 'start', behavior: reduced.matches ? 'auto' : 'smooth' });
       }
     }
     place();
     T.next.focus({ preventScroll: true });
+    if (s.act === 'open') demoOpen();
   }
 
   // ---------- moving ----------
@@ -197,7 +235,7 @@
   // this stop was up (the weekly recap after the jar) is the next one.
   function step(dir) {
     const cur = T.stops[T.at];
-    T.stops = planStops(TOURS[T.name], page, (sel) => sel === cur.target || !!shown(sel));
+    T.stops = planStops(TOURS[T.name], page, (sel) => sel === cur.target || !!shown(sel), T.demo);
     T.at = T.stops.indexOf(cur);
     go(T.at + dir, dir);
   }
@@ -215,13 +253,15 @@
       location.href = TOUR_HREF[s.page];
       return;
     }
-    if (!s.empty && !shown(s.target)) {
+    // Back to picking a meal closes the practice sell sheet it opened.
+    if (s.act === 'pick') demoCloseSheet();
+    if (!s.empty && !s.act && !shown(s.target)) {
       const j = i + dir;
       if (j >= 0 && j < T.stops.length) return go(j, dir);
     }
     // Plan again around this stop: parts that loaded late (the weekly
     // recap, Home's cards) join, and ones that went leave.
-    T.stops = planStops(TOURS[T.name], page, (sel) => sel === s.target || !!shown(sel));
+    T.stops = planStops(TOURS[T.name], page, (sel) => sel === s.target || !!shown(sel), T.demo);
     T.at = T.stops.indexOf(s);
     draw();
   }
@@ -229,8 +269,12 @@
   function onKey(e) {
     if (!T) return;
     const plain = !e.altKey && !e.ctrlKey && !e.metaKey;
+    if (e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); end(false); return; }
+    // Keys in an interact stop's target, like the price slider's arrows,
+    // work as usual.
+    const s = T.stops && T.stops[T.at];
+    if (s && s.interact && allowed(s, e.target) && !T.card.contains(e.target)) return;
     e.stopImmediatePropagation();
-    if (e.key === 'Escape') { e.preventDefault(); end(false); return; }
     if (plain && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
       e.preventDefault();
       if (!T.stops) return;
@@ -252,11 +296,206 @@
   // The page behind the overlay: inert while a tour runs, so neither a
   // screen reader nor a stray key reaches it.
   function hush(on) {
-    for (const n of document.body.children) {
-      if (n === T.root) continue;
-      if (on && !n.inert) { n.inert = true; T.inerted.push(n); }
+    if (on) {
+      for (const n of document.body.children) {
+        if (n === T.root || n.inert) continue;
+        n.inert = true;
+        T.inerted.push(n);
+      }
+    } else {
+      for (const n of T.inerted) n.inert = false;
+      T.inerted = [];
     }
-    if (!on) for (const n of T.inerted) n.inert = false;
+  }
+
+  // ---------- the practice sale ----------
+
+  // allowed reports whether a click or key on el may reach the page during
+  // interact stop s: it is in s's target, or in the card.
+  function allowed(s, el_) {
+    if (!el_ || !el_.closest) return false;
+    if (T.card.contains(el_)) return true;
+    return [...document.querySelectorAll(s.target + (s.allow ? ', ' + s.allow : ''))].some((n) => n.contains(el_));
+  }
+
+  // canDemo reports whether Home can run the practice sale: the sell sheet,
+  // the live cards and both api answers it builds on.
+  const canDemo = () => page === 'home' && typeof SELL !== 'undefined' && typeof window.liveDemo === 'function'
+    && typeof N !== 'undefined' && !!N && N.owner !== false && typeof D !== 'undefined' && !!D;
+
+  const tzName = () => (N && N.tz) || 'Asia/Kolkata';
+  const isoDay = (u) => new Intl.DateTimeFormat('en-CA', { timeZone: tzName() }).format(u * 1000);
+
+  // demoMeal is the practice copy of meal (or of the next meal still to
+  // come when meal is ''): its date and a ledger cell for the sell sheet.
+  // It is the next time that meal hasn't started yet, today or tomorrow, so
+  // the sheet offers both Start now and Schedule. Nothing about it is real
+  // except the meal's name, times and mess.
+  function demoMeal(meal) {
+    const t = now();
+    const today = (D && D.today) || [];
+    let seg = today.find((x) => x.meal === meal) || today.find((x) => x.start > t + 60) || today[today.length - 1];
+    let start = seg ? seg.start : t + 3600, end = seg ? seg.end : t + 7200;
+    const name = seg ? seg.meal : meal || 'dinner';
+    if (start <= t + 60) { start += 86400; end += 86400; }
+    const date = isoDay(start);
+    const real = typeof ledgerCell === 'function' ? ledgerCell(date, name) : null;
+    const anyMess = (N.days || []).flatMap((d) => d.cells || []).find((c) => c.mess);
+    const c = { ...(real || {}), meal: name, start, end, mess: (real && real.mess) || (anyMess && anyMess.mess) || 'kadamba' };
+    for (const k of ['task', 'schedule', 'sale', 'state', 'friend', 'extra', 'slot', 'opens', 'opens_after']) delete c[k];
+    return { date, c };
+  }
+
+  function demoOpenSheet(meal) {
+    const { date, c } = demoMeal(meal);
+    T.demoCell = c;
+    sheet.className = 'sheet sell-sheet';
+    SELL.open(date, c);
+    // An account with sell tasks off gets its buttons greyed out; the
+    // practice works either way.
+    for (const b of document.querySelectorAll('#sheet button')) b.disabled = false;
+    const err = document.querySelector('#sheet .sell-err');
+    if (err) err.textContent = '';
+    T.sheet = true;
+  }
+  function demoCloseSheet() {
+    if (T && T.sheet) { T.sheet = false; if (!$('modal').hidden) closeModal(); }
+  }
+
+  // demoSale is the practice sale: four made-up buyers at different stages,
+  // with the chats the bot would have had with them.
+  function demoSale(c, lo, hi) {
+    const t = now();
+    const r5 = (x) => Math.max(lo, Math.min(hi, Math.round(x / 5) * 5));
+    const mid = r5((lo + hi) / 2), riya = r5(lo + 5), kabir = r5(hi - 5);
+    const msg = (id, mine, ago, text) => ({ id, from_me: mine, at: t - ago, kind: 'text', text });
+    return {
+      id: 'tour-demo', demo: true, state: 'active', meal: c.meal, mess: c.mess, diet: c.diet || '',
+      min: lo, max: hi, started: t - 300, ends: c.end, autopilot: false,
+      buyers: [
+        { key: 'riya', name: 'Riya', state: 'parked', note: 'paid other than WhatsApp Pay', offer: riya, joined: t - 280,
+          events: [{ kind: 'read', text: 'offer', n: riya, at: t - 270 }, { kind: 'agreed', n: riya, at: t - 250 }] },
+        { key: 'kabir', name: 'Kabir', state: 'offered', asked: kabir, pay_until: t + 240, joined: t - 200,
+          events: [{ kind: 'read', text: 'offer', n: mid, at: t - 190 }, { kind: 'bot_said', n: hi, at: t - 180 }, { kind: 'agreed', n: kabir, at: t - 60 }] },
+        { key: 'aarav', name: 'Aarav', state: 'negotiating', offer: lo, joined: t - 120, quiet_until: t + 420,
+          events: [{ kind: 'read', text: 'offer', n: lo, at: t - 110 }, { kind: 'bot_said', n: hi, at: t - 100 }] },
+        { key: 'meera', name: 'Meera', state: 'queued', joined: t - 40 },
+      ],
+      chats: {
+        riya: [
+          msg('r1', false, 280, `hi, is the ${c.meal} still there?`),
+          msg('r2', true, 275, `Yes! It's ₹${hi}. Pay with WhatsApp Pay and I'll send you the QR right away.`),
+          msg('r3', false, 270, `can you do ${riya}?`),
+          msg('r4', true, 250, `Okay, ₹${riya} works. Pay with WhatsApp Pay and I'll send the QR.`),
+          msg('r5', false, 240, 'sent on gpay'),
+        ],
+        kabir: [
+          msg('k1', false, 200, `${mid}?`),
+          msg('k2', true, 180, `Can't go that low. ₹${hi}?`),
+          msg('k3', false, 70, `${kabir} final`),
+          msg('k4', true, 60, `Deal, ₹${kabir}. Pay with WhatsApp Pay in the next 5 minutes and the QR is yours.`),
+        ],
+        aarav: [
+          msg('a1', false, 120, `${lo}?`),
+          msg('a2', true, 100, `It's ₹${hi} right now. The price drops as the meal gets closer.`),
+        ],
+        meera: [msg('m1', false, 40, 'still available?')],
+      },
+    };
+  }
+
+  function demoStart() {
+    const c = T.demoCell || demoMeal('').c;
+    const vals = [...document.querySelectorAll('#sheet .pr-num')].map((i) => Math.round(+i.value)).filter((x) => x > 0);
+    let [lo, hi] = vals.length >= 2 ? [Math.min(...vals), Math.max(...vals)] : [40, 80];
+    if (hi === lo) hi = lo + 20;
+    demoCloseSheet();
+    T.demoSale = demoSale(c, lo, hi);
+    window.liveDemo(T.demoSale);
+    if (typeof toast === 'function') toast('Practice sale started. Nothing was posted.');
+    nextSoon();
+  }
+
+  // demoOpen opens a buyer's row if none is, Riya's first: she needs you.
+  function demoOpen() {
+    if (document.querySelector('.live-sale.is-demo .live-buyer.open')) return;
+    const row = document.querySelector('.live-sale.is-demo .live-buyer.t-need .live-row') || document.querySelector('.live-sale.is-demo .live-row');
+    if (row) row.click();
+  }
+
+  function demoEdit() {
+    const v = T.demoSale;
+    if (!v) return nextSoon();
+    v.max = Math.max(v.min + 5, v.max - 10);
+    window.liveDemo({ ...v });
+    if (typeof toast === 'function') toast(`Practice: opening price now ₹${v.max}`);
+    nextSoon(900);
+  }
+
+  function demoStop() {
+    const card = document.querySelector('.live-sale.is-demo');
+    if (card) card.classList.add('demo-gone');
+    if (typeof toast === 'function') toast('Practice sale stopped');
+    setTimeout(() => {
+      if (T) { T.demoSale = null; window.liveDemo(null); }
+      if (T) step(1);
+    }, reduced.matches ? 0 : 450);
+  }
+
+  // nextSoon moves on once the page has drawn what the next stop points at.
+  function nextSoon(ms = 120) { setTimeout(() => { if (T) step(1); }, ms); }
+
+  // act does what stop s's button, or a tap on its target, stands for.
+  function act(s, node) {
+    if (s.act === 'pick') {
+      const name = node ? (node.querySelector('.rail-meal')?.textContent || '').toLowerCase() : '';
+      demoOpenSheet(name);
+      nextSoon();
+    } else if (s.act === 'start') demoStart();
+    else if (s.act === 'edit') demoEdit();
+    else if (s.act === 'stop') demoStop();
+  }
+
+  // PRACTICE says what a practice card's other buttons would do for real.
+  const PRACTICE = {
+    'Sold · send QR': (b) => `In a real sale this sends ${b} the meal QR and records the sale.`,
+    Mute: (b) => `In a real sale the bot stops replying to ${b}.`,
+    Details: () => 'In a real sale this opens everything about this buyer.',
+    'Edit prices': () => 'In a real sale this opens the price slider.',
+    'Stop selling': () => 'In a real sale this takes the offer down.',
+  };
+
+  // guard sits in front of every click while a tour runs. Clicks outside an
+  // interact stop's target do nothing; clicks that would act for real (a
+  // meal on the rail, the sheet's buttons, the practice card's) do the
+  // practice version instead.
+  function guard(e) {
+    if (!T || !T.stops) return;
+    const s = T.stops[T.at];
+    const tgt = e.target;
+    if (!s || !tgt || !tgt.closest || T.card.contains(tgt)) return;
+    const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (!s.interact || !allowed(s, tgt)) return stop();
+    if (e.type !== 'click') return;
+    const rail = tgt.closest('#rail .rail-node');
+    if (rail) { stop(); if (s.act === 'pick') act(s, rail); return; }
+    const sb = tgt.closest('#sheet button');
+    if (sb && T.sheet && !sb.closest('.pr-in')) {
+      stop();
+      if (/CANCEL/.test(sb.textContent)) { demoCloseSheet(); step(-2); return; }
+      if (sb.closest('.sell-acts') && s.act === 'start') demoStart();
+      return;
+    }
+    const pill = tgt.closest('.live-sale.is-demo .live-pill, .live-sale.is-demo a');
+    if (pill) {
+      stop();
+      if (s.act === 'edit' && !pill.classList.contains('stop') && pill.closest('.live-foot')) return demoEdit();
+      if (s.act === 'stop' && pill.classList.contains('stop')) return demoStop();
+      const li = pill.closest('.live-buyer');
+      const who = li ? li.querySelector('.live-name')?.textContent || 'them' : '';
+      const say_ = PRACTICE[pill.textContent.trim()];
+      if (say_ && typeof toast === 'function') toast(say_(who));
+    }
   }
 
   // start puts the overlay up at once, waits for the page to draw what the
@@ -277,6 +516,7 @@
     document.body.append(T.root);
     hush(true);
     addEventListener('keydown', onKey, true);
+    for (const ev of ['click', 'pointerdown', 'mousedown', 'touchstart']) addEventListener(ev, guard, { capture: true, passive: false });
     addEventListener('scroll', later, { capture: true, passive: true });
     addEventListener('resize', later);
     // Changes to the page, but not the overlay's own, move the spotlight.
@@ -294,7 +534,8 @@
     // Closed, or replaced by another tour, while it waited.
     if (T !== t) return;
     const all = TOURS[name];
-    const keep = planStops(all, page, (sel) => !!shown(sel));
+    T.demo = canDemo();
+    const keep = planStops(all, page, (sel) => !!shown(sel), T.demo);
     if (!keep.length) { end(false); return; }
     // Carry on from the first planned stop at or after at.
     let i = keep.findIndex((s) => all.indexOf(s) >= at);
@@ -312,7 +553,10 @@
   function teardown() {
     if (!T) return;
     T.watch.disconnect();
+    if (T.demoSale) window.liveDemo(null);
+    demoCloseSheet();
     removeEventListener('keydown', onKey, true);
+    for (const ev of ['click', 'pointerdown', 'mousedown', 'touchstart']) removeEventListener(ev, guard, { capture: true });
     removeEventListener('scroll', later, { capture: true });
     removeEventListener('resize', later);
     clearTimeout(T.glide);

@@ -10,6 +10,11 @@
 // saleActionForm, openTaskMenu, chatLink). Buyer names and messages are
 // untrusted and only reach the page through textContent.
 //
+// The welcome tour (tour.js) puts up one practice sale with liveDemo(v):
+// a sale only this page knows about, drawn first, whose chats come from
+// v.chats instead of the server. tour.js catches its buttons, so nothing
+// it does reaches api/sell-action.
+//
 // The pure helpers come first so live_test.cjs can load them in node.
 
 const liveRup = (x) => '₹' + (Number.isInteger(x) ? x : Number(x).toFixed(2));
@@ -205,9 +210,11 @@ if (typeof document !== 'undefined' && document.getElementById('liveSales')) {
   const open = new Set(); // `${sale id}:${buyer key}` of open rows
   const chats = new Map(); // same key -> { at, sig, busy }
   const showDone = new Set(); // sale ids whose finished buyers are listed
+  let demo = null; // the welcome tour's practice sale, or null
 
   function render() {
     const sales = liveSales(D);
+    if (demo) sales.unshift(demo);
     box.hidden = !sales.length;
     const keep = new Set(sales.map((v) => v.id));
     for (const [id, c] of cards) if (!keep.has(id)) { c.remove(); cards.delete(id); }
@@ -223,7 +230,7 @@ if (typeof document !== 'undefined' && document.getElementById('liveSales')) {
   }
 
   function cardShell(v) {
-    const c = el('section', 'live-sale' + (v.for_friend ? ' is-friend' : ''));
+    const c = el('section', 'live-sale' + (v.for_friend ? ' is-friend' : '') + (v.demo ? ' is-demo' : ''));
     const head = el('div', 'live-head');
     const dot = el('span', 'live-dot');
     dot.setAttribute('aria-hidden', 'true');
@@ -484,6 +491,7 @@ if (typeof document !== 'undefined' && document.getElementById('liveSales')) {
   // shows, so a fresh box draws them before any fetch.
   async function loadChat(li, now) {
     const v = li._sale, b = li._buyer;
+    if (v.demo) { showChat(li.querySelector('.live-chat'), (v.chats && v.chats[b.key]) || [], b, ''); return; }
     const k = `${v.id}:${b.key}`;
     const st = chats.get(k) || { at: 0, msgs: null, busy: false };
     chats.set(k, st);
@@ -604,4 +612,11 @@ if (typeof document !== 'undefined' && document.getElementById('liveSales')) {
   addEventListener('hashchange', jump);
 
   window.liveRender = () => { render(); jump(); };
+  // liveDemo shows the welcome tour's practice sale v, or takes it down
+  // (null). v.id must not be a number, so it can't meet a real sale's.
+  window.liveDemo = (v) => {
+    if (!v && demo) for (const k of [...open]) if (k.startsWith(`${demo.id}:`)) open.delete(k);
+    demo = v;
+    render();
+  };
 }
