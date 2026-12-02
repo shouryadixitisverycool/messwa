@@ -167,6 +167,12 @@ func Open(path string) (*Store, error) {
 			return nil, fmt.Errorf("migrate: %w", err)
 		}
 	}
+	// Accounts still waiting for approval haven't seen the dashboard, so
+	// tour_done's default of 1 shouldn't skip the tour for them.
+	if _, err := db.Exec(`UPDATE users SET tour_done=0 WHERE tour_done=1 AND status IN ('pending','requested')`); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate tour_done: %w", err)
+	}
 	if err := migratePaymentText(db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("migrate payment messages: %w", err)

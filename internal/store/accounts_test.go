@@ -56,7 +56,8 @@ func TestAccountsStore(t *testing.T) {
 }
 
 // Accounts from before the welcome tour have used the dashboard already,
-// so the migration marks them done; accounts made after start without it.
+// so the migration marks them done, except ones still waiting for
+// approval. Accounts made after start without it.
 func TestTourDoneMigration(t *testing.T) {
 	ctx := context.Background()
 	dbPath := filepath.Join(t.TempDir(), "legacy.db")
@@ -67,6 +68,7 @@ func TestTourDoneMigration(t *testing.T) {
 	for _, q := range []string{
 		`CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, role TEXT NOT NULL, pw_hash TEXT NOT NULL, mess_key BLOB, mess_key_at INTEGER, created_at INTEGER NOT NULL, disabled INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'active', status_at INTEGER)`,
 		`INSERT INTO users(id,name,role,pw_hash,created_at) VALUES(1,'old','member','h',1)`,
+		`INSERT INTO users(id,name,role,pw_hash,created_at,status) VALUES(2,'waiting','member','h',1,'requested')`,
 	} {
 		if _, err := raw.Exec(q); err != nil {
 			raw.Close()
@@ -82,6 +84,9 @@ func TestTourDoneMigration(t *testing.T) {
 	defer st.Close()
 	if u, _ := st.UserByName(ctx, "old"); u == nil || !u.TourDone {
 		t.Errorf("an existing account should have the tour done: %+v", u)
+	}
+	if u, _ := st.UserByName(ctx, "waiting"); u == nil || u.TourDone {
+		t.Errorf("an account waiting for approval should still get the tour: %+v", u)
 	}
 	id, err := st.AddUser(ctx, "new", "member", "h", "pending", time.Now())
 	if err != nil {

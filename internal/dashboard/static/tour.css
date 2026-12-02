@@ -7,6 +7,9 @@
 .tour-hole {
   position: fixed; border-radius: var(--r-md); pointer-events: none;
   box-shadow: 0 0 0 2px var(--calm-accent), 0 0 0 200vmax rgba(5, 7, 10, .74);
+}
+/* It glides between stops, and follows scrolling without lag. */
+.tour.moving .tour-hole {
   transition: left var(--dur-2) var(--ease-in-out), top var(--dur-2) var(--ease-in-out),
     width var(--dur-2) var(--ease-in-out), height var(--dur-2) var(--ease-in-out);
 }
@@ -34,22 +37,23 @@
 
 .tour-foot { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-4); }
 .tour-dots { display: flex; flex-wrap: wrap; gap: 2px; flex: 1; min-width: 0; }
-/* Each dot is a stop; a wide hit area around a small mark. */
+/* Each dot is a stop: a 24px hit area around a small mark. */
 .tour-dot {
-  width: 18px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; position: relative;
+  width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; position: relative;
 }
 .tour-dot::after {
-  content: ""; position: absolute; left: 5px; top: 9px; width: 6px; height: 6px; border-radius: 3px;
+  content: ""; position: absolute; left: 9px; top: 9px; width: 6px; height: 6px; border-radius: 3px;
   background: var(--calm-line-2); transition: width var(--dur-2) var(--ease-out), background var(--dur-2) var(--ease-out);
 }
 .tour-dot:hover::after { background: var(--calm-muted); }
-.tour-dot.on { width: 26px; }
+.tour-dot.on { width: 30px; }
 .tour-dot.on::after { width: 14px; background: var(--calm-accent); }
-.tour-back[hidden] { display: none; }
+.tour-foot[hidden], .tour-back[hidden] { display: none; }
+.tour-foot .btn { height: 34px; padding: 0 14px; border-radius: var(--r-sm); font-size: var(--t-sm); }
 
 .tour button:focus-visible { outline: 2px solid var(--calm-accent); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .tour-hole { transition: none; }
+  .tour.moving .tour-hole { transition: none; }
   .tour-card { animation: none; }
 }
