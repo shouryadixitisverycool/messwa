@@ -101,4 +101,20 @@ func TestTourDoneMigration(t *testing.T) {
 	if u, _ := st.User(ctx, id); !u.TourDone {
 		t.Error("SetTourDone didn't stick")
 	}
+
+	// The migration runs once: opening the store again leaves the flag be,
+	// even for an account that is waiting again.
+	w, _ := st.UserByName(ctx, "waiting")
+	if err := st.SetTourDone(ctx, w.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	st, err = Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if u, _ := st.UserByName(ctx, "waiting"); u == nil || !u.TourDone {
+		t.Errorf("reopening the store reset tour_done: %+v", u)
+	}
 }
