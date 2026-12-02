@@ -36,18 +36,19 @@
 .tour-body { margin: 0; color: var(--calm-muted); }
 
 .tour-foot { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-4); }
-.tour-dots { display: flex; flex-wrap: wrap; gap: 2px; flex: 1; min-width: 0; }
-/* Each dot is a stop: a 24px hit area around a small mark. */
+.tour-dots { display: flex; flex-wrap: wrap; gap: 0; flex: 1; min-width: 0; }
+/* Each dot is a stop: a 22x28 hit area around a small mark, so seven
+   still fit beside the buttons on a phone. */
 .tour-dot {
-  width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; position: relative;
+  width: 22px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; position: relative;
 }
 .tour-dot::after {
-  content: ""; position: absolute; left: 9px; top: 9px; width: 6px; height: 6px; border-radius: 3px;
+  content: ""; position: absolute; left: 8px; top: 11px; width: 6px; height: 6px; border-radius: 3px;
   background: var(--calm-line-2); transition: width var(--dur-2) var(--ease-out), background var(--dur-2) var(--ease-out);
 }
 .tour-dot:hover::after { background: var(--calm-muted); }
-.tour-dot.on { width: 30px; }
-.tour-dot.on::after { width: 14px; background: var(--calm-accent); }
+.tour-dot.on { width: 28px; }
+.tour-dot.on::after { width: 12px; background: var(--calm-accent); }
 .tour-foot[hidden], .tour-back[hidden] { display: none; }
 .tour-foot .btn { height: 34px; padding: 0 14px; border-radius: var(--r-sm); font-size: var(--t-sm); }
 
