@@ -270,6 +270,8 @@
     }
     // Back to picking a meal closes the practice sell sheet it opened.
     if (s.act === 'pick') demoCloseSheet();
+    // A stop that opens a buyer's row does so before its target is checked.
+    if (s.show === 'open') demoOpen();
     if (!s.empty && !s.act && !shown(s.target)) {
       const j = i + dir;
       if (j >= 0 && j < T.stops.length) return go(j, dir);
