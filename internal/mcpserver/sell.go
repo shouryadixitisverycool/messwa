@@ -90,6 +90,41 @@ type QueueReporter interface {
 	QueueStatus(id int64) (pos, total, waitPos int, nextAt time.Time, ok bool)
 }
 
+// QueueStanding is a task's place in the cross-account posting order for
+// its meal, for the admin's live view.
+type QueueStanding struct {
+	Bucket   string
+	Rank     int
+	Total    int
+	State    string
+	LongShot bool
+	WavePos  int
+	Lead     float64
+	Order    float64
+	Groups   int
+	Posted   int
+	NextAt   time.Time
+	// Pooled is set when the task shares the posts of another meal in its
+	// pool, whose standing this is.
+	Pooled bool
+}
+
+// StandingReporter is an optional SellTasks capability that reports where a
+// task stands in the cross-account posting order.
+type StandingReporter interface {
+	QueueStanding(id int64) (QueueStanding, bool)
+}
+
+// QueueStanding reports active task id's place in the posting order, when
+// this messwa coordinates posts across accounts.
+func (s *Server) QueueStanding(id int64) (QueueStanding, bool) {
+	r, ok := s.sell.(StandingReporter)
+	if !ok {
+		return QueueStanding{}, false
+	}
+	return r.QueueStanding(id)
+}
+
 // SetSellTasks adds the sell task tools while the sell_tasks setting is on.
 func (s *Server) SetSellTasks(t SellTasks) { s.sell = t }
 

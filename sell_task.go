@@ -907,6 +907,38 @@ func (m *sellManager) QueueStatus(id int64) (pos, total, waitPos int, nextAt tim
 	return st.Position, st.Total, st.WaitPos, st.NextAt, queued
 }
 
+// QueueStanding reports task id's place in its meal's cross-account posting
+// order. A pooled meal that did not register reports its pool leader's.
+func (m *sellManager) QueueStanding(id int64) (mcpserver.QueueStanding, bool) {
+	if m.coord == nil {
+		return mcpserver.QueueStanding{}, false
+	}
+	m.mu.Lock()
+	rt := m.running[id]
+	m.mu.Unlock()
+	if rt == nil {
+		return mcpserver.QueueStanding{}, false
+	}
+	st, ok := m.coord.Standing(coordKey{UserID: rt.task.UserID, TaskID: rt.task.ID})
+	pooledTo := false
+	if !ok && pooled(rt.task) {
+		for _, mate := range m.poolTasks(rt.task) {
+			if mate.task.ID == id {
+				continue
+			}
+			if st, ok = m.coord.Standing(coordKey{UserID: mate.task.UserID, TaskID: mate.task.ID}); ok {
+				pooledTo = true
+				break
+			}
+		}
+	}
+	if !ok {
+		return mcpserver.QueueStanding{}, false
+	}
+	return mcpserver.QueueStanding{Bucket: st.Bucket, Rank: st.Rank, Total: st.Total, State: st.State, LongShot: st.LongShot,
+		WavePos: st.WavePos, Lead: st.Lead, Order: st.Order, Groups: st.Groups, Posted: st.Posted, NextAt: st.NextAt, Pooled: pooledTo}, true
+}
+
 // flagOffersAtFloor lists in needs_you the buyers whose last offer the new,
 // lower floor now meets but who are no longer haggling: they timed out,
 // passed, or were parked. Their earlier note stays in the event log.

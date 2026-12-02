@@ -915,3 +915,65 @@ func TestCoordinatorResumedTaskRepostsLiveGroupWhileNewGroupQueued(t *testing.T)
 		}
 	})
 }
+
+func TestCoordinatorStandingShowsPostingOrder(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(filepath.Join(t.TempDir(), "board.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	now := time.Date(2026, 11, 21, 7, 15, 0, 0, time.UTC)
+	c := newPostCoordinator(st, testLogger(), time.UTC)
+	c.now = func() time.Time { return now }
+	c.waveCoalesce = 0
+	c.prices = func(context.Context, string, string) ([]store.ServingPrices, error) {
+		return []store.ServingPrices{
+			{Date: "2026-11-14", Meal: "breakfast", Mess: "kadamba", Diet: "veg", Prices: []int{30, 30, 30, 35, 25}},
+		}, nil
+	}
+	bucket := coordBucket{Date: "2026-11-21", Meal: "breakfast", Mess: "kadamba", Diet: "veg"}
+	reg := func(k coordKey, minP, maxP int64) {
+		c.Register(ctx, coordTask{Key: k, Bucket: bucket, MinPaise: minP, MaxPaise: maxP, ShowPrice: true,
+			EndsAt: now.Add(2 * time.Hour), CreatedAt: now, Groups: []string{"g1"}})
+	}
+	kFirst, kSecond, kHigh, kBusy := coordKey{UserID: 1, TaskID: 1}, coordKey{UserID: 2, TaskID: 1}, coordKey{UserID: 3, TaskID: 1}, coordKey{UserID: 4, TaskID: 1}
+	reg(kFirst, 3000, 3000)
+	reg(kSecond, 3000, 3000)
+	reg(kHigh, 7000, 7000)
+	reg(kBusy, 3000, 3000)
+	c.MarkHot(kBusy)
+
+	// Whoever ranks first takes g1; the other competitive seller is next.
+	first, second := kFirst, kSecond
+	if g, _, _, _, _ := c.tryAcquireGroup(first); g == "" {
+		first, second = second, first
+		if g, _, _, _, _ := c.tryAcquireGroup(first); g != "g1" {
+			t.Fatal("neither competitive seller got g1")
+		}
+	}
+
+	want := map[coordKey]struct {
+		rank  int
+		state string
+	}{first: {1, "posting"}, second: {2, "next"}, kHigh: {3, "waiting"}, kBusy: {0, "busy"}}
+	for k, w := range want {
+		s, ok := c.Standing(k)
+		if !ok || s.Rank != w.rank || s.State != w.state || s.Total != 3 {
+			t.Fatalf("Standing(%v) = %+v, %v; want rank %d state %q of 3", k, s, ok, w.rank, w.state)
+		}
+		if s.Bucket != "2026-11-21|breakfast|kadamba|veg|" {
+			t.Fatalf("Standing(%v).Bucket = %q", k, s.Bucket)
+		}
+	}
+	if s, _ := c.Standing(kHigh); !s.LongShot {
+		t.Fatalf("high ask not marked long shot: %+v", s)
+	}
+	if s, _ := c.Standing(second); s.NextAt.IsZero() {
+		t.Fatalf("next seller has no slot time: %+v", s)
+	}
+	if _, ok := c.Standing(coordKey{UserID: 9, TaskID: 9}); ok {
+		t.Fatal("unregistered task has a standing")
+	}
+}

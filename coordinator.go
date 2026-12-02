@@ -880,6 +880,96 @@ func (c *postCoordinator) QueueStatus(key coordKey) (CoordQueueStatus, bool) {
 	return CoordQueueStatus{Position: pos, Total: len(ranked), WaitPos: waitPos, NextAt: earliest}, true
 }
 
+// CoordStanding is one task's place in its bucket's posting order, for the
+// admin view of who posts next.
+type CoordStanding struct {
+	Bucket string // the same for every seller competing for one meal serving
+	Rank   int    // 1-based place in posting order; 0 when busy or done
+	Total  int    // sellers in the posting order
+	// State is "posting" (sending now), "live" (has a post up), "next" (the
+	// first seller still waiting), "waiting", "busy" (with a paying buyer,
+	// out of the order) or "done" (every group failed).
+	State    string
+	LongShot bool // ask well above the usual price, so it goes after the rest
+	WavePos  int  // place won in the current posting wave, 0 if none
+	// Lead and Order are fairness balances carried across days. Positive
+	// means the seller lost out before and moves up.
+	Lead   float64
+	Order  float64
+	Groups int // groups this task posts to
+	Posted int // groups with a live post
+	NextAt time.Time
+}
+
+// Standing reports key's place in its bucket's posting order.
+func (c *postCoordinator) Standing(key coordKey) (CoordStanding, bool) {
+	if c == nil {
+		return CoordStanding{}, false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e := c.byKey[key]
+	if e == nil {
+		return CoordStanding{}, false
+	}
+	bs := c.buckets[e.bucket]
+	if bs == nil {
+		return CoordStanding{}, false
+	}
+	b := e.bucket
+	st := CoordStanding{Bucket: b.Date + "|" + b.Meal + "|" + b.Mess + "|" + b.Diet + "|" + b.Extra,
+		LongShot: e.tier > 0, Groups: len(e.groups), Posted: len(e.posted)}
+	st.Lead, st.Order = e.effectiveBalances()
+	ranked := c.rankedEntriesLocked(bs)
+	st.Total = len(ranked)
+	waiting := 0
+	for i, x := range ranked {
+		queued := len(x.posted) == 0 && len(x.inFlight) == 0
+		if queued {
+			waiting++
+		}
+		if x.key != key {
+			continue
+		}
+		st.Rank = i + 1
+		switch {
+		case len(x.inFlight) > 0:
+			st.State = "posting"
+		case len(x.posted) > 0:
+			st.State = "live"
+		case waiting == 1:
+			st.State = "next"
+		default:
+			st.State = "waiting"
+		}
+		if queued && x.waveAwardSeq == bs.waveSeq && x.waveAwardPos > 0 {
+			st.WavePos = x.waveAwardPos
+		}
+	}
+	if st.Rank == 0 {
+		st.State = "done"
+		if e.hot {
+			st.State = "busy"
+		}
+		return st, true
+	}
+	if st.State == "next" || st.State == "waiting" {
+		now := c.now()
+		for _, g := range e.groups {
+			if e.failed[g] {
+				continue
+			}
+			if l, ok := bs.leases[g]; ok && l.ExpiresAt.After(now) && (st.NextAt.IsZero() || l.ExpiresAt.Before(st.NextAt)) {
+				st.NextAt = l.ExpiresAt
+			}
+		}
+		if st.NextAt.IsZero() && !bs.waveDeadline.IsZero() && bs.waveDeadline.After(now) {
+			st.NextAt = bs.waveDeadline
+		}
+	}
+	return st, true
+}
+
 // WaitNextGroup blocks until key is granted an unposted, non-failed group to
 // post in. It returns ("", false) when all of key's groups have been attempted
 // or ctx is cancelled.

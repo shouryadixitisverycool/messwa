@@ -55,6 +55,7 @@ func TestUsageLiveCountsBuyersWithoutNamingThem(t *testing.T) {
 		if c != member {
 			continue
 		}
+		srv.SetSellTasks(standingOperator{&dashboardOperator{}})
 		id, err := st.CreateSellTask(ctx, store.SellTask{Date: today, Meal: "lunch", MinPaise: 3000, MaxPaise: 4000, UserID: c.user.ID,
 			Mess: "kadamba", Diet: "veg", Handoff: "never", State: store.TaskActive, CreatedAt: now, EndsAt: now.Add(time.Hour)})
 		if err != nil {
@@ -113,4 +114,14 @@ func TestUsageLiveCountsBuyersWithoutNamingThem(t *testing.T) {
 	if lt.User != member.user.Name || lt.Groups != 1 || lt.InLine != 1 || lt.Paying != 1 || lt.PayUntil == 0 || lt.Max != 40 || !lt.Linked {
 		t.Fatalf("task: %+v", lt)
 	}
+	if q := lt.Queue; q == nil || q.Rank != 2 || q.Total != 3 || q.State != "next" || q.Lead != 0.5 || q.NextAt == 0 {
+		t.Fatalf("queue: %+v", lt.Queue)
+	}
+}
+
+// standingOperator reports every task second in a posting order of three.
+type standingOperator struct{ *dashboardOperator }
+
+func (standingOperator) QueueStanding(int64) (mcpserver.QueueStanding, bool) {
+	return mcpserver.QueueStanding{Bucket: "b", Rank: 2, Total: 3, State: "next", Lead: 0.5, Groups: 1, NextAt: time.Now().Add(time.Minute)}, true
 }
