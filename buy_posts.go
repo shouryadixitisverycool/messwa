@@ -131,7 +131,9 @@ func (m *sellManager) sweepBuyPosts(ctx context.Context, t store.SellTask, s *sa
 	add(t.ID)
 	if pooled(t) {
 		if p, err := m.pool(ctx, t.ID); err == nil {
-			for _, mate := range p.all {
+			// Only this run of the pool: a cancelled earlier sale's buyers
+			// shouldn't stop a restarted one from messaging them.
+			for _, mate := range p.epoch(t.ID) {
 				if mate.ID != t.ID {
 					add(mate.ID)
 				}
