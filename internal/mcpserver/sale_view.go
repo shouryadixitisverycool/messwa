@@ -60,6 +60,15 @@ type SaleView struct {
 	History []SaleTry `json:"history"`
 	// Listings are the board listings your offer posts became.
 	Listings []int64 `json:"listings"`
+	// Queue is set while the task waits for its turn in the cross-account queue.
+	Queue *SaleQueue `json:"queue,omitempty"`
+}
+
+type SaleQueue struct {
+	Position int   `json:"position"`
+	Total    int   `json:"total"`
+	WaitPos  int   `json:"wait_pos,omitempty"`
+	NextAt   int64 `json:"next_at,omitempty"`
 }
 
 type SalePost struct {
@@ -300,6 +309,13 @@ func (s *Server) saleView(ctx context.Context, t store.SellTask, now time.Time) 
 			return v, err
 		}
 		v.History = append(v.History, SaleTry{ID: x.ID, State: x.State, Started: unix(x.CreatedAt), Ended: unix(x.EndedAt), Buyers: len(bs)})
+	}
+	if t.State == store.TaskActive {
+		if qr, ok := s.sell.(QueueReporter); ok {
+			if pos, total, waitPos, nextAt, queued := qr.QueueStatus(t.ID); queued {
+				v.Queue = &SaleQueue{Position: pos, Total: total, WaitPos: waitPos, NextAt: unix(nextAt)}
+			}
+		}
 	}
 	return v, nil
 }

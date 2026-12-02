@@ -309,8 +309,9 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
     const st = orbState({ connected, live, needs: needs + (buyerNeeds ? 1 : 0) });
     orb.dataset.mode = st.mode;
     orb.classList.toggle('is-attn', st.attn);
+    const allQueued = sales.length > 0 && sales.every((v) => typeof liveQueued === 'function' && liveQueued(v));
     const says = st.mode === 'off' ? 'WhatsApp is disconnected.'
-      : st.mode === 'live' ? 'An offer is live in your groups.' : connected ? 'Connected and idle.' : 'Idle.';
+      : st.mode === 'live' ? (allQueued ? 'An offer is queued for your groups.' : 'An offer is live in your groups.') : connected ? 'Connected and idle.' : 'Idle.';
     if (orbSays.textContent !== says) orbSays.textContent = says;
   }
 

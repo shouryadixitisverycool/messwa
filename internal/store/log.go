@@ -98,8 +98,10 @@ func (s *Store) SetGroupName(ctx context.Context, jid, name string) error {
 }
 
 func (s *Store) pruneLog(ctx context.Context, before time.Time) error {
-	_, err := s.boardDB().ExecContext(ctx, `DELETE FROM group_log WHERE ts < ?`, before.Unix())
-	return err
+	if _, err := s.boardDB().ExecContext(ctx, `DELETE FROM group_log WHERE ts < ?`, before.Unix()); err != nil {
+		return err
+	}
+	return s.pruneCoordinator(ctx, before)
 }
 
 // AfterPost is what came into a group after one post, in group log order.
@@ -129,7 +131,10 @@ func (s *Store) After(ctx context.Context, chat, id string) (AfterPost, bool, er
 	if err != nil {
 		return a, false, err
 	}
-	if err := s.boardDB().QueryRowContext(ctx, `SELECT count(*) FROM group_log WHERE chat=? AND type='post' AND id!=? AND (ts>? OR (ts=? AND rowid>?))`,
+	if err := s.boardDB().QueryRowContext(ctx, `SELECT count(*) FROM group_log
+		WHERE chat=? AND type='post' AND id!=?
+		AND NOT EXISTS (SELECT 1 FROM coordinated_posts cp WHERE cp.chat=group_log.chat AND cp.id=group_log.id)
+		AND (ts>? OR (ts=? AND rowid>?))`,
 		chat, id, ts, ts, row).Scan(&a.Messages); err != nil {
 		return a, true, err
 	}
@@ -140,6 +145,7 @@ func (s *Store) After(ctx context.Context, chat, id string) (AfterPost, bool, er
  JOIN group_log g ON g.chat=p.chat AND g.id=p.id AND g.type='post'
  WHERE ours.mess!='' AND (l.diet='' OR ours.diet='' OR l.diet=ours.diet)
  AND l.seller NOT IN (?,?) AND l.seller_alt NOT IN (?,?)
+ AND NOT EXISTS (SELECT 1 FROM coordinated_posts cp WHERE cp.chat=p.chat AND cp.id=p.id)
  AND (g.ts>? OR (g.ts=? AND g.rowid>?))`,
 		chat, id, sender, orNone(alt), sender, orNone(alt), ts, ts, row).Scan(&a.Listings)
 	return a, true, err

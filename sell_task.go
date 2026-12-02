@@ -63,6 +63,15 @@ var errTaskInactive = errors.New("sell task is not active; nothing was sent")
 var errCancelledByUser = errors.New("cancelled")
 var errSavedContact = errors.New(`recipient is a saved contact and [sell] buyers is "unsaved_only"`)
 
+// allPostsFailedError ends a coordinated task when every first-round group
+// send failed before any buyer joined.
+type allPostsFailedError struct{ err error }
+
+func (e allPostsFailedError) Error() string {
+	return fmt.Sprintf("the offer could not be posted in any group: %v", e.err)
+}
+func (e allPostsFailedError) Unwrap() error { return e.err }
+
 // taskSellSettings is how a task posts its offer: the [sell] section, in
 // the first configured group when [sell] picks none. With show_price the
 // post shows the task's max price.
@@ -101,6 +110,9 @@ type sellManager struct {
 
 	// notify tells the dashboard a sale changed. Nil when nothing watches.
 	notify func()
+	// coord, when set (under deviceAccounts), coordinates group posts, reposts
+	// and fairness across all accounts in this process.
+	coord *postCoordinator
 
 	base    context.Context // run's context; tasks stop with it and resume next start
 	mu      sync.Mutex
@@ -858,10 +870,29 @@ func (m *sellManager) SetPrices(ctx context.Context, id int64, minRupees, maxRup
 		if minPaise < old.MinPaise {
 			m.flagOffersAtFloor(ctx, target.ID, minPaise)
 		}
+		if m.coord != nil {
+			m.coord.UpdatePrices(coordKey{UserID: target.UserID, TaskID: target.ID}, minPaise, maxPaise)
+		}
 	}
 	t.MinPaise, t.MaxPaise = minPaise, maxPaise
 	m.poolChanged(*t)
 	return nil
+}
+
+// QueueStatus reports task id's cross-account posting queue position while it
+// is waiting for its first group slot.
+func (m *sellManager) QueueStatus(id int64) (pos, total, waitPos int, nextAt time.Time, ok bool) {
+	if m.coord == nil {
+		return 0, 0, 0, time.Time{}, false
+	}
+	m.mu.Lock()
+	rt := m.running[id]
+	m.mu.Unlock()
+	if rt == nil {
+		return 0, 0, 0, time.Time{}, false
+	}
+	st, queued := m.coord.QueueStatus(coordKey{UserID: rt.task.UserID, TaskID: rt.task.ID})
+	return st.Position, st.Total, st.WaitPos, st.NextAt, queued
 }
 
 // flagOffersAtFloor lists in needs_you the buyers whose last offer the new,
@@ -963,6 +994,9 @@ func (m *sellManager) launch(t store.SellTask, s *sale, ready chan struct{}) {
 		// Cancel finds the task in running until its final state is
 		// written, so it can't record a different one.
 		defer func() {
+			if m.coord != nil {
+				m.coord.Unregister(coordKey{UserID: t.UserID, TaskID: t.ID}, false)
+			}
 			m.mu.Lock()
 			delete(m.running, t.ID)
 			m.mu.Unlock()
@@ -1001,6 +1035,7 @@ func (m *sellManager) launch(t store.SellTask, s *sale, ready chan struct{}) {
 func (m *sellManager) outcome(ctx context.Context, err error) (string, string) {
 	var handedOff handedOffError
 	var manual manualSoldError
+	var postFail allPostsFailedError
 	switch cause := context.Cause(ctx); {
 	case err == nil:
 		return store.TaskSold, "QR delivered after a matching payment"
@@ -1008,6 +1043,8 @@ func (m *sellManager) outcome(ctx context.Context, err error) (string, string) {
 		return store.TaskSold, manual.detail
 	case errors.As(err, &handedOff):
 		return store.TaskHandedOff, handedOff.detail
+	case errors.As(cause, &postFail):
+		return store.TaskFailed, postFail.Error()
 	case errors.Is(cause, errCancelledByUser):
 		return store.TaskCancelled, "cancelled"
 	case m.base.Err() != nil:
@@ -1042,6 +1079,20 @@ func (m *sellManager) end(t store.SellTask, state, detail string) string {
 			// A task that kept selling after a handoff ran out the meal.
 			state, detail = store.TaskHandedOff, fmt.Sprintf("the meal ended while %s was handed to you at INR %s", describeBuyer(d.Peer, ""), strings.TrimSuffix(d.Amount, ".00"))
 		}
+	}
+	if m.coord != nil {
+		if pooled(t) {
+			if p, err := m.pool(ctx, t.ID); err == nil {
+				if mates := p.mates(t.ID); len(mates) > 0 {
+					m.coord.TransferLease(coordKey{UserID: t.UserID, TaskID: t.ID}, coordKey{UserID: mates[0].UserID, TaskID: mates[0].ID})
+				}
+			}
+		}
+		natural := state == store.TaskSold || state == store.TaskExpired || state == store.TaskHandedOff
+		m.coord.Unregister(coordKey{UserID: t.UserID, TaskID: t.ID}, natural)
+	}
+	if err := m.st.ReleaseTaskBuyPostClaims(ctx, t.UserID, t.ID); err != nil {
+		m.log.Warn("release buy post claims", "task", t.ID, "err", err)
 	}
 	if _, err := m.st.EndSellTask(ctx, t.ID, state, detail, time.Now()); err != nil {
 		m.log.Error("end sell task", "task", t.ID, "err", err)
@@ -1081,7 +1132,7 @@ func (m *sellManager) runTask(ctx context.Context, t store.SellTask, s *sale, rt
 	s.send, s.sendPaid = gate.send, gate.sendPaid
 	s.muted = gate.muted
 	s.event = m.saleEvents(t.ID)
-	j := &taskJournal{st: m.st, t: t}
+	j := &taskJournal{st: m.st, t: t, coord: m.coord}
 	settings, err := taskSellSettings(m.cfg)
 	if err != nil {
 		return err
@@ -1248,7 +1299,7 @@ func (m *sellManager) runTask(ctx context.Context, t store.SellTask, s *sale, rt
 		if settings.AcceptPlainDMs {
 			posting.acceptPlainDMs(newPlainDMsForExtra(m.cfg, m.st, m.log.With("task", t.ID), s.mess, s.diet, baseMeal(t.Meal), t.Extra, ""))
 		}
-		if err := m.postCopies(ctx, syncCtx, t, s, rt, posting, settings, claimed); err != nil {
+		if err := m.postCopies(ctx, syncCtx, t, s, rt, posting, settings, claimed, resume != nil && !resume.handedOff); err != nil {
 			return err
 		}
 		// The pool has one stream of buyers, including people with buy
@@ -1288,6 +1339,17 @@ func (m *sellManager) runTask(ctx context.Context, t store.SellTask, s *sale, rt
 	s.sold = func() {
 		stopSync()
 		posting.stop()
+		if m.coord != nil {
+			hasMates := false
+			if pooled(t) {
+				if p, err := m.pool(context.WithoutCancel(ctx), t.ID); err == nil && len(p.mates(t.ID)) > 0 {
+					hasMates = true
+				}
+			}
+			if !hasMates {
+				m.coord.Unregister(coordKey{UserID: t.UserID, TaskID: t.ID}, true)
+			}
+		}
 	}
 	var detail string
 	if t.Handoff == string(config.HandoffOnReply) || t.Handoff == string(config.HandoffOnAgreement) {
@@ -1298,7 +1360,19 @@ func (m *sellManager) runTask(ctx context.Context, t store.SellTask, s *sale, rt
 		s.holdHandoff = n != nil && t.Handoff == string(config.HandoffOnAgreement)
 		s.handoff = func(ctx context.Context, buyer types.JID, d store.Delivery, others []types.JID) error {
 			if !s.holdHandoff {
+				stopSync()
 				posting.stop()
+				if m.coord != nil {
+					hasMates := false
+					if pooled(t) {
+						if p, err := m.pool(context.WithoutCancel(ctx), t.ID); err == nil && len(p.mates(t.ID)) > 0 {
+							hasMates = true
+						}
+					}
+					if !hasMates {
+						m.coord.Unregister(coordKey{UserID: t.UserID, TaskID: t.ID}, true)
+					}
+				}
 			}
 			var err error
 			detail, err = m.handOff(ctx, t, buyer, d, queue.name(buyer), others)
@@ -1326,7 +1400,7 @@ func (m *sellManager) runTask(ctx context.Context, t store.SellTask, s *sale, rt
 // this task yet, post_gap apart, in the background, then keeps the copies
 // in view with reposts. When no copy went out before, it waits for the
 // first one and fails if none posts.
-func (m *sellManager) postCopies(ctx, syncCtx context.Context, t store.SellTask, s *sale, rt *runningTask, posting *groupOffer, settings sellSettings, claimed map[string]bool) error {
+func (m *sellManager) postCopies(ctx, syncCtx context.Context, t store.SellTask, s *sale, rt *runningTask, posting *groupOffer, settings sellSettings, claimed map[string]bool, resumeHot bool) error {
 	gate := rt.gate
 	first := len(claimed) == 0
 	var groups []offerTarget
@@ -1364,19 +1438,87 @@ func (m *sellManager) postCopies(ctx, syncCtx context.Context, t store.SellTask,
 		}
 		return nil
 	}
+	key := coordKey{UserID: t.UserID, TaskID: t.ID}
+	coordinated := m.coord != nil && s.mess != ""
+	registerCoord := func(groupJIDs []string, freshSet map[string]bool) {
+		if !coordinated {
+			return
+		}
+		already := map[string]time.Time{}
+		detectedVar, hasDetectedVar := 0, false
+		var latestTextAt time.Time
+		if existing, err := m.poolCopies(ctx, t); err == nil {
+			for _, c := range existing {
+				if c.State == store.OfferPosted && c.RevokedAt.IsZero() {
+					if c.PostedAt.After(already[c.Group]) {
+						already[c.Group] = c.PostedAt
+					}
+					if c.Text != "" && (!hasDetectedVar || c.PostedAt.After(latestTextAt)) {
+						if v, ok := detectOfferVariant(c.Text); ok {
+							detectedVar, hasDetectedVar, latestTextAt = v, true, c.PostedAt
+						}
+					}
+				}
+			}
+		}
+		if len(groupJIDs) == 0 {
+			for g := range already {
+				groupJIDs = append(groupJIDs, g)
+			}
+		}
+		if len(groupJIDs) == 0 {
+			return
+		}
+		alreadyFailed := map[string]bool{}
+		for _, g := range groupJIDs {
+			if _, posted := already[g]; !posted && !freshSet[g] {
+				alreadyFailed[g] = true
+			}
+		}
+		minP, maxP := t.MinPaise, t.MaxPaise
+		if pooled(t) {
+			if p, err := m.pool(ctx, t.ID); err == nil && len(p.active) > 0 {
+				minP, maxP = poolPrices(p.active)
+			}
+		}
+		extra := strings.ToLower(strings.TrimSpace(t.Extra))
+		diet := s.diet
+		if extra != "" {
+			diet = ""
+		}
+		m.coord.Register(ctx, coordTask{
+			Key:           key,
+			Bucket:        coordBucket{Date: t.Date, Meal: baseMeal(t.Meal), Mess: s.mess, Diet: diet, Extra: extra},
+			MinPaise:      minP,
+			MaxPaise:      maxP,
+			ShowPrice:     settings.ShowPrice,
+			EndsAt:        t.EndsAt,
+			CreatedAt:     t.CreatedAt,
+			Groups:        groupJIDs,
+			AlreadyPosted: already,
+			AlreadyFailed: alreadyFailed,
+			Hot:           resumeHot,
+			Variant:       detectedVar,
+			HasVariant:    hasDetectedVar,
+		})
+	}
 	// Each copy shows the opening price and the pool's count as they are
 	// now, after any range edit.
 	text := func() string {
 		price, count := m.offerShows(ctx, t)
+		variant := 0
+		if coordinated {
+			variant = m.coord.OfferVariant(key)
+		}
 		return offerText(offerDetails{Mess: s.mess, Diet: s.diet, Meal: t.Meal, Extra: t.Extra, Price: rupees(store.FormatPaise(price)),
-			ShowPrice: settings.ShowPrice, Day: offerDay(m.cfg, t.Date), Extras: extras(), Count: count})
+			ShowPrice: settings.ShowPrice, Day: offerDay(m.cfg, t.Date), Extras: extras(), Count: count, Variant: variant})
 	}
 	send := m.taskCopy(t, gate, text)
 	record := func(p postedOffer) { recordOffers(ctx, m.st, m.own, m.log, t.Date, t.Meal, []postedOffer{p}) }
 	m.acceptResend(ctx, t, gate, posting, targets, send, record)
-	go m.syncCopies(syncCtx, t, gate, text, rt.kicks)
-	keepInView := func() {
-		posting.keepInView(ctx, &reposter{
+	startSync := sync.OnceFunc(func() { go m.syncCopies(syncCtx, t, gate, text, rt.kicks) })
+	keepInView := func(afterFirst bool) {
+		r := &reposter{
 			log: m.log.With("task", t.ID), st: m.st, live: m.repostRules, end: t.EndsAt, gap: settings.PostGap,
 			groups: targets,
 			copies: func(ctx context.Context) ([]repost.Copy, error) {
@@ -1386,14 +1528,23 @@ func (m *sellManager) postCopies(ctx, syncCtx context.Context, t store.SellTask,
 			send: send, record: record,
 			room:   func() bool { return m.limits.left(t.ID) > repostReserve },
 			paused: func() bool { return m.poolReserved(t) },
-		})
+		}
+		if coordinated {
+			r.canRepost = func(groupJID string) bool { return m.coord.CanRepost(key, groupJID) }
+			r.onReposted = func(groupJID string, at time.Time) { m.coord.NotePosted(key, groupJID, at) }
+			r.onRepostFailed = func(groupJID string) { m.coord.NotePostFailed(key, groupJID) }
+			r.onRepostCancel = func(groupJID string) { m.coord.ReleaseInFlight(key, groupJID) }
+		}
+		posting.keepInViewAfter(ctx, r, afterFirst)
 	}
 	if !m.connected(30 * time.Second) {
 		if first {
 			return errors.New("WhatsApp is not connected; the offer was not posted")
 		}
 		m.log.Warn("WhatsApp is not connected; posting no further copies for now", "task", t.ID)
-		keepInView()
+		registerCoord(nil, nil)
+		startSync()
+		keepInView(false)
 		return nil
 	}
 	all, err := targets(ctx)
@@ -1402,29 +1553,56 @@ func (m *sellManager) postCopies(ctx, syncCtx context.Context, t store.SellTask,
 			return err
 		}
 		m.log.Warn("could not list groups; posting no further copies for now", "task", t.ID, "err", err)
-		keepInView()
+		registerCoord(nil, nil)
+		startSync()
+		keepInView(false)
 		return nil
 	}
 	var fresh []offerTarget
+	freshSet := map[string]bool{}
+	groupJIDs := make([]string, 0, len(all))
 	for _, target := range all {
-		if !claimed[target.JID.String()] {
+		jid := target.JID.String()
+		groupJIDs = append(groupJIDs, jid)
+		if !claimed[jid] {
 			fresh = append(fresh, target)
+			freshSet[jid] = true
 		}
 	}
+	registerCoord(groupJIDs, freshSet)
+	startSync()
 	if len(fresh) == 0 {
 		if first {
 			return errors.New("the offer could not be posted in any group")
 		}
-		keepInView()
+		keepInView(false)
+		return nil
+	}
+	posting.waitUnreserved = func(ctx context.Context) error { return m.waitUnreserved(ctx, t) }
+	if coordinated {
+		if !first {
+			// Resumed tasks already have live copies: let the reposter run
+			// immediately without waiting for newly queued groups to post.
+			posting.firstOnce.Do(func() { close(posting.firstPosted) })
+		}
+		var onAllFailed func(error)
+		if first {
+			onAllFailed = func(err error) {
+				if !posting.queue.joined() {
+					rt.cancel(allPostsFailedError{err: err})
+				}
+			}
+		}
+		posting.postCoordinated(syncCtx, m.log, fresh, settings.PostGap, send, record, m.coord, key, onAllFailed)
+		keepInView(true)
 		return nil
 	}
 	var delay time.Duration
 	if !first {
 		delay = settings.PostGap
 	}
-	posting.waitUnreserved = func(ctx context.Context) error { return m.waitUnreserved(ctx, t) }
 	posting.post(ctx, m.log, fresh, delay, settings.PostGap, send, record)
-	keepInView()
+	keepInView(false)
 	if !first {
 		return nil
 	}
@@ -1472,8 +1650,11 @@ func (m *sellManager) taskCopy(t store.SellTask, gate *taskGate, text func() str
 		if err := m.st.SetOfferState(stateCtx, t.ID, p.ID, store.OfferPosted); err != nil {
 			m.log.Warn("could not record the offer post", "task", t.ID, "err", err)
 		}
-		m.event(stateCtx, store.SellEvent{TaskID: t.ID, Peer: g.JID.String(), Kind: store.EventPosted})
 		p.At = firstTime(resp.Timestamp, p.At)
+		if err := m.st.RecordCoordinatedPost(stateCtx, g.JID.String(), p.ID, t.UserID, p.At); err != nil {
+			m.log.Warn("could not record coordinated post", "task", t.ID, "err", err)
+		}
+		m.event(stateCtx, store.SellEvent{TaskID: t.ID, Peer: g.JID.String(), Kind: store.EventPosted})
 		m.log.Info("sell task offer posted", "task", t.ID, "group", g.Name, "offer_id", p.ID, "copy", own)
 		return p, nil
 	}
@@ -1593,8 +1774,9 @@ func (m *sellManager) restore(ctx context.Context, t store.SellTask, queue *offe
 
 // taskJournal persists a task's queue so restarts don't repeat sends.
 type taskJournal struct {
-	st *store.Store
-	t  store.SellTask
+	st    *store.Store
+	t     store.SellTask
+	coord *postCoordinator
 }
 
 // price is the task's max price as it is now, after any range edit: a task
@@ -1615,7 +1797,11 @@ func (j *taskJournal) price(ctx context.Context, buyer types.JID) (string, error
 }
 
 func (j *taskJournal) arm(ctx context.Context, d store.Delivery) (time.Time, error) {
-	return j.st.ArmTaskDelivery(ctx, j.t.ID, d)
+	at, err := j.st.ArmTaskDelivery(ctx, j.t.ID, d)
+	if err == nil && j.coord != nil {
+		j.coord.MarkHot(coordKey{UserID: j.t.UserID, TaskID: j.t.ID})
+	}
+	return at, err
 }
 
 func (j *taskJournal) prompting(ctx context.Context, buyer types.JID, amount string, payUntil time.Time) (bool, error) {
@@ -1626,12 +1812,25 @@ func (j *taskJournal) prompting(ctx context.Context, buyer types.JID, amount str
 	return ok, err
 }
 
+func (j *taskJournal) clearHotIfIdle(ctx context.Context) {
+	if j.coord == nil {
+		return
+	}
+	_, dstate, err := j.st.TaskDelivery(ctx, j.t.ID)
+	if err == nil && dstate != "armed" && dstate != "sending" && dstate != "sent" {
+		j.coord.ClearHot(coordKey{UserID: j.t.UserID, TaskID: j.t.ID})
+	}
+}
+
 func (j *taskJournal) turnEnded(ctx context.Context, buyer types.JID, state string) error {
 	from := store.BuyerOffered
 	if state == store.BuyerSkipped {
 		from = store.BuyerQueued
 	}
 	_, err := j.st.MoveSellTaskBuyer(ctx, j.t.ID, buyer.String(), from, state, "", time.Time{})
+	if err == nil && from == store.BuyerOffered {
+		j.clearHotIfIdle(ctx)
+	}
 	return err
 }
 

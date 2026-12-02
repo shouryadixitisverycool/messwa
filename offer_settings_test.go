@@ -14,6 +14,7 @@ import (
 	"go.mau.fi/whatsmeow/types/events"
 	"google.golang.org/protobuf/proto"
 
+	"messwa/internal/classify"
 	"messwa/internal/config"
 	"messwa/internal/portal"
 	"messwa/internal/repost"
@@ -44,6 +45,86 @@ func TestOfferText(t *testing.T) {
 				t.Fatalf("got %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestOfferTextVariantsClassify(t *testing.T) {
+	cfg := config.Default()
+	var messes, meals []classify.Named
+	for _, m := range cfg.Messes {
+		messes = append(messes, classify.Named{Name: m.Name, Aliases: m.Aliases, Fuzzy: true})
+	}
+	for _, m := range cfg.Meals {
+		meals = append(meals, classify.Named{Name: m.Name, Aliases: m.Keywords, Fuzzy: true})
+	}
+
+	seen := map[string]bool{}
+	for v := range offerVariantCount {
+		o := offerDetails{Mess: "kadamba", Diet: "veg", Meal: "breakfast", Price: "30", ShowPrice: true, Count: 2, Variant: v}
+		text := offerText(o)
+		seen[text] = true
+		p := classify.Prepare(text)
+		if got := classify.Kind(p); got != "sell" {
+			t.Errorf("variant %d (%q): kind=%q, want sell", v, text, got)
+		}
+		if got := classify.Diet(p); got != "veg" {
+			t.Errorf("variant %d (%q): diet=%q, want veg", v, text, got)
+		}
+		if price, ok := classify.Price(p); !ok || price != 30 {
+			t.Errorf("variant %d (%q): price=(%d,%v), want (30,true)", v, text, price, ok)
+		}
+		if qty := classify.Quantity(p); qty != 2 {
+			t.Errorf("variant %d (%q): qty=%d, want 2", v, text, qty)
+		}
+		if hits := classify.Pick(p, messes); len(hits) == 0 || hits[0].Name != "kadamba" {
+			t.Errorf("variant %d (%q): mess hits=%v", v, text, hits)
+		}
+		if hits := classify.Pick(p, meals); len(hits) == 0 || hits[0].Name != "breakfast" {
+			t.Errorf("variant %d (%q): meal hits=%v", v, text, hits)
+		}
+	}
+	if len(seen) != offerVariantCount {
+		t.Fatalf("expected %d distinct phrasings for breakfast, got %d unique: %v", offerVariantCount, len(seen), seen)
+	}
+	lunchSeen := map[string]bool{}
+	for v := range offerVariantCount {
+		text := offerText(offerDetails{Mess: "kadamba", Diet: "nonveg", Meal: "lunch", Price: "50", ShowPrice: true, Variant: v})
+		lunchSeen[text] = true
+		p := classify.Prepare(text)
+		if classify.Kind(p) != "sell" || classify.Diet(p) != "nonveg" {
+			t.Errorf("lunch variant %d (%q) misclassified", v, text)
+		}
+		if price, ok := classify.Price(p); !ok || price != 50 {
+			t.Errorf("lunch variant %d (%q) price=(%d,%v)", v, text, price, ok)
+		}
+	}
+	if len(lunchSeen) != offerVariantCount {
+		t.Fatalf("expected %d distinct phrasings for lunch, got %d unique: %v", offerVariantCount, len(lunchSeen), lunchSeen)
+	}
+	// Hidden price must still produce 6 distinct phrasings and round-trip detectOfferVariant.
+	for _, meal := range []string{"breakfast", "lunch"} {
+		for _, showPrice := range []bool{true, false} {
+			uniq := map[string]bool{}
+			for v := range offerVariantCount {
+				text := offerText(offerDetails{Mess: "kadamba", Diet: "veg", Meal: meal, Price: "40", ShowPrice: showPrice, Variant: v})
+				uniq[text] = true
+				gotV, ok := detectOfferVariant(text)
+				if !ok || gotV != v {
+					t.Errorf("detectOfferVariant(%q) = (%d, %v), want (%d, true)", text, gotV, ok, v)
+				}
+			}
+			if len(uniq) != offerVariantCount {
+				t.Errorf("meal=%s showPrice=%v: got %d distinct variants, want %d (%v)", meal, showPrice, len(uniq), offerVariantCount, uniq)
+			}
+		}
+	}
+	// Non-veg variant 3 uses "nv" and still classifies as nonveg; hidden price emits no stray symbols.
+	nv := offerText(offerDetails{Mess: "kadamba", Diet: "nonveg", Meal: "dinner", Price: "60", ShowPrice: false, Variant: 3})
+	if strings.Contains(nv, "@") || strings.Contains(nv, "/-") {
+		t.Fatalf("hidden price emitted symbol: %q", nv)
+	}
+	if got := classify.Diet(classify.Prepare(nv)); got != "nonveg" {
+		t.Fatalf("nv variant %q: diet=%q, want nonveg", nv, got)
 	}
 }
 

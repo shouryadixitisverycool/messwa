@@ -37,6 +37,7 @@ type deviceAccounts struct {
 	st       *store.Store
 	acc      *accounts.Accounts
 	hub      *dashboard.Hub
+	coord    *postCoordinator
 	users    map[int64]*deviceAccount
 	// extraChannels builds additional notify.Channel instances (such as Web Push)
 	// registered on every per-account Dispatcher.
@@ -220,6 +221,7 @@ func (m *deviceAccounts) server(ctx context.Context, id int64) (*mcpserver.Serve
 		m.hub.Notify()
 		wakeNotifier()
 	}
+	sell.coord = m.coord
 	a.sell = sell
 	a.srv = mcpserver.New(cfg, st, client)
 	a.srv.SetAccounts(m.acc)

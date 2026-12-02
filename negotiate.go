@@ -2422,6 +2422,7 @@ func (j negotiatedJournal) turnEnded(ctx context.Context, buyer types.JID, state
 	if state == store.BuyerSkipped {
 		// They passed or were parked while waiting; their session already
 		// recorded it.
+		j.clearHotIfIdle(ctx)
 		return nil
 	}
 	_, err := j.st.MoveSellTaskBuyer(ctx, j.t.ID, buyer.String(), store.BuyerOffered, state, "", time.Time{})
@@ -2449,6 +2450,9 @@ func (j negotiatedJournal) turnEnded(ctx context.Context, buyer types.JID, state
 		j.n.event(buyer, store.EventParked, 0, note)
 	}
 	j.n.turnOver(buyer)
+	if err == nil {
+		j.clearHotIfIdle(ctx)
+	}
 	return err
 }
 
@@ -2581,7 +2585,11 @@ func (j negotiatedJournal) watchDrop(buyer types.JID) <-chan struct{} {
 }
 
 func (j negotiatedJournal) dropped(ctx context.Context, buyer types.JID, handedOff bool) error {
-	return j.n.droppedTurn(ctx, buyer, handedOff)
+	err := j.n.droppedTurn(ctx, buyer, handedOff)
+	if err == nil {
+		j.clearHotIfIdle(ctx)
+	}
+	return err
 }
 
 func (j negotiatedJournal) accepts(buyer types.JID, agreed string) []string {
