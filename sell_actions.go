@@ -547,14 +547,37 @@ func (m *sellManager) acceptResend(taskCtx context.Context, t store.SellTask, ga
 		if !gate.active.Load() {
 			return errors.New("the task is no longer selling")
 		}
+		// Take the group's slot like a repost: another seller's lease or
+		// queued first post goes first, and post_gap holds across loops.
+		key := coordKey{UserID: t.UserID, TaskID: t.ID}
+		gap := m.cfg.Live().Sell.PostGap.Duration
+		if err := posting.waitGap(ctx, gap); err != nil {
+			return err
+		}
+		if m.coord != nil && !m.coord.CanRepost(key, g.JID.String()) {
+			return errors.New("another seller of this meal is posting in that group right now; try again in a few minutes")
+		}
+		if !posting.claimGroupSend(gap) {
+			if m.coord != nil {
+				m.coord.ReleaseInFlight(key, g.JID.String())
+			}
+			return errors.New("the offer just went out in another group; try again in a minute")
+		}
 		g = refreshGroup(ctx, posting.conn, m.log, g)
 		p, err := send(ctx, posting, g, last.Seq+1)
 		if err != nil {
+			if m.coord != nil {
+				if ctx.Err() != nil {
+					m.coord.ReleaseInFlight(key, g.JID.String())
+				} else {
+					m.coord.NotePostFailed(key, g.JID.String())
+				}
+			}
 			return fmt.Errorf("WhatsApp refused the post again: %w", err)
 		}
 		posting.addPosted(p)
 		if m.coord != nil {
-			m.coord.NotePosted(coordKey{UserID: t.UserID, TaskID: t.ID}, g.JID.String(), p.At)
+			m.coord.NotePosted(key, g.JID.String(), p.At)
 		}
 		record(p)
 		m.log.Info("offer resent by you", "task", t.ID, "group", g.Name, "offer_id", p.ID, "copy", last.Seq+1)

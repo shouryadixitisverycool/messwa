@@ -108,13 +108,33 @@ func (m *sellManager) sweepBuyPosts(ctx context.Context, t store.SellTask, s *sa
 		return 0
 	}
 	sent := 0
-	var buyersByPeer map[string]store.SellBuyer
-	if bs, err := m.st.SellTaskBuyers(ctx, t.ID); err == nil {
-		buyersByPeer = make(map[string]store.SellBuyer, len(bs))
+	buyersByPeer := map[string]store.SellBuyer{}
+	add := func(id int64) {
+		bs, err := m.st.SellTaskBuyers(ctx, id)
+		if err != nil {
+			return
+		}
 		for _, b := range bs {
-			buyersByPeer[b.Peer] = b
-			if b.Alt != "" {
-				buyersByPeer[b.Alt] = b
+			for _, k := range []string{b.Peer, b.Alt} {
+				if k == "" {
+					continue
+				}
+				// A buyer passed to a pool mate keeps a moved row here;
+				// the mate's row says where they really are.
+				if old, ok := buyersByPeer[k]; ok && b.State == store.BuyerMoved && old.State != store.BuyerMoved {
+					continue
+				}
+				buyersByPeer[k] = b
+			}
+		}
+	}
+	add(t.ID)
+	if pooled(t) {
+		if p, err := m.pool(ctx, t.ID); err == nil {
+			for _, mate := range p.all {
+				if mate.ID != t.ID {
+					add(mate.ID)
+				}
 			}
 		}
 	}
