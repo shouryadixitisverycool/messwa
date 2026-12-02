@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -206,6 +207,9 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
+// tourName is what a walkthrough may be called in POST /api/tour.
+var tourName = regexp.MustCompile(`^[a-z]{1,24}$`)
+
 type meResp struct {
 	*accounts.User
 	CSRF         string `json:"csrf"`
@@ -339,16 +343,22 @@ func authRoutes(mux *http.ServeMux, acc *accounts.Accounts, srv *mcpserver.Serve
 		writeJSON(w, r, meResp{User: s.User, CSRF: s.CSRF, CanStoreKeys: acc.CanStoreKeys(), MCPURL: mcpURL})
 	}))
 
-	// tour.js marks the first-run walkthrough done when it's finished or
-	// skipped, so it doesn't start again on another device.
+	// tour.js marks a walkthrough that starts on its own (the welcome tour,
+	// the Buy tab's) done when it's finished or closed, so it doesn't start
+	// again on another device.
 	mux.Handle("POST /api/tour", member(func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
-			Done bool `json:"done"`
+			Name string `json:"name"`
+			Done bool   `json:"done"`
 		}
 		if !readJSON(w, r, &in) {
 			return
 		}
-		if err := acc.SetTourDone(r.Context(), accounts.UserFrom(r.Context()).ID, in.Done); err != nil {
+		if !tourName.MatchString(in.Name) {
+			jsonError(w, "unknown tour", http.StatusBadRequest)
+			return
+		}
+		if err := acc.SetTour(r.Context(), accounts.UserFrom(r.Context()).ID, in.Name, in.Done); err != nil {
 			jsonError(w, err.Error(), http.StatusInternalServerError)
 			return
 		}

@@ -6,7 +6,8 @@
 //
 // "welcome" runs once for a new account, starting on Home, and ends on the
 // ? button. Each other tour is a page's help, named by the page's
-// data-page, and the ? button in the top bar starts it.
+// data-page, and the ? button in the top bar starts it. "buy" also runs on
+// its own the first time an account opens the Buy tab (AUTO_TOURS).
 //
 // A stop:
 //   page    the data-page it runs on; the tour goes there first
@@ -20,7 +21,7 @@
 const LIVE_BODY = "Each running sale gets a card here. Buyers' offers sit on the price bar. Tap a buyer to open the chat, or to mark them paid with Sold · send QR when they paid some other way. Edit prices changes your range, and Stop selling takes the offer down.";
 const LIVE_EMPTY = "When a meal is on sale, its card shows up here with every buyer's offer. That's where you open a buyer's chat, change the price or stop the sale.";
 const SELL_TAIL = 'set your lowest and highest price, then Start now, or Schedule it to go up just before the meal. The bot posts and haggles from your WhatsApp, so you can close this tab.';
-const NO_MEALS = `Today's meals show up here once you register them on the mess site. Tap one, ${SELL_TAIL}`;
+const NO_MEALS = `Today's meals show up here: register on the mess site, and any meal that hasn't been served yet can be sold. Tap one, ${SELL_TAIL}`;
 
 const TOURS = {
   welcome: [
@@ -58,11 +59,18 @@ const TOURS = {
   ],
 
   buy: [
-    { page: 'buy', target: '#day', title: "Today's meals", body: 'The day from 6am to midnight, one block per meal. The bright one is being served now. A coin means you sold or offered that meal.' },
+    {
+      page: 'buy', target: '#grid', title: 'Meals for sale',
+      body: "Every meal on offer in your mess groups, merged so a post shared in three groups shows once. Each tile has the price (? when none was given), the meal and the diet mark, and its bottom bar drains as the meal's serving time runs out.",
+    },
+    {
+      page: 'buy', target: '#grid .slot.item', title: 'Buy one',
+      body: 'Tap a listing to see the seller and every copy of their post. Message seller opens a WhatsApp chat with them, with a greeting filled in. You agree the price and pay them yourself; messwa sends nothing for you here.',
+    },
     { page: 'buy', target: '#tabs', title: 'Messes', body: 'One tab per mess, with a count of what each has on offer.' },
-    { page: 'buy', target: '#grid', title: 'Listings', body: 'Everyone selling or asking for a meal in your groups, merged so each one shows once. Tap a listing for the seller, the price and its posts.' },
-    { page: 'buy', target: '#ctlRow', title: 'Sort and filter', body: 'Sort by newest or by price, and filter by diet, meal, sold or wanted. Tap a button again to flip or cycle it.' },
-    { page: 'buy', target: '#pulse', title: 'Market pulse', body: 'How busy the groups are and how many meals sold, over the window you pick.' },
+    { page: 'buy', target: '#ctlRow', title: 'Sort and filter', body: "Sort by newest or by price, and filter by diet or meal, or show listings already sold. The last button switches to people asking to buy, if you have a meal they want. Tap a button again to flip or cycle it." },
+    { page: 'buy', target: '#day', title: "Today's meals", body: 'The day from 6am to midnight, one block per meal. The bright one is being served now. A coin means you sold or offered that meal.' },
+    { page: 'buy', target: '#pulse', title: 'Market pulse', body: 'How busy each mess is right now: messages and sales a minute, over the window you pick. A busy market sells faster.' },
   ],
 
   money: [
@@ -90,6 +98,11 @@ const TOURS = {
     { page: 'account', target: 'section[aria-label="Password"]', title: 'Password', body: 'Changing it signs you out everywhere else.' },
   ],
 };
+
+// AUTO_TOURS are the tours that start on their own, the first time an
+// account opens the page, until the account finishes or closes them (api/me's
+// tours_done).
+const AUTO_TOURS = { home: 'welcome', buy: 'buy' };
 
 // Where each page lives, for a tour that moves between them.
 const TOUR_HREF = { home: './', buy: 'buy.html', money: 'sales.html', settings: 'settings.html', account: 'account.html' };
