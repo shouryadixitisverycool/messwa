@@ -11,7 +11,10 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -611,9 +614,34 @@ func TestTours(t *testing.T) {
 	if b := me(); !strings.Contains(b, `"tours_done":["buy"]`) {
 		t.Errorf("after reset: %s", b)
 	}
-	for _, bad := range []string{"", "Welcome", "buy,welcome", "../x"} {
+	for _, bad := range []string{"", "Welcome", "buy,welcome", "../x", "home", "made"} {
 		if code := post(map[string]any{"name": bad, "done": true}); code != http.StatusBadRequest {
 			t.Errorf("name %q: %d, want 400", bad, code)
 		}
+	}
+}
+
+// The server records only the tours that start on their own; that list
+// has to match AUTO_TOURS in tour-plan.js.
+func TestAutoToursMatchTourPlan(t *testing.T) {
+	src, err := os.ReadFile("static/tour-plan.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`const AUTO_TOURS = \{([^}]*)\}`).FindSubmatch(src)
+	if m == nil {
+		t.Fatal("AUTO_TOURS not found in tour-plan.js")
+	}
+	var js, goNames []string
+	for _, v := range regexp.MustCompile(`:\s*'([a-z]+)'`).FindAllSubmatch(m[1], -1) {
+		js = append(js, string(v[1]))
+	}
+	for n := range autoTours {
+		goNames = append(goNames, n)
+	}
+	sort.Strings(js)
+	sort.Strings(goNames)
+	if strings.Join(js, ",") != strings.Join(goNames, ",") {
+		t.Errorf("tour-plan.js AUTO_TOURS %v, auth.go autoTours %v", js, goNames)
 	}
 }

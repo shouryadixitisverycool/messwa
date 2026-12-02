@@ -7,7 +7,6 @@ import (
 	"errors"
 	"net"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -207,8 +206,10 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
-// tourName is what a walkthrough may be called in POST /api/tour.
-var tourName = regexp.MustCompile(`^[a-z]{1,24}$`)
+// autoTours are the walkthroughs POST /api/tour may record: the ones that
+// start on their own (AUTO_TOURS in tour-plan.js). Anything else is
+// refused, so the saved list stays this short.
+var autoTours = map[string]bool{"welcome": true, "buy": true}
 
 type meResp struct {
 	*accounts.User
@@ -354,7 +355,7 @@ func authRoutes(mux *http.ServeMux, acc *accounts.Accounts, srv *mcpserver.Serve
 		if !readJSON(w, r, &in) {
 			return
 		}
-		if !tourName.MatchString(in.Name) {
+		if !autoTours[in.Name] {
 			jsonError(w, "unknown tour", http.StatusBadRequest)
 			return
 		}
