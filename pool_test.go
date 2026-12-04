@@ -7,6 +7,12 @@ import (
 	"testing/synctest"
 	"time"
 
+	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/types"
+	"go.mau.fi/whatsmeow/types/events"
+	"google.golang.org/protobuf/proto"
+
 	"messwa/internal/store"
 )
 
@@ -424,4 +430,340 @@ func TestPoolStaysOpenWhileOneMealFreeThenPausesWhenFull(t *testing.T) {
 			t.Fatalf("C got %q after B's turn lapsed", toC)
 		}
 	})
+}
+
+// TestTickPoolAfterDeletedSaleSkipsPriorPostsAndScalesTimeout covers the
+// 4 Dec dinner failure: an earlier sale on the same slot was deleted leaving
+// 4 already-reacted offer_posts behind, and each large-group reaction takes
+// ~18s. The second sale must skip the earlier reacted posts, refresh group
+// info before reacting, and finish all 4 of its own reactions past 60s.
+func TestTickPoolAfterDeletedSaleSkipsPriorPostsAndScalesTimeout(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "data.db")
+	synctest.Test(t, func(t *testing.T) {
+		f := newSellFixture(t, path)
+		groups := []types.JID{
+			f.group,
+			types.NewJID("120363000000000002", types.GroupServer),
+			types.NewJID("120363000000000003", types.GroupServer),
+			types.NewJID("120363000000000004", types.GroupServer),
+		}
+		f.cfg.Groups = nil
+		f.conn.groups = nil
+		for _, g := range groups {
+			f.cfg.Groups = append(f.cfg.Groups, g.String())
+			f.conn.groups = append(f.conn.groups, &types.GroupInfo{JID: g, GroupName: types.GroupName{Name: "group-" + g.User}})
+		}
+		f.cfg.Sell.Groups = append([]string(nil), f.cfg.Groups...)
+		f.cfg.Sell.PostGap.Duration = 0
+
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		m := f.manager(ctx)
+		// Simulate large-group reaction fanout (~18s each, 72s for 4 groups).
+		rawSend := m.send
+		m.send = func(sctx context.Context, to types.JID, msg *waE2E.Message, extra ...whatsmeow.SendRequestExtra) (whatsmeow.SendResponse, error) {
+			if msg.GetReactionMessage() != nil {
+				timer := time.NewTimer(18 * time.Second)
+				select {
+				case <-timer.C:
+				case <-sctx.Done():
+					timer.Stop()
+					return whatsmeow.SendResponse{}, sctx.Err()
+				}
+			}
+			return rawSend(sctx, to, msg, extra...)
+		}
+
+		// Task 1 sells and ticks all 4 groups, then the sale is deleted.
+		first, err := m.Start(ctx, 0, f.date, "lunch", 50, 50, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		firstOffers, err := f.st.SellTaskOffers(ctx, first)
+		if err != nil || len(firstOffers) != 4 {
+			t.Fatalf("first offers = %+v, %v; want 4", firstOffers, err)
+		}
+		f.conn.emit(f.reply(buyerA, "want"))
+		settle()
+		f.conn.emit(paymentOf(buyerA, "pay-1", "50.00", time.Now()))
+		synctest.Wait()
+		time.Sleep(80 * time.Second)
+		synctest.Wait()
+		if task := f.task(first); task.State != store.TaskSold {
+			t.Fatalf("first task = %+v", task)
+		}
+		if _, err := f.st.DeleteSale(ctx, f.date, "lunch", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+
+		// Task 2 posts to all 4 groups on the same slot and sells.
+		second, err := m.Start(ctx, 0, f.date, "lunch", 50, 50, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		secondOffers, err := f.st.SellTaskOffers(ctx, second)
+		if err != nil || len(secondOffers) != 4 {
+			t.Fatalf("second offers = %+v, %v; want 4", secondOffers, err)
+		}
+		secondGroup, err := types.ParseJID(secondOffers[0].Group)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.conn.mu.Lock()
+		beforeInfo := len(f.conn.infoAsked)
+		f.conn.mu.Unlock()
+
+		f.conn.emit(replyToMsg(buyerB, secondGroup, secondOffers[0].ID, "want"))
+		settle()
+		f.conn.emit(paymentOf(buyerB, "pay-2", "50.00", time.Now()))
+		synctest.Wait()
+		time.Sleep(80 * time.Second)
+		synctest.Wait()
+		if task := f.task(second); task.State != store.TaskSold {
+			t.Fatalf("second task = %+v", task)
+		}
+
+		// Only 8 reactions total (4 for task 1 + 4 for task 2): none of task 1's
+		// posts were re-reacted, and all 4 of task 2's posts succeeded past 60s.
+		got := map[string]int{}
+		for _, msg := range f.conn.messages() {
+			if msg.reaction == soldReaction {
+				got[msg.target]++
+			}
+		}
+		for _, o := range firstOffers {
+			if got[o.ID] != 1 {
+				t.Errorf("first task post %s got %d reactions, want 1", o.ID, got[o.ID])
+			}
+		}
+		for _, o := range secondOffers {
+			if got[o.ID] != 1 {
+				t.Errorf("second task post %s got %d reactions, want 1", o.ID, got[o.ID])
+			}
+		}
+		posts, err := f.st.OfferPosts(ctx, f.date, "lunch")
+		if err != nil || len(posts) != 8 {
+			t.Fatalf("offer_posts = %d, %v; want 8", len(posts), err)
+		}
+		for _, p := range posts {
+			if p.ReactedAt.IsZero() {
+				t.Errorf("offer_post %s still has zero reacted_at", p.ID)
+			}
+		}
+		f.conn.mu.Lock()
+		refreshed := append([]types.JID(nil), f.conn.infoAsked[beforeInfo:]...)
+		f.conn.mu.Unlock()
+		refreshedSet := map[types.JID]int{}
+		for _, g := range refreshed {
+			refreshedSet[g]++
+		}
+		for _, g := range groups {
+			if refreshedSet[g] != 1 {
+				t.Errorf("group %s refreshed %d times during second sale's reactions, want 1", g, refreshedSet[g])
+			}
+		}
+	})
+}
+
+func TestPoolTicksSoldPostWhenRemainingMealCancelled(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "data.db")
+	synctest.Test(t, func(t *testing.T) {
+		f := newSellFixture(t, path)
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		m := f.negotiatingManager(ctx, 50)
+		first, err := m.Start(ctx, 0, f.date, "lunch", 50, 60, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		second, err := m.Start(ctx, 0, f.date, "lunch#2", 50, 60, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+
+		// First task sells; its post stays unticked while second still sells.
+		f.conn.emit(f.reply(buyerA, "60"))
+		settle()
+		f.conn.emit(paymentOf(buyerA, "pay-a", "60.00", time.Now()))
+		synctest.Wait()
+		if task := f.task(first); task.State != store.TaskSold {
+			t.Fatalf("first task = %+v", task)
+		}
+		if _, _, reactions := poolMessages(f); len(reactions) != 0 {
+			t.Fatalf("reacted while second meal still active: %+v", reactions)
+		}
+
+		// Cancelling the second task with revoke must still tick the first task's sold post.
+		if err := m.Cancel(ctx, second, true); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		posts, _, reactions := poolMessages(f)
+		if len(posts) != 1 || len(reactions) != 1 || reactions[0].target != posts[0].id || reactions[0].reaction != soldReaction {
+			t.Fatalf("posts = %+v, reactions = %+v; want 1 ✅ on the sold post", posts, reactions)
+		}
+	})
+}
+
+// TestPoolFollowerSoldThenLeaderCancelledWithRevokeTicksSharedPost covers the
+// mirror order: the leader owns the shared post, a cheaper follower sells
+// through it, and then the leader is cancelled with revoke=true. Cancel must
+// return without blocking on slow reaction fanout, keep the shared post alive
+// (not revoke it), tick it ✅, and record EventTicked on the sold follower.
+func TestPoolFollowerSoldThenLeaderCancelledWithRevokeTicksSharedPost(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "data.db")
+	synctest.Test(t, func(t *testing.T) {
+		f := newSellFixture(t, path)
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		m := f.negotiatingManager(ctx, 45)
+		rawSend := m.send
+		m.send = func(sctx context.Context, to types.JID, msg *waE2E.Message, extra ...whatsmeow.SendRequestExtra) (whatsmeow.SendResponse, error) {
+			if msg.GetReactionMessage() != nil {
+				timer := time.NewTimer(20 * time.Second)
+				select {
+				case <-timer.C:
+				case <-sctx.Done():
+					timer.Stop()
+					return whatsmeow.SendResponse{}, sctx.Err()
+				}
+			}
+			return rawSend(sctx, to, msg, extra...)
+		}
+
+		first, err := m.Start(ctx, 0, f.date, "lunch", 50, 60, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		second, err := m.Start(ctx, 0, f.date, "lunch#2", 40, 50, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+
+		// Cheaper follower sells through the leader's shared post.
+		f.conn.emit(f.reply(buyerA, "45?"))
+		settle()
+		f.conn.emit(paymentOf(buyerA, "pay-a", "45.00", time.Now()))
+		synctest.Wait()
+		if task := f.task(second); task.State != store.TaskSold {
+			t.Fatalf("second task = %+v", task)
+		}
+
+		// Cancel the leader with revoke=true using a tight request context:
+		// Cancel must return promptly without waiting for the 20s reaction.
+		cancelCtx, stopCancel := context.WithTimeout(ctx, 5*time.Second)
+		defer stopCancel()
+		if err := m.Cancel(cancelCtx, first, true); err != nil {
+			t.Fatalf("Cancel blocked or failed: %v", err)
+		}
+		synctest.Wait()
+		time.Sleep(25 * time.Second)
+		synctest.Wait()
+
+		for _, msg := range f.conn.messages() {
+			if msg.revoked != "" {
+				t.Fatalf("shared post was revoked instead of ticked: %+v", msg)
+			}
+		}
+		posts, _, reactions := poolMessages(f)
+		if len(posts) != 1 || len(reactions) != 1 || reactions[0].target != posts[0].id || reactions[0].reaction != soldReaction {
+			t.Fatalf("posts = %+v, reactions = %+v; want 1 ✅ on the shared post", posts, reactions)
+		}
+		events, err := f.st.SellTaskEvents(ctx, second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ticked := int64(0)
+		for _, e := range events {
+			if e.Kind == store.EventTicked {
+				ticked += e.N
+			}
+		}
+		if ticked != 1 {
+			t.Errorf("sold task ticked events = %d, want 1", ticked)
+		}
+	})
+}
+
+// TestPoolConcurrentEndDoesNotDoubleReact checks that when two remaining tasks
+// in a pool expire simultaneously after a third sold, tickPool serializes and
+// sends only one ✅ reaction per post.
+func TestPoolConcurrentEndDoesNotDoubleReact(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "data.db")
+	synctest.Test(t, func(t *testing.T) {
+		f := newSellFixture(t, path)
+		time.Sleep(time.Until(time.Date(2026, 11, 11, 8, 59, 0, 0, time.UTC)))
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		m := f.negotiatingManager(ctx, 45)
+		rawSend := m.send
+		m.send = func(sctx context.Context, to types.JID, msg *waE2E.Message, extra ...whatsmeow.SendRequestExtra) (whatsmeow.SendResponse, error) {
+			if msg.GetReactionMessage() != nil {
+				timer := time.NewTimer(15 * time.Second)
+				select {
+				case <-timer.C:
+				case <-sctx.Done():
+					timer.Stop()
+					return whatsmeow.SendResponse{}, sctx.Err()
+				}
+			}
+			return rawSend(sctx, to, msg, extra...)
+		}
+
+		first, err := m.Start(ctx, 0, f.date, "lunch", 50, 60, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		second, err := m.Start(ctx, 0, f.date, "lunch#2", 40, 50, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		third, err := m.Start(ctx, 0, f.date, "lunch#3", 50, 60, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+
+		// Cheapest task sells; first and third stay active until lunch ends.
+		f.conn.emit(f.reply(buyerA, "45?"))
+		settle()
+		f.conn.emit(paymentOf(buyerA, "pay-a", "45.00", time.Now()))
+		synctest.Wait()
+		if task := f.task(second); task.State != store.TaskSold {
+			t.Fatalf("second task = %+v", task)
+		}
+
+		// First and third expire at the exact same deadline.
+		time.Sleep(time.Until(f.task(first).EndsAt) + 20*time.Second)
+		synctest.Wait()
+		if f.task(first).State != store.TaskExpired || f.task(third).State != store.TaskExpired {
+			t.Fatalf("states = %s, %s; want both expired", f.task(first).State, f.task(third).State)
+		}
+		posts, _, reactions := poolMessages(f)
+		if len(posts) != 1 || len(reactions) != 1 || reactions[0].target != posts[0].id || reactions[0].reaction != soldReaction {
+			t.Fatalf("posts = %+v, reactions = %+v; want exactly 1 ✅ reaction", posts, reactions)
+		}
+	})
+}
+
+func replyToMsg(from, group types.JID, offerID, text string) *events.Message {
+	return &events.Message{
+		Info: types.MessageInfo{
+			MessageSource: types.MessageSource{Chat: from, Sender: from},
+			ID:            "reply-" + offerID,
+			Timestamp:     time.Now(),
+		},
+		Message: &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{
+			Text:        proto.String(text),
+			ContextInfo: &waE2E.ContextInfo{StanzaID: proto.String(offerID), RemoteJID: proto.String(group.String())},
+		}},
+	}
 }

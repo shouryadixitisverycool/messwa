@@ -184,11 +184,20 @@ func deliverQR(ctx context.Context, cfg *config.Config, log *slog.Logger, args [
 	// including ones from an earlier group offer. The deadline is the
 	// command's, not the meal's: a sale in the last seconds still gets its ✅.
 	tickOffers := func() {
-		tickCtx, stop := context.WithTimeout(commandCtx, time.Minute)
-		defer stop()
-		if _, _, err := reactSold(tickCtx, st, own, waReaction(c), log, *date, *meal); err != nil {
+		dbCtx, dbStop := context.WithTimeout(commandCtx, reactWriteTimeout)
+		posts, err := st.OfferPosts(dbCtx, *date, *meal)
+		dbStop()
+		if err != nil {
 			log.Warn("could not read the offer posts to mark them sold", "err", err)
+			return
 		}
+		pending := unreacted(posts)
+		if len(pending) == 0 {
+			return
+		}
+		tickCtx, stop := context.WithTimeout(commandCtx, reactBudget(len(pending)))
+		defer stop()
+		reactSoldPosts(tickCtx, st, own, waReaction(c, log), log, pending)
 	}
 	if *peer != "" {
 		err := s.takeTurn(ctx, jid, s.reservation(jid, *amount), turn{
@@ -249,7 +258,11 @@ func deliverQR(ctx context.Context, cfg *config.Config, log *slog.Logger, args [
 	}
 	// Record each copy as it posts, so the ✅ after a sale reaches copies
 	// that went out after the first.
-	record := func(p postedOffer) { recordOffers(ctx, st, own, log, *date, *meal, []postedOffer{p}) }
+	record := func(p postedOffer) {
+		writeCtx, stop := context.WithTimeout(context.WithoutCancel(ctx), reactWriteTimeout)
+		defer stop()
+		recordOffers(writeCtx, st, own, log, *date, *meal, []postedOffer{p})
+	}
 	send := directCopy(s.conn, s.send, groupPost)
 	posting.post(ctx, log, targets, 0, sell.PostGap, send, record)
 	posting.keepInView(ctx, &reposter{

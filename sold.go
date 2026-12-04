@@ -22,6 +22,55 @@ import (
 // has sold. The default [sold] config counts it.
 const soldReaction = "✅"
 
+const (
+	// reactPostTimeout bounds refreshing a group (up to reactRefreshTimeout)
+	// and sending one ✅ reaction. Large groups (~1,000 members) routinely
+	// take 15-20s to fan out.
+	reactPostTimeout = 45 * time.Second
+	// reactRefreshTimeout bounds refreshing a group's cached member list before
+	// reacting so a slow lookup still leaves room for the send.
+	reactRefreshTimeout = 10 * time.Second
+	// reactMaxBudget caps the total deadline for ticking a meal's posts.
+	reactMaxBudget = 10 * time.Minute
+	// reactWriteTimeout bounds persisting a reaction after WhatsApp accepts it.
+	reactWriteTimeout = 15 * time.Second
+)
+
+// reactBudget returns the total deadline for reacting to pending offer posts,
+// giving each post its full send budget instead of a fixed one-minute cap that
+// expires across 4+ large groups.
+func reactBudget(pending int) time.Duration {
+	if pending <= 0 {
+		return time.Minute
+	}
+	d := time.Duration(pending)*reactPostTimeout + 15*time.Second
+	return min(max(d, time.Minute), reactMaxBudget)
+}
+
+func unreacted(posts []store.OfferPost) []store.OfferPost {
+	var pending []store.OfferPost
+	for _, p := range posts {
+		if p.ReactedAt.IsZero() {
+			pending = append(pending, p)
+		}
+	}
+	return pending
+}
+
+// refreshForReaction refreshes chat's cached group metadata before reacting so
+// whatsmeow doesn't send with a stale participant list or a partial entry from
+// GetJoinedGroups. A failed query is logged and the reaction still goes out.
+func refreshForReaction(ctx context.Context, getInfo func(context.Context, types.JID) (*types.GroupInfo, error), log *slog.Logger, chat types.JID) {
+	if getInfo == nil || chat.Server != types.GroupServer || ctx.Err() != nil {
+		return
+	}
+	infoCtx, cancel := context.WithTimeout(ctx, reactRefreshTimeout)
+	defer cancel()
+	if _, err := getInfo(infoCtx, chat); err != nil && log != nil {
+		log.Warn("could not refresh the group's details before reacting; sending with the cached ones", "group", chat, "err", err)
+	}
+}
+
 // postedOffer is one group post that offered a meal. One offer can go out
 // as several copies, one per group.
 type postedOffer struct {
@@ -36,8 +85,13 @@ type postedOffer struct {
 // returns the reaction's message ID and server time.
 type sendReaction func(ctx context.Context, chat types.JID, target, emoji string) (string, time.Time, error)
 
-func waReaction(c *wa.Client) sendReaction {
+func waReaction(c *wa.Client, log *slog.Logger) sendReaction {
+	refreshed := map[types.JID]bool{}
 	return func(ctx context.Context, chat types.JID, target, emoji string) (string, time.Time, error) {
+		if !refreshed[chat] {
+			refreshed[chat] = true
+			refreshForReaction(ctx, c.WA.GetGroupInfo, log, chat)
+		}
 		// An empty sender marks the target as our own message.
 		resp, err := c.WA.SendMessage(ctx, chat, c.WA.BuildReaction(chat, types.EmptyJID, target, emoji))
 		return resp.ID, resp.Timestamp, err
@@ -87,22 +141,36 @@ func recordOffers(ctx context.Context, st *store.Store, own ownGroupLog, log *sl
 	}
 }
 
-// reactSold reacts ✅ to every recorded offer post for the meal and adds each
-// reaction to the group log, so the board shows the listing as sold. A failed
-// reaction is logged and skipped. It returns how many posts got the reaction
-// out of how many are recorded; err is set only when the posts can't be read.
+// reactSold reacts ✅ to every unreacted recorded offer post for the meal and
+// adds each reaction to the group log, so the board shows the listing as sold.
+// Posts already marked reacted are skipped. A failed reaction is logged and
+// skipped. It returns how many posts got the reaction out of how many needed
+// one; err is set only when the posts can't be read.
 func reactSold(ctx context.Context, st *store.Store, own ownGroupLog, react sendReaction, log *slog.Logger, date, meal string) (done, total int, err error) {
 	posts, err := st.OfferPosts(ctx, date, meal)
 	if err != nil {
 		return 0, 0, err
 	}
-	for _, p := range posts {
+	done, total = reactSoldPosts(ctx, st, own, react, log, unreacted(posts))
+	return done, total, nil
+}
+
+// reactSoldPosts reacts ✅ to each post in pending, skipping further sends if
+// ctx ends mid-pass. Persisting a reaction that already went out uses a fresh
+// short write budget so a timeout right after WhatsApp accepts it still records
+// reacted_at.
+func reactSoldPosts(ctx context.Context, st *store.Store, own ownGroupLog, react sendReaction, log *slog.Logger, pending []store.OfferPost) (done, total int) {
+	for i, p := range pending {
+		if err := ctx.Err(); err != nil {
+			log.Warn("stopped reacting to offer posts before finishing", "done", done, "remaining", len(pending)-i, "err", err)
+			break
+		}
 		chat, err := types.ParseJID(p.Chat)
 		if err != nil {
 			log.Warn("recorded offer post has a bad group JID", "group", p.Chat, "offer_id", p.ID)
 			continue
 		}
-		sendCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		sendCtx, cancel := context.WithTimeout(ctx, reactPostTimeout)
 		id, at, err := react(sendCtx, chat, p.ID, soldReaction)
 		cancel()
 		if err != nil {
@@ -111,15 +179,17 @@ func reactSold(ctx context.Context, st *store.Store, own ownGroupLog, react send
 		}
 		done++
 		at = firstTime(at, time.Now())
-		if err := st.MarkOfferReacted(ctx, p.Chat, p.ID, at); err != nil {
+		writeCtx, writeCancel := context.WithTimeout(context.WithoutCancel(ctx), reactWriteTimeout)
+		if err := st.MarkOfferReacted(writeCtx, p.Chat, p.ID, at); err != nil {
 			log.Warn("could not record the reaction", "offer_id", p.ID, "err", err)
 		}
-		if err := own.add(ctx, store.LogEntry{Chat: p.Chat, ID: id, Type: "reaction", TS: at, Text: soldReaction, Target: p.ID}); err != nil {
+		if err := own.add(writeCtx, store.LogEntry{Chat: p.Chat, ID: id, Type: "reaction", TS: at, Text: soldReaction, Target: p.ID}); err != nil {
 			log.Warn("could not add the reaction to the group log", "offer_id", p.ID, "err", err)
 		}
+		writeCancel()
 		log.Info("reacted to the offer post", "group", p.Chat, "offer_id", p.ID, "reaction", soldReaction)
 	}
-	return done, len(posts), nil
+	return done, len(pending)
 }
 
 func firstTime(ts ...time.Time) time.Time {
@@ -338,6 +408,10 @@ func markSold(ctx context.Context, cfg *config.Config, log *slog.Logger, args []
 		fmt.Printf("No offer posts recorded for %s %s, so nothing to react to. Posts made from your phone aren't recorded; react to those there.\n", a.sale.Date, a.sale.Meal)
 		return nil
 	}
+	if len(unreacted(posts)) == 0 {
+		fmt.Printf("All %d offer post(s) for %s %s already have %s.\n", len(posts), a.sale.Date, a.sale.Meal, soldReaction)
+		return nil
+	}
 	c, err := wa.Open(ctx, cfg, log)
 	if err != nil {
 		return err
@@ -352,7 +426,7 @@ func markSold(ctx context.Context, cfg *config.Config, log *slog.Logger, args []
 	if !c.WA.WaitForConnection(20 * time.Second) {
 		return errors.New("WhatsApp connection not ready")
 	}
-	done, total, err := reactSold(ctx, st, newOwnGroupLog(ctx, cfg, st, c), waReaction(c), log, a.sale.Date, a.sale.Meal)
+	done, total, err := reactSold(ctx, st, newOwnGroupLog(ctx, cfg, st, c), waReaction(c, log), log, a.sale.Date, a.sale.Meal)
 	if err != nil {
 		return err
 	}
