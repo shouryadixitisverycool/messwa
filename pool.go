@@ -644,10 +644,14 @@ func (m *sellManager) endPool(t store.SellTask, final string, revoke bool) {
 	soldID := m.soldTaskInEpoch(ctx, t, epoch)
 	switch {
 	case soldID != 0:
-		// Any meal in the pool sold: keep the shared copies up and tick them
-		// ✅ in the background so Cancel and rt.done never block on large-group
-		// reaction fanout.
-		go m.tickPool(t, soldID, epoch)
+		// Any meal in the pool sold: snapshot the unreacted posts that exist
+		// now before ticking them in the background so Cancel and rt.done
+		// never block on large-group fanout, and a queued tick can never
+		// reach posts from a later sale after DeleteSale.
+		slots, allowed := m.pendingPoolOffers(ctx, t.ID, epoch)
+		if len(allowed) > 0 {
+			go m.tickPool(t, soldID, slots, allowed)
+		}
 	case final == store.TaskCancelled && revoke:
 		for _, e := range epoch {
 			if e.State != store.TaskSold {
@@ -661,6 +665,34 @@ func (m *sellManager) endPool(t store.SellTask, final string, revoke bool) {
 	} else {
 		m.forget(t.ID)
 	}
+}
+
+type (
+	tickSlot struct{ date, meal string }
+	postKey  struct{ chat, id string }
+)
+
+func (m *sellManager) pendingPoolOffers(ctx context.Context, taskID int64, epoch []store.SellTask) ([]tickSlot, map[postKey]bool) {
+	dbCtx, dbStop := context.WithTimeout(ctx, reactWriteTimeout)
+	defer dbStop()
+	var slots []tickSlot
+	allowed := map[postKey]bool{}
+	for _, e := range epoch {
+		sl := tickSlot{e.Date, e.Meal}
+		if slices.Contains(slots, sl) {
+			continue
+		}
+		posts, err := m.st.OfferPosts(dbCtx, e.Date, e.Meal)
+		if err != nil {
+			m.log.Warn("could not read the offer posts to mark them sold", "task", taskID, "err", err)
+			continue
+		}
+		slots = append(slots, sl)
+		for _, p := range unreacted(posts) {
+			allowed[postKey{p.Chat, p.ID}] = true
+		}
+	}
+	return slots, allowed
 }
 
 func (m *sellManager) poolTickLock(date, meal string) chan struct{} {
@@ -697,10 +729,9 @@ func (m *sellManager) soldTaskInEpoch(ctx context.Context, t store.SellTask, epo
 	return soldID
 }
 
-// tickPool reacts ✅ to every unreacted recorded offer post of the run's meals
-// once one of them sold, like deliver-qr does, so the board shows the listing
-// as sold. It also ticks posts from an earlier deliver-qr for those meals.
-func (m *sellManager) tickPool(t store.SellTask, soldID int64, epoch []store.SellTask) {
+// tickPool reacts ✅ to every unreacted recorded offer post in allowed for
+// slots, like deliver-qr does, so the board shows the listing as sold.
+func (m *sellManager) tickPool(t store.SellTask, soldID int64, slots []tickSlot, allowed map[postKey]bool) {
 	lk := m.poolTickLock(t.Date, t.Meal)
 	select {
 	case lk <- struct{}{}:
@@ -712,21 +743,18 @@ func (m *sellManager) tickPool(t store.SellTask, soldID int64, epoch []store.Sel
 		return
 	}
 	dbCtx, dbStop := context.WithTimeout(m.base, reactWriteTimeout)
-	type slot struct{ date, meal string }
-	var seen []slot
 	var pending []store.OfferPost
-	for _, e := range epoch {
-		sl := slot{e.Date, e.Meal}
-		if slices.Contains(seen, sl) {
-			continue
-		}
-		seen = append(seen, sl)
-		posts, err := m.st.OfferPosts(dbCtx, e.Date, e.Meal)
+	for _, sl := range slots {
+		posts, err := m.st.OfferPosts(dbCtx, sl.date, sl.meal)
 		if err != nil {
 			m.log.Warn("could not read the offer posts to mark them sold", "task", t.ID, "err", err)
 			continue
 		}
-		pending = append(pending, unreacted(posts)...)
+		for _, p := range unreacted(posts) {
+			if allowed[postKey{p.Chat, p.ID}] {
+				pending = append(pending, p)
+			}
+		}
 	}
 	dbStop()
 	if len(pending) == 0 || m.base.Err() != nil {
