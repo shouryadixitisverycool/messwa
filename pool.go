@@ -641,15 +641,19 @@ func (m *sellManager) endPool(t store.SellTask, final string, revoke bool) {
 	if pooled(t) && err == nil {
 		epoch = p.epoch(t.ID)
 	}
+	soldID := m.soldTaskInEpoch(ctx, t, epoch)
 	switch {
+	case soldID != 0:
+		// Any meal in the pool sold: keep the shared copies up and tick them
+		// ✅ in the background so Cancel and rt.done never block on large-group
+		// reaction fanout.
+		go m.tickPool(t, soldID, epoch)
 	case final == store.TaskCancelled && revoke:
 		for _, e := range epoch {
 			if e.State != store.TaskSold {
 				m.revokeCopies(e)
 			}
 		}
-	default:
-		m.tickPool(t, epoch)
 	}
 	if final == store.TaskCancelled {
 		// Posts claimed since Cancel looked count too.
@@ -659,63 +663,101 @@ func (m *sellManager) endPool(t store.SellTask, final string, revoke bool) {
 	}
 }
 
-// tickPool reacts ✅ to every recorded offer post of the run's meals once
-// one of them sold, like deliver-qr does, so the board shows the listing
-// as sold. It also ticks posts from an earlier deliver-qr for those meals.
-func (m *sellManager) tickPool(t store.SellTask, epoch []store.SellTask) {
-	ctx, stop := context.WithTimeout(context.WithoutCancel(m.base), time.Minute)
-	defer stop()
-	sold := false
+func (m *sellManager) poolTickLock(date, meal string) chan struct{} {
+	key := date + "|" + baseMeal(meal)
+	m.tickMu.Lock()
+	defer m.tickMu.Unlock()
+	if m.tickLocks == nil {
+		m.tickLocks = map[string]chan struct{}{}
+	}
+	lk := m.tickLocks[key]
+	if lk == nil {
+		lk = make(chan struct{}, 1)
+		m.tickLocks[key] = lk
+	}
+	return lk
+}
+
+// soldTaskInEpoch returns t.ID if t has a sent delivery, otherwise the first
+// task in epoch with a sent delivery, or 0 if none sold.
+func (m *sellManager) soldTaskInEpoch(ctx context.Context, t store.SellTask, epoch []store.SellTask) int64 {
+	dbCtx, dbStop := context.WithTimeout(ctx, reactWriteTimeout)
+	defer dbStop()
+	var soldID int64
 	for _, e := range epoch {
-		if _, state, err := m.st.TaskDelivery(ctx, e.ID); err == nil && state == "sent" {
-			sold = true
+		if _, state, err := m.st.TaskDelivery(dbCtx, e.ID); err == nil && state == "sent" {
+			if e.ID == t.ID {
+				return t.ID
+			}
+			if soldID == 0 {
+				soldID = e.ID
+			}
 		}
 	}
-	if !sold {
+	return soldID
+}
+
+// tickPool reacts ✅ to every unreacted recorded offer post of the run's meals
+// once one of them sold, like deliver-qr does, so the board shows the listing
+// as sold. It also ticks posts from an earlier deliver-qr for those meals.
+func (m *sellManager) tickPool(t store.SellTask, soldID int64, epoch []store.SellTask) {
+	lk := m.poolTickLock(t.Date, t.Meal)
+	select {
+	case lk <- struct{}{}:
+		defer func() { <-lk }()
+	case <-m.base.Done():
+		return
+	}
+	if m.base.Err() != nil {
+		return
+	}
+	dbCtx, dbStop := context.WithTimeout(m.base, reactWriteTimeout)
+	type slot struct{ date, meal string }
+	var seen []slot
+	var pending []store.OfferPost
+	for _, e := range epoch {
+		sl := slot{e.Date, e.Meal}
+		if slices.Contains(seen, sl) {
+			continue
+		}
+		seen = append(seen, sl)
+		posts, err := m.st.OfferPosts(dbCtx, e.Date, e.Meal)
+		if err != nil {
+			m.log.Warn("could not read the offer posts to mark them sold", "task", t.ID, "err", err)
+			continue
+		}
+		pending = append(pending, unreacted(posts)...)
+	}
+	dbStop()
+	if len(pending) == 0 || m.base.Err() != nil {
 		return
 	}
 	if !m.connected(30 * time.Second) {
 		m.log.Warn("WhatsApp is not connected; mark the offer posts sold by hand", "task", t.ID)
 		return
 	}
-	type slot struct{ date, meal string }
-	var slots []slot
-	var ours []store.OfferPost
-	for _, e := range epoch {
-		sl := slot{e.Date, e.Meal}
-		if slices.Contains(slots, sl) {
-			continue
-		}
-		slots = append(slots, sl)
-		posts, err := m.st.OfferPosts(ctx, e.Date, e.Meal)
-		if err != nil {
-			m.log.Warn("could not read the offer posts to mark them sold", "task", t.ID, "err", err)
-			continue
-		}
-		ours = append(ours, posts...)
-	}
+	ctx, stop := context.WithTimeout(m.base, reactBudget(len(pending)))
+	defer stop()
+	refreshed := map[types.JID]bool{}
 	react := func(ctx context.Context, chat types.JID, target, emoji string) (string, time.Time, error) {
 		known := false
-		for _, p := range ours {
+		for _, p := range pending {
 			known = known || (p.Chat == chat.String() && p.ID == target)
 		}
 		if !known {
 			return "", time.Time{}, fmt.Errorf("not one of the pool's recorded offer posts")
+		}
+		if !refreshed[chat] {
+			refreshed[chat] = true
+			refreshForReaction(ctx, m.conn.GetGroupInfo, m.log, chat)
 		}
 		// No rate limit, as for a single task's ✅. An empty sender marks
 		// the target as our own message.
 		resp, err := m.send(ctx, chat, m.conn.BuildReaction(chat, types.EmptyJID, target, emoji))
 		return resp.ID, resp.Timestamp, err
 	}
-	done := 0
-	for _, sl := range slots {
-		n, _, err := reactSold(ctx, m.st, m.own, react, m.log, sl.date, sl.meal)
-		if err != nil {
-			m.log.Warn("could not read the offer posts to mark them sold", "task", t.ID, "err", err)
-		}
-		done += n
-	}
+	done, _ := reactSoldPosts(ctx, m.st, m.own, react, m.log, pending)
 	if done > 0 {
-		m.event(ctx, store.SellEvent{TaskID: t.ID, Kind: store.EventTicked, N: int64(done)})
+		m.event(ctx, store.SellEvent{TaskID: soldID, Kind: store.EventTicked, N: int64(done)})
 	}
 }

@@ -137,6 +137,153 @@ func TestReactSoldWithoutOffers(t *testing.T) {
 	}
 }
 
+// TestReactSoldSkipsAlreadyReacted covers the deleted-sale case: an earlier
+// sale's posts still sit in offer_posts with reacted_at set, so a later sale
+// on the same meal slot must only react to the new, unreacted posts.
+func TestReactSoldSkipsAlreadyReacted(t *testing.T) {
+	cfg, st, own, log := soldSetup(t)
+	ctx := t.Context()
+	firstAt, _ := time.ParseInLocation("2006-01-02 15:04", "2026-11-12 19:15", cfg.Location())
+	secondAt := firstAt.Add(35 * time.Minute)
+	g1 := types.NewJID("111", types.GroupServer)
+	g2 := types.NewJID("222", types.GroupServer)
+
+	recordOffers(ctx, st, own, log, "2026-11-12", "dinner", []postedOffer{
+		{Chat: g1, ID: "OLD1", At: firstAt, Text: "kadamba non-veg dinner for sale"},
+		{Chat: g2, ID: "OLD2", At: firstAt.Add(time.Second), Text: "kadamba non-veg dinner for sale"},
+	})
+	oldReacted := firstAt.Add(2 * time.Minute)
+	if err := st.MarkOfferReacted(ctx, g1.String(), "OLD1", oldReacted); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.MarkOfferReacted(ctx, g2.String(), "OLD2", oldReacted); err != nil {
+		t.Fatal(err)
+	}
+	recordOffers(ctx, st, own, log, "2026-11-12", "dinner", []postedOffer{
+		{Chat: g1, ID: "NEW1", At: secondAt, Text: "kadamba non-veg dinner for sale"},
+		{Chat: g2, ID: "NEW2", At: secondAt.Add(time.Second), Text: "kadamba non-veg dinner for sale"},
+	})
+
+	var reacted []string
+	react := func(_ context.Context, chat types.JID, target, emoji string) (string, time.Time, error) {
+		reacted = append(reacted, chat.String()+"/"+target)
+		return "R-" + target, secondAt.Add(4 * time.Minute), nil
+	}
+	done, total, err := reactSold(ctx, st, own, react, log, "2026-11-12", "dinner")
+	if err != nil || done != 2 || total != 2 {
+		t.Fatalf("reactSold = %d of %d, %v; want 2 of 2", done, total, err)
+	}
+	if len(reacted) != 2 || reacted[0] != g1.String()+"/NEW1" || reacted[1] != g2.String()+"/NEW2" {
+		t.Fatalf("reacted = %v, want only NEW1 and NEW2", reacted)
+	}
+
+	// Old timestamps stay intact; a second call has nothing left to do.
+	posts, err := st.OfferPosts(ctx, "2026-11-12", "dinner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range posts {
+		if (p.ID == "OLD1" || p.ID == "OLD2") && !p.ReactedAt.Equal(oldReacted) {
+			t.Errorf("%s reacted_at = %v, want original %v", p.ID, p.ReactedAt, oldReacted)
+		}
+		if (p.ID == "NEW1" || p.ID == "NEW2") && p.ReactedAt.IsZero() {
+			t.Errorf("%s was not marked reacted", p.ID)
+		}
+	}
+	done, total, err = reactSold(ctx, st, own, func(context.Context, types.JID, string, string) (string, time.Time, error) {
+		t.Fatal("re-reacted to already-reacted posts")
+		return "", time.Time{}, nil
+	}, log, "2026-11-12", "dinner")
+	if err != nil || done != 0 || total != 0 {
+		t.Fatalf("second reactSold = %d of %d, %v; want 0 of 0", done, total, err)
+	}
+}
+
+func TestReactSoldRecordsAfterOuterContextCancelsAndStopsRemaining(t *testing.T) {
+	cfg, st, own, log := soldSetup(t)
+	posted, _ := time.ParseInLocation("2006-01-02 15:04", "2026-11-12 19:51", cfg.Location())
+	g1 := types.NewJID("111", types.GroupServer)
+	g2 := types.NewJID("222", types.GroupServer)
+	recordOffers(t.Context(), st, own, log, "2026-11-12", "dinner", []postedOffer{
+		{Chat: g1, ID: "POST1", At: posted, Text: "kadamba non-veg dinner for sale"},
+		{Chat: g2, ID: "POST2", At: posted.Add(time.Second), Text: "kadamba non-veg dinner for sale"},
+	})
+	ctx, cancel := context.WithCancel(t.Context())
+	var attempted []string
+	done, total, err := reactSold(ctx, st, own, func(_ context.Context, _ types.JID, target, _ string) (string, time.Time, error) {
+		attempted = append(attempted, target)
+		cancel()
+		return "R1", posted.Add(time.Minute), nil
+	}, log, "2026-11-12", "dinner")
+	if err != nil || done != 1 || total != 2 {
+		t.Fatalf("reactSold = %d of %d, %v; want 1 of 2", done, total, err)
+	}
+	if len(attempted) != 1 || attempted[0] != "POST1" {
+		t.Fatalf("attempted = %v, want only POST1 before bailing on canceled ctx", attempted)
+	}
+	posts, err := st.OfferPosts(t.Context(), "2026-11-12", "dinner")
+	if err != nil || len(posts) != 2 {
+		t.Fatalf("posts = %+v, %v; want 2", posts, err)
+	}
+	if posts[0].ReactedAt.IsZero() {
+		t.Errorf("POST1 not marked reacted despite succeeding before outer cancel")
+	}
+	if !posts[1].ReactedAt.IsZero() {
+		t.Errorf("POST2 unexpectedly marked reacted")
+	}
+}
+
+func TestRefreshForReaction(t *testing.T) {
+	group := types.NewJID("111", types.GroupServer)
+	user := types.NewJID("919876543210", types.DefaultUserServer)
+
+	calls := 0
+	// Non-group JIDs and already-canceled contexts skip the lookup.
+	refreshForReaction(t.Context(), func(context.Context, types.JID) (*types.GroupInfo, error) {
+		calls++
+		return nil, nil
+	}, nil, user)
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	refreshForReaction(canceled, func(context.Context, types.JID) (*types.GroupInfo, error) {
+		calls++
+		return nil, nil
+	}, nil, group)
+	if calls != 0 {
+		t.Fatalf("calls = %d, want 0 for non-group and canceled ctx", calls)
+	}
+
+	// Valid group lookup gets bounded by reactRefreshTimeout and errors don't panic.
+	var deadline time.Time
+	var hasDeadline bool
+	refreshForReaction(t.Context(), func(ctx context.Context, jid types.JID) (*types.GroupInfo, error) {
+		calls++
+		deadline, hasDeadline = ctx.Deadline()
+		if jid != group {
+			t.Errorf("jid = %v, want %v", jid, group)
+		}
+		return nil, errors.New("lookup failed")
+	}, nil, group)
+	if calls != 1 || !hasDeadline || time.Until(deadline) > reactRefreshTimeout+time.Second {
+		t.Fatalf("calls=%d hasDeadline=%v until=%v", calls, hasDeadline, time.Until(deadline))
+	}
+}
+
+func TestReactBudget(t *testing.T) {
+	if got := reactBudget(0); got != time.Minute {
+		t.Errorf("reactBudget(0) = %v, want 1m", got)
+	}
+	if got := reactBudget(1); got != time.Minute {
+		t.Errorf("reactBudget(1) = %v, want 1m", got)
+	}
+	if got := reactBudget(4); got != 4*reactPostTimeout+15*time.Second {
+		t.Errorf("reactBudget(4) = %v, want %v", got, 4*reactPostTimeout+15*time.Second)
+	}
+	if got := reactBudget(50); got != reactMaxBudget {
+		t.Errorf("reactBudget(50) = %v, want cap %v", got, reactMaxBudget)
+	}
+}
+
 func TestParseBuyerJID(t *testing.T) {
 	for in, want := range map[string]string{
 		"+91 98765 43210":             "919876543210@s.whatsapp.net",

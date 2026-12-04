@@ -132,6 +132,10 @@ type sellManager struct {
 	// pauseMu serializes syncPoolPause so concurrent turn changes cannot
 	// leave a pool's paused state stale.
 	pauseMu sync.Mutex
+	// tickMu guards tickLocks, per-slot ("date|baseMeal") size-1 semaphores
+	// that serialize tickPool so tasks ending together don't double-react.
+	tickMu    sync.Mutex
+	tickLocks map[string]chan struct{}
 	// resCh is closed and replaced under mu whenever any task's reservation
 	// state changes, waking waitUnreserved.
 	resCh chan struct{}
@@ -1560,7 +1564,11 @@ func (m *sellManager) postCopies(ctx, syncCtx context.Context, t store.SellTask,
 			ShowPrice: settings.ShowPrice, Day: offerDay(m.cfg, t.Date), Extras: extras(), Count: count, Variant: variant})
 	}
 	send := m.taskCopy(t, gate, text)
-	record := func(p postedOffer) { recordOffers(ctx, m.st, m.own, m.log, t.Date, t.Meal, []postedOffer{p}) }
+	record := func(p postedOffer) {
+		writeCtx, stop := context.WithTimeout(context.WithoutCancel(ctx), reactWriteTimeout)
+		defer stop()
+		recordOffers(writeCtx, m.st, m.own, m.log, t.Date, t.Meal, []postedOffer{p})
+	}
 	m.acceptResend(ctx, t, gate, posting, targets, send, record)
 	startSync := sync.OnceFunc(func() { go m.syncCopies(syncCtx, t, gate, text, rt.kicks) })
 	keepInView := func(afterFirst bool) {
