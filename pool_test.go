@@ -754,6 +754,83 @@ func TestPoolConcurrentEndDoesNotDoubleReact(t *testing.T) {
 	})
 }
 
+// TestTickPoolQueuedDoesNotReactToLaterSale checks that if a sale's tickPool
+// waits on the per-slot semaphore while the user deletes that sale and starts
+// a new task on the same slot, the queued tick only reacts to the completed
+// sale's posts and leaves the new, unsold offer unticked.
+func TestTickPoolQueuedDoesNotReactToLaterSale(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "data.db")
+	synctest.Test(t, func(t *testing.T) {
+		f := newSellFixture(t, path)
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		m := f.manager(ctx)
+
+		// Hold the per-slot tick semaphore as if an earlier tick were in flight.
+		lk := m.poolTickLock(f.date, "lunch")
+		lk <- struct{}{}
+
+		first, err := m.Start(ctx, 0, f.date, "lunch", 50, 50, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		firstOffer := f.offerID()
+		f.conn.emit(f.reply(buyerA, "want"))
+		settle()
+		f.conn.emit(paymentOf(buyerA, "pay-1", "50.00", time.Now()))
+		synctest.Wait()
+		if task := f.task(first); task.State != store.TaskSold {
+			t.Fatalf("first task = %+v", task)
+		}
+
+		// Delete the completed sale and start a fresh unsold task on the same slot
+		// before the queued tick acquires the semaphore.
+		if _, err := f.st.DeleteSale(ctx, f.date, "lunch", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		second, err := m.Start(ctx, 0, f.date, "lunch", 50, 50, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		secondOffers, err := f.st.SellTaskOffers(ctx, second)
+		if err != nil || len(secondOffers) != 1 {
+			t.Fatalf("second offers = %+v, %v; want 1", secondOffers, err)
+		}
+		secondOffer := secondOffers[0].ID
+
+		// Release the semaphore and let the queued tick run.
+		<-lk
+		synctest.Wait()
+
+		got := map[string]int{}
+		for _, msg := range f.conn.messages() {
+			if msg.reaction == soldReaction {
+				got[msg.target]++
+			}
+		}
+		if got[firstOffer] != 1 {
+			t.Errorf("first (sold) offer %s got %d reactions, want 1", firstOffer, got[firstOffer])
+		}
+		if got[secondOffer] != 0 {
+			t.Errorf("second (unsold) offer %s got %d reactions, want 0", secondOffer, got[secondOffer])
+		}
+		posts, err := f.st.OfferPosts(ctx, f.date, "lunch")
+		if err != nil || len(posts) != 2 {
+			t.Fatalf("offer_posts = %+v, %v; want 2", posts, err)
+		}
+		for _, p := range posts {
+			if p.ID == firstOffer && p.ReactedAt.IsZero() {
+				t.Errorf("first offer %s was not marked reacted", p.ID)
+			}
+			if p.ID == secondOffer && !p.ReactedAt.IsZero() {
+				t.Errorf("second (unsold) offer %s was marked reacted at %v", p.ID, p.ReactedAt)
+			}
+		}
+	})
+}
+
 func replyToMsg(from, group types.JID, offerID, text string) *events.Message {
 	return &events.Message{
 		Info: types.MessageInfo{
