@@ -1,4 +1,6 @@
-# messwa
+<h1 align="center">messwa</h1>
+
+https://github.com/user-attachments/assets/107ab4a0-863f-4523-b529-6bed57d61672
 
 messwa sells your spare IIIT Hyderabad mess meals from your own WhatsApp while you do something else. Set it up once with your mess API key, your WhatsApp, your UPI ID, and a schedule. After that, it posts your offers in the mess WhatsApp groups, haggles with buyers in DMs, checks payment, fetches your meal QR from the mess portal, sends it, and pings you when the meal sells or when something needs you.
 
