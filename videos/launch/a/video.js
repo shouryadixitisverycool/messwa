@@ -203,11 +203,13 @@ const messItems = ['kadamba', 'yuktahar', 'palash', 'bakul'].map((m) => {
   return d;
 });
 
-// ---------- measure once ----------
+// ---------- measure once, after fonts load (see kitReady below) ----------
 const MGAP = 12;
-for (const c of cols) {
-  c.items.sort((x, y) => x.a - y.a);
-  for (const m of c.items) m.h = m.el.offsetHeight;
+function measure() {
+  for (const c of cols) {
+    c.items.sort((x, y) => x.a - y.a);
+    for (const m of c.items) m.h = m.el.offsetHeight;
+  }
 }
 const arrive = (m, t) => E.outCubic(prog(t, m.a, m.a + 0.24));
 // Chat columns stack from the bottom; the chats list stacks from the top.
@@ -388,4 +390,4 @@ function draw(t) {
 const KNOTS = [[0, 0], [2.3, 3.45], [4.55, 7.05], [5.2, 8.35], [6.85, 10.85], [8.45, 14.85], [10.3, 19.0], [12.0, 22.4], [15, 26]];
 window.renderAt = (T) => draw(warp(KNOTS, T));
 
-kitReady().then(() => window.renderAt(0));
+kitReady([], measure).then(() => window.renderAt(0));

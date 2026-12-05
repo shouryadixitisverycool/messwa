@@ -72,12 +72,14 @@ const COIN_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" sh
 const TICK_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="#3fb950"/><path d="M6.5 12.5l3.6 3.6 7.6-8.2" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 // Waits for fonts and images, then sets __ready.
-async function kitReady(extraFonts = []) {
+// beforeReady runs once fonts are in, so layout measured there is final.
+async function kitReady(extraFonts = [], beforeReady = null) {
   const faces = ['400 20px Inter', '500 20px Inter', '600 20px Inter', '700 20px Inter', '800 20px Inter', '900 20px Inter',
     '400 20px Pixel', '700 20px Pixel', ...extraFonts];
   await Promise.all(faces.map((f) => document.fonts.load(f, 'Aa₹0')));
   await document.fonts.ready;
   await Promise.all([...document.images].map((i) => (i.complete ? null : i.decode().catch(() => null))));
+  if (beforeReady) beforeReady();
   window.__ready = true;
 }
 

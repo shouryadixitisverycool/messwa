@@ -49,7 +49,11 @@ When something does need a human, it lands under Needs you on Home and sends an 
 
 ## Running your own server
 
-You need Docker and Docker Compose, or Go 1.27 to build a binary with `go build -o messwa .`.
+You need Docker and Docker Compose, or Go 1.27 to build a binary with `go build -o messwa .`. The steps below use Docker. The binary takes the same commands (`./messwa user add -admin NAME`, then `login`, `groups` and `run`), but it doesn't read `.env`, so export the variables in your shell first:
+
+```sh
+set -a; . ./.env; set +a
+```
 
 1. Copy the example config and create a `.env` file with a 32-byte encryption key:
 
