@@ -1,0 +1,98 @@
+/* Shared look for the launch videos. Tokens and slot styling follow
+   messwa's internal/dashboard/static/style.css, scaled up for 1080p. */
+:root {
+  --bg: #0b0d12;
+  --panel: #141821;
+  --line: #252c3a;
+  --slot: #191e28;
+  --slot-hi: #222937;
+  --text: #e8ecf3;
+  --muted: #8b94a7;
+  --dim: #586076;
+  --gold: #ffc53d;
+  --gold-d: #c98a12;
+  --veg: #34c463;
+  --nonveg: #e2553f;
+  --egg: #f2b51b;
+  --calm-1: #12151c;
+  --calm-2: #181c25;
+  --calm-line: #1f2430;
+  --calm-line-2: #2a303d;
+  --calm-text: #e6e9ef;
+  --calm-muted: #9199a9;
+  --calm-dim: #5c6475;
+  --calm-ok: #4cc38a;
+  --calm-ok-bg: rgba(76, 195, 138, .12);
+  --calm-warn: #e9b44c;
+  --calm-bad: #ec6a5c;
+  --sans: Inter, sans-serif;
+  --s: 116px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+body {
+  position: relative;
+  color: var(--text);
+  font: 500 24px/1.35 var(--sans);
+  background: radial-gradient(1800px 860px at 50% -14%, #1b2131 0%, transparent 62%), var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+.dots {
+  position: absolute; inset: 0; pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, .045) 1.5px, transparent 1.5px);
+  background-size: 30px 30px;
+  mask-image: linear-gradient(180deg, #000 0%, transparent 85%);
+}
+.abs { position: absolute; }
+.px { font-family: Pixel, monospace; }
+svg { display: block; }
+
+/* ---------- chest and slots (style.css) ---------- */
+.chest {
+  border-radius: 32px;
+  background: linear-gradient(180deg, #171c27 0%, #121620 100%);
+  border: 1.5px solid var(--line);
+  box-shadow: 0 50px 140px rgba(0, 0, 0, .55), inset 0 1.5px 0 rgba(255, 255, 255, .045);
+}
+.slot {
+  --c: 11px; --ci: 19px;
+  position: absolute;
+  width: var(--s); height: var(--s);
+  border-radius: 18px;
+  background: var(--slot);
+  border: 1.5px solid #1e2431;
+  box-shadow: inset 0 3px 0 rgba(0, 0, 0, .32), inset 0 -1.5px 0 rgba(255, 255, 255, .035);
+}
+.slot.hi {
+  background: var(--slot-hi);
+  border-color: color-mix(in srgb, var(--accent, #e8ecf3) 65%, transparent);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, .4), 0 0 32px color-mix(in srgb, var(--accent, #e8ecf3) 24%, transparent);
+}
+.slot .price {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding-top: 3px;
+  font: 400 40px Pixel, var(--sans); color: var(--gold); text-shadow: 3px 3px 0 rgba(0, 0, 0, .5);
+}
+.slot .price .r { font: 700 25px var(--sans); margin-right: 3px; opacity: .8; transform: translateY(-2px); }
+.slot .price.free { color: var(--veg); font: 700 23px var(--sans); }
+.slot .diet { position: absolute; top: var(--c); left: var(--c); width: var(--ci); height: var(--ci); }
+.slot .mealg { position: absolute; top: var(--c); right: var(--c); width: 21px; height: 21px; opacity: .9; }
+.slot .messg { position: absolute; left: 10px; bottom: 14px; width: 21px; height: 21px; }
+.slot .qty { position: absolute; right: var(--c); bottom: 13px; font: 700 16px Pixel; color: #fff; text-shadow: 3px 3px 0 rgba(0, 0, 0, .7); }
+.slot.sold > :not(.stamp) { opacity: .28; filter: grayscale(1); }
+.stamp {
+  position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%) rotate(-14deg);
+  padding: 3px 8px 5px; border: 2.5px solid currentColor; border-radius: 8px;
+  font: 700 16px Pixel; letter-spacing: .5px; color: var(--veg); background: rgba(11, 13, 18, .78);
+}
+.tab { display: grid; place-items: center; }
+.tab svg { width: 56%; height: 56%; }
+.tab.on {
+  background: var(--slot-hi); border-color: var(--accent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 50%, transparent), 0 0 36px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.badge {
+  position: absolute; right: 6px; bottom: 6px; min-width: 28px; padding: 2px 6px 3px; border-radius: 9px; text-align: center;
+  font: 700 16px Pixel; color: var(--text); background: rgba(11, 13, 18, .85); border: 1.5px solid var(--line);
+}
+.live-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--veg); }
