@@ -26,7 +26,7 @@ function ruleForm() {
     weekdays: [...$('ruleDays').querySelectorAll('input:checked')].map((i) => Number(i.value)).sort((a, b) => a - b),
     meals: [...$('ruleMeals').querySelectorAll('input:checked')].map((i) => i.value),
     min: Number($('ruleMin').value), max: Number($('ruleMax').value), before: Number($('ruleBefore').value),
-    autopilot: $('ruleAuto').checked, enabled: $('ruleEnabled').checked,
+    autopilot: $('ruleAuto').checked, ignore_unregistered: $('ruleIgnoreUnreg').checked, enabled: $('ruleEnabled').checked,
     ...rulePricingForm(),
   };
 }
@@ -269,12 +269,12 @@ function editRecurringRule(rule, open = true) {
   const r = rule || {
     id: 0, revision: 0, name: '', from: D?.today || '', through: D ? addDays(D.today, 27) : '',
     weekdays: [1, 2, 3, 4, 5], meals: ['lunch'], min: 40, max: 80,
-    before: D ? -D.list_at / 60 : 15, autopilot: false, enabled: true, waiting: 0,
+    before: D ? -D.list_at / 60 : 15, autopilot: false, ignore_unregistered: true, enabled: true, waiting: 0,
   };
   recurringEditing = r.id ? r : null;
   for (const [id, key] of [['ruleID', 'id'], ['ruleRevision', 'revision'], ['ruleName', 'name'], ['ruleFrom', 'from'], ['ruleThrough', 'through']]) $(id).value = r[key];
   $('ruleSpan').textContent = ruleSpanText();
-  $('ruleAuto').checked = !!r.autopilot; $('ruleEnabled').checked = !!r.enabled;
+  $('ruleAuto').checked = !!r.autopilot; $('ruleIgnoreUnreg').checked = r.ignore_unregistered !== false; $('ruleEnabled').checked = !!r.enabled;
   $('ruleApply').checked = false; $('ruleRemoveWaiting').checked = false;
   $('ruleApplyRow').hidden = !r.id || !r.waiting;
   $('ruleWaitingCount').textContent = String(r.waiting || 0);

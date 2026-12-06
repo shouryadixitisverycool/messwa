@@ -38,16 +38,20 @@ type SellScheduler interface {
 	// SetScheduleAutopilot turns autopilot on or off for a waiting
 	// schedule: its task will skip buyers who would need you.
 	SetScheduleAutopilot(ctx context.Context, id int64, on bool) error
+	// SetScheduleIgnoreUnregistered turns ignoring unregistered meals on
+	// or off for a waiting schedule: when on, firing against an
+	// unregistered or cancelled meal skips quietly instead of warning.
+	SetScheduleIgnoreUnregistered(ctx context.Context, id int64, on bool) error
 	// StartNow starts a task straight away, on autopilot or not, and
 	// returns a zero time. While the meal before is still served it
 	// schedules the task for when that meal ends instead and returns the
 	// schedule id and that time.
-	StartNow(ctx context.Context, userID int64, date, meal string, minRupees, maxRupees int, autopilot bool) (int64, time.Time, error)
+	StartNow(ctx context.Context, userID int64, date, meal string, minRupees, maxRupees int, autopilot, ignoreUnregistered bool) (int64, time.Time, error)
 }
 
 // SchedulePlanner adds optimistic edits and explicit posting times to the planner.
 type SchedulePlanner interface {
-	PlanSchedule(ctx context.Context, userID, id, revision int64, date, meal string, min, max int, at time.Time, autopilot bool) (int64, time.Time, error)
+	PlanSchedule(ctx context.Context, userID, id, revision int64, date, meal string, min, max int, at time.Time, autopilot, ignoreUnregistered bool) (int64, time.Time, error)
 	CancelPlannedSchedule(ctx context.Context, id, revision int64) error
 }
 
@@ -68,7 +72,7 @@ type ExtraSaleResult struct {
 // separately from the main meal, verifying registered counts against the mess
 // portal API first.
 type ExtraSeller interface {
-	StartExtras(ctx context.Context, userID int64, date, meal, extraName string, count, minRupees, maxRupees int, at time.Time, startNow, autopilot bool) (ExtraSaleResult, error)
+	StartExtras(ctx context.Context, userID int64, date, meal, extraName string, count, minRupees, maxRupees int, at time.Time, startNow, autopilot, ignoreUnregistered bool) (ExtraSaleResult, error)
 }
 
 // ExtraSeller returns what sells registered extras separately while sell tasks are on.
@@ -359,7 +363,7 @@ func (s *Server) startExtraSellTask(ctx context.Context, req *mcp.CallToolReques
 	if err != nil {
 		return nil, StartExtraSellOut{}, err
 	}
-	res, err := es.StartExtras(ctx, uid, in.Date, in.Meal, in.Extra, in.Count, in.MinPrice, in.MaxPrice, time.Time{}, in.StartNow, in.Autopilot)
+	res, err := es.StartExtras(ctx, uid, in.Date, in.Meal, in.Extra, in.Count, in.MinPrice, in.MaxPrice, time.Time{}, in.StartNow, in.Autopilot, true)
 	if err != nil {
 		return nil, StartExtraSellOut{}, err
 	}

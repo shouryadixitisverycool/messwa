@@ -331,7 +331,7 @@ func TestAutopilotHolderSaysPaidKeepsTurn(t *testing.T) {
 		defer cancel()
 		f, _ := screenshotFixture(t, map[string]payshot.Receipt{"a40": paidShot(40, "Shourya Dixit", "111")}, nil)
 		m := f.negotiatingManager(ctx, 40)
-		id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, true)
+		id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, true, true)
 		if err != nil {
 			t.Fatal(err)
 		}

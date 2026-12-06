@@ -499,7 +499,7 @@ func TestAutopilotTakesScreenshot(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		m := f.negotiatingManager(ctx, 60)
-		id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, true)
+		id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, true, true)
 		if err != nil {
 			t.Fatal(err)
 		}

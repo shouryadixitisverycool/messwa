@@ -96,24 +96,25 @@ const offWords = (off) => (off === 0 ? 'as serving starts' : `${Math.abs(off)} m
 function calFormFor(picks) {
   const scs = picks.map(([, c]) => c.schedule).filter(Boolean);
   const off = (c) => Math.round((c.schedule.at - c.start) / 60);
+  const ign = (c) => c.schedule.ignore_unregistered !== false;
   const same = scs.length === picks.length && picks.every(([, c]) => c.schedule.min === scs[0].min && c.schedule.max === scs[0].max
-    && !!c.schedule.autopilot === !!scs[0].autopilot && off(c) === off(picks[0][1]));
-  if (same) return { min: scs[0].min, max: scs[0].max, off: off(picks[0][1]), autopilot: !!scs[0].autopilot };
+    && !!c.schedule.autopilot === !!scs[0].autopilot && ign(c) === ign(picks[0][1]) && off(c) === off(picks[0][1]));
+  if (same) return { min: scs[0].min, max: scs[0].max, off: off(picks[0][1]), autopilot: !!scs[0].autopilot, ignoreUnregistered: ign(picks[0][1]) };
   const c = picks.find(([, x]) => x.ask != null)?.[1] || picks[0][1];
   const [min, max] = sellDefaults({ ...c, schedule: null, planner: true }, sellBounds({ ...c, planner: true }));
-  return { min, max, off: calDefaultOff(), autopilot: false };
+  return { min, max, off: calDefaultOff(), autopilot: false, ignoreUnregistered: true };
 }
 
 // calPlanBody is the sell action that sets c to the form: a new schedule,
 // or an edit of the waiting one at the revision the page last read.
 function calPlanBody(date, c, f) {
   const sc = c.schedule;
-  return { action: 'plan', id: sc?.id || 0, revision: sc?.revision || 0, date, meal: c.meal, min: f.min, max: f.max, at: c.start + calClampOff(c, f.off) * 60, autopilot: !!f.autopilot };
+  return { action: 'plan', id: sc?.id || 0, revision: sc?.revision || 0, date, meal: c.meal, min: f.min, max: f.max, at: c.start + calClampOff(c, f.off) * 60, autopilot: !!f.autopilot, ignore_unregistered: f.ignoreUnregistered !== false };
 }
 
 // calUnchanged: c's saved schedule already matches the form.
 const calUnchanged = (c, f) => !!c.schedule && c.schedule.min === f.min && c.schedule.max === f.max
-  && !!c.schedule.autopilot === !!f.autopilot && c.schedule.at === calAt(c, f.off);
+  && !!c.schedule.autopilot === !!f.autopilot && (c.schedule.ignore_unregistered !== false) === (f.ignoreUnregistered !== false) && c.schedule.at === calAt(c, f.off);
 
 function calValid(f) {
   return Number.isInteger(f.min) && Number.isInteger(f.max) && f.min >= 1 && f.max >= f.min && f.max <= 10000;
@@ -471,7 +472,27 @@ function calPlanPanel(panel, picks) {
   auto.append(el('span', 'pr-k', 'AUTOPILOT'), sw, autoNote);
   const row = el('div', 'cal-row');
   row.append(time, auto);
-  fieldset.append(row);
+  const ign = el('div', 'pr-box cal-ignore');
+  const ignSw = el('button', 'cal-switch gold');
+  ignSw.type = 'button';
+  ignSw.setAttribute('role', 'switch');
+  ignSw.setAttribute('aria-label', 'Ignore unregistered meals');
+  const ignNote = el('p', 'sell-note');
+  const drawIgn = () => {
+    const on = f.ignoreUnregistered !== false;
+    ignSw.classList.toggle('on', on);
+    ignSw.setAttribute('aria-checked', String(on));
+    const knob = el('i', 'cal-knob');
+    knob.setAttribute('aria-hidden', 'true');
+    ignSw.replaceChildren(on ? 'ON' : 'OFF', knob);
+    ignNote.textContent = on
+      ? (one ? "Skips quietly if this meal isn't registered." : "Skips quietly if a meal isn't registered.")
+      : (one ? "Warns you if this meal isn't registered." : "Warns you if a meal isn't registered.");
+  };
+  ignSw.onclick = () => { f.ignoreUnregistered = !(f.ignoreUnregistered !== false); f.touched = true; drawIgn(); calDirty(); };
+  drawIgn();
+  ign.append(el('span', 'pr-k', 'IGNORE UNREGISTERED'), ignSw, ignNote);
+  fieldset.append(row, ign);
   panel.append(fieldset);
 
   const err = el('p', 'sell-err');
@@ -515,7 +536,7 @@ function calDirty() {
       save.disabled ||= !changed.length;
       // Start now sells at the prices on screen, saved or not.
       const start = calBtn('START NOW', '', () => calRun(async () => {
-        const res = await send('POST', 'api/sell-action', { action: 'start', now: true, date, meal: c.meal, min: f.min, max: f.max, autopilot: !!f.autopilot });
+        const res = await send('POST', 'api/sell-action', { action: 'start', now: true, date, meal: c.meal, min: f.min, max: f.max, autopilot: !!f.autopilot, ignore_unregistered: f.ignoreUnregistered !== false });
         return { text: res?.at ? `Goes up at ${hm(res.at)}, once ${c.opens_after || 'the meal before'} ends.` : 'Selling now.' };
       }));
       start.disabled ||= !ok;
@@ -749,15 +770,15 @@ function calXWhen(date, c) {
   const f = calForm;
   if (f && calPicked.length === 1 && calPicked[0] === calKey(date, c) && calPlannable(c)) {
     const at = calAt(c, f.off);
-    return { at: at <= now() ? 0 : at, autopilot: !!f.autopilot };
+    return { at: at <= now() ? 0 : at, autopilot: !!f.autopilot, ignoreUnregistered: f.ignoreUnregistered !== false };
   }
-  return { at: typeof listAt === 'function' ? listAt(c) || 0 : 0, autopilot: false };
+  return { at: typeof listAt === 'function' ? listAt(c) || 0 : 0, autopilot: false, ignoreUnregistered: true };
 }
 
 // calXBody is the sell-extras action for count of extra x on date's meal.
 function calXBody(date, c, x, f, startNow) {
   const w = calXWhen(date, c);
-  const body = { action: 'sell-extras', date, meal: c.meal, extra: x.name, count: calXClamp(f.count, x.available), min: f.min, max: f.max, autopilot: w.autopilot };
+  const body = { action: 'sell-extras', date, meal: c.meal, extra: x.name, count: calXClamp(f.count, x.available), min: f.min, max: f.max, autopilot: w.autopilot, ignore_unregistered: w.ignoreUnregistered };
   if (startNow || !w.at) body.now = true;
   else body.at = w.at;
   return body;

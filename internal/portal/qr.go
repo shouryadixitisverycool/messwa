@@ -41,6 +41,10 @@ func (c *Client) QR(ctx context.Context) (CurrentQR, error) {
 	return CurrentQR{PNG: code.PNG(), AccountHash: fmt.Sprintf("%x", sha256.Sum256([]byte(profile.ID)))}, nil
 }
 
+// ErrMealUnregistered means the portal has no active registration for the meal
+// (cancelled or not registered), as distinct from portal outages or already-used meals.
+var ErrMealUnregistered = errors.New("meal is not registered")
+
 // RequireRegistration is deliberately conservative for real-QR delivery.
 func (c *Client) RequireRegistration(ctx context.Context, date, meal string) (Registration, error) {
 	rows, err := c.Registrations(ctx, date, date)
@@ -48,16 +52,27 @@ func (c *Client) RequireRegistration(ctx context.Context, date, meal string) (Re
 		return Registration{}, err
 	}
 	var found []Registration
+	sawCancelled := false
 	for _, r := range rows {
 		if r.Meal != meal {
 			continue
 		}
-		if r.Category != "registered" || r.Cancelled() || r.Availed() {
-			return Registration{}, errors.New("meal is cancelled, used or not a regular registration")
+		if r.Cancelled() {
+			sawCancelled = true
+			continue
+		}
+		if r.Category != "registered" || r.Availed() {
+			return Registration{}, errors.New("meal is used or not a regular registration")
 		}
 		found = append(found, r)
 	}
-	if len(found) != 1 {
+	if len(found) == 0 {
+		if sawCancelled {
+			return Registration{}, fmt.Errorf("%w: meal is cancelled", ErrMealUnregistered)
+		}
+		return Registration{}, fmt.Errorf("%w: no active registration for this meal", ErrMealUnregistered)
+	}
+	if sawCancelled || len(found) > 1 {
 		return Registration{}, errors.New("expected exactly one active registration for this meal")
 	}
 	return found[0], nil
@@ -113,7 +128,7 @@ func (c *Client) RequireExtra(ctx context.Context, date, meal, extraName string,
 		unavailed++
 	}
 	if total == 0 {
-		return ExtraRegistration{}, 0, fmt.Errorf("no %s registered for %s %s on the mess portal", want, date, meal)
+		return ExtraRegistration{}, 0, fmt.Errorf("%w: no %s registered for %s %s on the mess portal", ErrMealUnregistered, want, date, meal)
 	}
 	if unavailed < need {
 		return ExtraRegistration{}, unavailed, fmt.Errorf("only %d unavailed %s registered on the mess portal (need %d)", unavailed, want, need)

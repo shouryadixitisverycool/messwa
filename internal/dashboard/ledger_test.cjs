@@ -244,7 +244,7 @@ test('selling extras sends sell-extras with the count, prices and the meal\'s po
   assert.equal(bodies.length, 1);
   const [url, body] = JSON.parse(JSON.stringify(bodies[0]));
   assert.equal(url, 'api/sell-action');
-  assert.deepEqual(body, { action: 'sell-extras', date: '2026-11-17', meal: 'lunch', extra: 'Egg', count: 1, min: 40, max: 80, autopilot: true, at: c.start - 900 });
+  assert.deepEqual(body, { action: 'sell-extras', date: '2026-11-17', meal: 'lunch', extra: 'Egg', count: 1, min: 40, max: 80, autopilot: true, ignore_unregistered: true, at: c.start - 900 });
   assert.match(p.run('calXNote.text'), /Scheduled 1 egg/);
   assert.equal(p.run("calXForms.get('2026-11-17|lunch|Egg').count"), 2, 'the form starts over at every egg still free');
   // NOW posts straight away instead.
@@ -298,4 +298,20 @@ test('a page load drops panel answers for meals past tomorrow, so cancelled slot
   p.run('renderCalendar()');
   await new Promise((r) => setImmediate(r));
   assert.equal(urls.length, 2, 'the open meal asks the portal again');
+});
+
+test('ignore unregistered meals defaults on and round-trips through plan bodies', () => {
+  const p = ledger();
+  p.run("calPicked = ['2026-11-17|lunch']; calForm = null; renderCalendar()");
+  assert.equal(p.run('calForm.ignoreUnregistered'), true);
+  assert.equal(p.run("calPlanBody('2026-11-17', D.upcoming[1].cells[0], calForm).ignore_unregistered"), true);
+  const c = p.run('D.upcoming[1].cells[0]');
+  c.state = 'scheduled';
+  c.schedule = { id: 12, revision: 3, state: 'waiting', min: 40, max: 80, at: c.start - 900, autopilot: false, ignore_unregistered: false };
+  p.run('calForm = null; renderCalendar()');
+  assert.equal(p.run('calForm.ignoreUnregistered'), false);
+  assert.equal(p.run('calUnchanged(D.upcoming[1].cells[0], calForm)'), true);
+  p.run('calForm.ignoreUnregistered = true');
+  assert.equal(p.run('calUnchanged(D.upcoming[1].cells[0], calForm)'), false);
+  assert.equal(p.run("calPlanBody('2026-11-17', D.upcoming[1].cells[0], calForm).ignore_unregistered"), true);
 });

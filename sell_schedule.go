@@ -9,6 +9,7 @@ import (
 
 	"messwa/internal/config"
 	"messwa/internal/meals"
+	"messwa/internal/portal"
 	"messwa/internal/store"
 )
 
@@ -30,12 +31,12 @@ import (
 // served or its list_at time has passed. Otherwise it schedules one and
 // returns the schedule's id and when the task will start.
 func (m *sellManager) StartOrSchedule(ctx context.Context, userID int64, date, meal string, minRupees, maxRupees int, autopilot bool) (int64, time.Time, error) {
-	return m.PlanSchedule(ctx, userID, 0, 0, date, meal, minRupees, maxRupees, time.Time{}, autopilot)
+	return m.PlanSchedule(ctx, userID, 0, 0, date, meal, minRupees, maxRupees, time.Time{}, autopilot, true)
 }
 
 // PlanSchedule creates or edits one waiting sale. An explicit posting time
 // is frozen into this schedule, independently of later defaults.
-func (m *sellManager) PlanSchedule(ctx context.Context, userID, id, revision int64, date, meal string, minRupees, maxRupees int, at time.Time, autopilot bool) (int64, time.Time, error) {
+func (m *sellManager) PlanSchedule(ctx context.Context, userID, id, revision int64, date, meal string, minRupees, maxRupees int, at time.Time, autopilot, ignoreUnregistered bool) (int64, time.Time, error) {
 	if minRupees <= 0 || maxRupees < minRupees || maxRupees > 10000 {
 		return 0, time.Time{}, errors.New("min_price must be at least 1 and max_price between min_price and 10000")
 	}
@@ -71,7 +72,7 @@ func (m *sellManager) PlanSchedule(ctx context.Context, userID, id, revision int
 		id, err := m.startWithExtra(ctx, userID, date, meal, extra, minRupees, maxRupees, "", autopilot)
 		return id, time.Time{}, err
 	}
-	return m.schedule(ctx, userID, id, revision, slot, date, meal, minRupees, maxRupees, autopilot, at, false)
+	return m.schedule(ctx, userID, id, revision, slot, date, meal, minRupees, maxRupees, autopilot, ignoreUnregistered, at, false)
 }
 
 // waitingExtra returns the extra name of any waiting or starting schedule for
@@ -96,7 +97,7 @@ func (m *sellManager) waitingExtra(ctx context.Context, date, meal string) strin
 // schedule saves a waiting schedule that starts the meal's task at at, or
 // edits schedule id at revision. With replace, it first ends a schedule
 // already waiting for the meal.
-func (m *sellManager) schedule(ctx context.Context, userID, id, revision int64, slot meals.Slot, date, meal string, minRupees, maxRupees int, autopilot bool, at time.Time, replace bool) (int64, time.Time, error) {
+func (m *sellManager) schedule(ctx context.Context, userID, id, revision int64, slot meals.Slot, date, meal string, minRupees, maxRupees int, autopilot, ignoreUnregistered bool, at time.Time, replace bool) (int64, time.Time, error) {
 	now := time.Now()
 	if settings, err := taskSellSettings(m.cfg); err != nil {
 		return 0, time.Time{}, err
@@ -131,7 +132,7 @@ func (m *sellManager) schedule(ctx context.Context, userID, id, revision int64, 
 		}
 	}
 	sc := store.SellSchedule{ID: id, Revision: revision, Date: date, Meal: meal, Extra: extra, MinPaise: int64(minRupees) * 100, MaxPaise: int64(maxRupees) * 100,
-		UserID: userID, StartsAt: at, EndsAt: slot.End, CreatedAt: now, Autopilot: autopilot}
+		UserID: userID, StartsAt: at, EndsAt: slot.End, CreatedAt: now, Autopilot: autopilot, IgnoreUnregistered: ignoreUnregistered}
 	if id > 0 {
 		old, e := m.st.GetSellSchedule(ctx, id)
 		if e != nil {
@@ -158,7 +159,7 @@ func (m *sellManager) schedule(ctx context.Context, userID, id, revision int64, 
 }
 
 // scheduleExtra saves a waiting schedule for one separately sold extra slot.
-func (m *sellManager) scheduleExtra(ctx context.Context, userID int64, slot meals.Slot, date, mealSlot, extra string, minRupees, maxRupees int, autopilot bool, at time.Time) (int64, time.Time, error) {
+func (m *sellManager) scheduleExtra(ctx context.Context, userID int64, slot meals.Slot, date, mealSlot, extra string, minRupees, maxRupees int, autopilot, ignoreUnregistered bool, at time.Time) (int64, time.Time, error) {
 	now := time.Now()
 	p, err := m.portalFor(ctx, userID)
 	if err != nil {
@@ -170,7 +171,7 @@ func (m *sellManager) scheduleExtra(ctx context.Context, userID int64, slot meal
 		return 0, time.Time{}, err
 	}
 	sc := store.SellSchedule{Date: date, Meal: mealSlot, Extra: extra, MinPaise: int64(minRupees) * 100, MaxPaise: int64(maxRupees) * 100,
-		UserID: userID, StartsAt: at, EndsAt: slot.End, CreatedAt: now, Autopilot: autopilot}
+		UserID: userID, StartsAt: at, EndsAt: slot.End, CreatedAt: now, Autopilot: autopilot, IgnoreUnregistered: ignoreUnregistered}
 	if sc.ID, err = m.st.CreateSellSchedule(ctx, sc); err != nil {
 		return 0, time.Time{}, err
 	}
@@ -236,7 +237,7 @@ func (m *sellManager) CancelSchedule(ctx context.Context, id int64) error {
 // the meal before is still served it can't post yet, so it schedules the
 // task for when that meal ends instead, replacing a schedule already
 // waiting, and returns the schedule's id and that time.
-func (m *sellManager) StartNow(ctx context.Context, userID int64, date, meal string, minRupees, maxRupees int, autopilot bool) (int64, time.Time, error) {
+func (m *sellManager) StartNow(ctx context.Context, userID int64, date, meal string, minRupees, maxRupees int, autopilot, ignoreUnregistered bool) (int64, time.Time, error) {
 	if minRupees <= 0 || maxRupees < minRupees || maxRupees > 10000 {
 		return 0, time.Time{}, errors.New("min_price must be at least 1 and max_price between min_price and 10000")
 	}
@@ -248,7 +249,7 @@ func (m *sellManager) StartNow(ctx context.Context, userID int64, date, meal str
 		if m.cfg.Live().HiddenMeal(meal) {
 			return 0, time.Time{}, errors.New("snacks are turned off in your settings")
 		}
-		return m.schedule(ctx, userID, 0, 0, slot, date, meal, minRupees, maxRupees, autopilot, opens, true)
+		return m.schedule(ctx, userID, 0, 0, slot, date, meal, minRupees, maxRupees, autopilot, ignoreUnregistered, opens, true)
 	}
 	extra := m.waitingExtra(ctx, date, meal)
 	if store.IsExtraSlot(meal) && extra == "" {
@@ -269,6 +270,21 @@ func (m *sellManager) SetScheduleAutopilot(ctx context.Context, id int64, on boo
 		return fmt.Errorf("sell schedule %d is not waiting; it may have started already", id)
 	}
 	m.log.Info("sell schedule autopilot", "schedule", id, "on", on)
+	m.changed()
+	return nil
+}
+
+// SetScheduleIgnoreUnregistered turns ignoring unregistered meals on or off
+// for a schedule that hasn't started its task.
+func (m *sellManager) SetScheduleIgnoreUnregistered(ctx context.Context, id int64, on bool) error {
+	ok, err := m.st.SetSellScheduleIgnoreUnregistered(ctx, id, on)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("sell schedule %d is not waiting; it may have started already", id)
+	}
+	m.log.Info("sell schedule ignore unregistered", "schedule", id, "on", on)
 	m.changed()
 	return nil
 }
@@ -391,6 +407,13 @@ func (m *sellManager) fire(id int64) {
 		}
 		if m.base.Err() != nil {
 			_ = m.st.RecoverSellSchedule(ctx, id)
+			return
+		}
+		if sc.IgnoreUnregistered && errors.Is(err, portal.ErrMealUnregistered) {
+			m.log.Info("scheduled sell task skipped; meal not registered", "schedule", id, "date", sc.Date, "meal", sc.Meal, "why", err.Error())
+			if err := m.st.SetSellScheduleResult(ctx, id, store.ScheduleSkipped, 0, err.Error()); err != nil {
+				m.log.Error("record sell schedule", "schedule", id, "err", err)
+			}
 			return
 		}
 		var temporary interface{ Temporary() bool }

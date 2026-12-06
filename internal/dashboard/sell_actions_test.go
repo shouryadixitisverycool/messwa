@@ -16,6 +16,7 @@ import (
 	"messwa/internal/accounts"
 	"messwa/internal/config"
 	"messwa/internal/mcpserver"
+	"messwa/internal/store"
 )
 
 type operatorCall struct {
@@ -35,11 +36,11 @@ type dashboardOperator struct {
 	scheduleAt time.Time
 }
 
-func (o *dashboardOperator) PlanSchedule(_ context.Context, user, id, revision int64, date, meal string, min, max int, at time.Time, auto bool) (int64, time.Time, error) {
+func (o *dashboardOperator) PlanSchedule(_ context.Context, user, id, revision int64, date, meal string, min, max int, at time.Time, auto, ignoreUnreg bool) (int64, time.Time, error) {
 	if o.failStart != nil {
 		return 0, time.Time{}, o.failStart
 	}
-	o.tasks = append(o.tasks, fmt.Sprintf("plan %d %d %d %s %s %d-%d %d %v", user, id, revision, date, meal, min, max, at.Unix(), auto))
+	o.tasks = append(o.tasks, fmt.Sprintf("plan %d %d %d %s %s %d-%d %d %v %v", user, id, revision, date, meal, min, max, at.Unix(), auto, ignoreUnreg))
 	return 4, at, nil
 }
 func (o *dashboardOperator) CancelPlannedSchedule(_ context.Context, id, revision int64) error {
@@ -74,8 +75,42 @@ func TestPlannerActionsAPI(t *testing.T) {
 	if res := admin.send(t, "POST", "/api/sell-action", in); res.StatusCode != 200 {
 		t.Fatalf("plan %d", res.StatusCode)
 	}
-	if len(op.tasks) != 1 || op.tasks[0] != fmt.Sprintf("plan %d 4 2 2026-11-16 lunch 30-60 1794890700 true", admin.user.ID) {
+	if len(op.tasks) != 1 || op.tasks[0] != fmt.Sprintf("plan %d 4 2 2026-11-16 lunch 30-60 1794890700 true true", admin.user.ID) {
 		t.Fatalf("plan arguments %+v", op.tasks)
+	}
+	in["ignore_unregistered"] = false
+	if res := admin.send(t, "POST", "/api/sell-action", in); res.StatusCode != 200 {
+		t.Fatalf("plan false %d", res.StatusCode)
+	}
+	if len(op.tasks) != 2 || op.tasks[1] != fmt.Sprintf("plan %d 4 2 2026-11-16 lunch 30-60 1794890700 true false", admin.user.ID) {
+		t.Fatalf("plan false arguments %+v", op.tasks)
+	}
+	if res := admin.send(t, "POST", "/api/sell-action", map[string]any{"action": "ignore-unregistered", "id": 4, "ignore_unregistered": false}); res.StatusCode != 200 {
+		t.Fatalf("ignore-unregistered %d", res.StatusCode)
+	}
+	if len(op.tasks) != 3 || op.tasks[2] != "ignore-unregistered 4 false" {
+		t.Fatalf("ignore-unregistered call %+v", op.tasks)
+	}
+	if res := admin.send(t, "POST", "/api/sell-action", map[string]any{"action": "ignore-unregistered", "id": 4}); res.StatusCode != 400 {
+		t.Fatalf("ignore-unregistered missing bool = %d, want 400", res.StatusCode)
+	}
+	// Editing an existing schedule without sending ignore_unregistered preserves its stored value.
+	now := time.Now()
+	savedID, err := st.CreateSellSchedule(t.Context(), store.SellSchedule{
+		Date: "2026-11-17", Meal: "dinner", UserID: admin.user.ID,
+		MinPaise: 3000, MaxPaise: 6000, StartsAt: now.Add(time.Hour), EndsAt: now.Add(2 * time.Hour),
+		CreatedAt: now, IgnoreUnregistered: false,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res := admin.send(t, "POST", "/api/sell-action", map[string]any{
+		"action": "plan", "id": savedID, "revision": 1, "date": "2026-11-17", "meal": "dinner", "min": 35, "max": 65, "at": 1794890700,
+	}); res.StatusCode != 200 {
+		t.Fatalf("plan preserve false %d", res.StatusCode)
+	}
+	if got := op.tasks[len(op.tasks)-1]; got != fmt.Sprintf("plan %d %d 1 2026-11-17 dinner 35-65 1794890700 false false", admin.user.ID, savedID) {
+		t.Fatalf("plan omitted ignore_unregistered clobbered stored false: %q", got)
 	}
 	op.failStart = errors.New("schedule changed in another tab")
 	if res := admin.send(t, "POST", "/api/sell-action", map[string]any{"action": "unplan", "id": 4, "revision": 2}); res.StatusCode != 409 {
@@ -91,7 +126,7 @@ func (o *dashboardOperator) StartOrSchedule(ctx context.Context, user int64, dat
 	o.tasks = append(o.tasks, fmt.Sprintf("schedule %d %s %s %d-%d", user, date, meal, min, max))
 	return 4, o.scheduleAt, nil
 }
-func (o *dashboardOperator) StartNow(ctx context.Context, user int64, date, meal string, min, max int, autopilot bool) (int64, time.Time, error) {
+func (o *dashboardOperator) StartNow(ctx context.Context, user int64, date, meal string, min, max int, autopilot, _ bool) (int64, time.Time, error) {
 	if autopilot {
 		o.tasks = append(o.tasks, fmt.Sprintf("autopilot start %d %s %s %d-%d", user, date, meal, min, max))
 		return 9, time.Time{}, nil
@@ -101,6 +136,10 @@ func (o *dashboardOperator) StartNow(ctx context.Context, user int64, date, meal
 }
 func (o *dashboardOperator) SetScheduleAutopilot(_ context.Context, id int64, on bool) error {
 	o.tasks = append(o.tasks, fmt.Sprintf("autopilot %d %v", id, on))
+	return nil
+}
+func (o *dashboardOperator) SetScheduleIgnoreUnregistered(_ context.Context, id int64, on bool) error {
+	o.tasks = append(o.tasks, fmt.Sprintf("ignore-unregistered %d %v", id, on))
 	return nil
 }
 func (o *dashboardOperator) CancelSchedule(_ context.Context, id int64) error {
