@@ -119,6 +119,26 @@ func (c *RegCache) Forget(userID int64) {
 	c.mu.Unlock()
 }
 
+// splitRegistrationRanges breaks [from, to] into contiguous YYYY-MM-DD ranges
+// each within the portal's two-calendar-month limit (end <= start.AddDate(0, 2, 0)).
+func splitRegistrationRanges(from, to string) [][2]string {
+	start, err1 := time.Parse(time.DateOnly, from)
+	end, err2 := time.Parse(time.DateOnly, to)
+	if err1 != nil || err2 != nil || !end.After(start.AddDate(0, 2, 0)) {
+		return [][2]string{{from, to}}
+	}
+	var ranges [][2]string
+	for cur := start; !cur.After(end); {
+		chunkEnd := cur.AddDate(0, 2, 0)
+		if chunkEnd.After(end) {
+			chunkEnd = end
+		}
+		ranges = append(ranges, [2]string{cur.Format(time.DateOnly), chunkEnd.Format(time.DateOnly)})
+		cur = chunkEnd.AddDate(0, 0, 1)
+	}
+	return ranges
+}
+
 func (c *RegCache) Registrations(ctx context.Context, userID int64, from, to string) ([]portal.Registration, error) {
 	key := from + ".." + to
 
@@ -149,17 +169,34 @@ func (c *RegCache) Registrations(ctx context.Context, userID int64, from, to str
 	fetchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), regFetchTimeout)
 	defer cancel()
 
+	ranges := splitRegistrationRanges(from, to)
 	var rows []portal.Registration
 	var err error
 	if readReg != nil {
-		rows, err = readReg(fetchCtx, userID, from, to)
+		for _, rg := range ranges {
+			var part []portal.Registration
+			part, err = readReg(fetchCtx, userID, rg[0], rg[1])
+			if err != nil {
+				rows = nil
+				break
+			}
+			rows = append(rows, part...)
+		}
 	} else if acc == nil {
 		err = portal.ErrNoKey
 	} else {
 		var p *portal.Client
 		p, err = acc.Portal(fetchCtx, userID)
 		if err == nil {
-			rows, err = p.Registrations(fetchCtx, from, to)
+			for _, rg := range ranges {
+				var part []portal.Registration
+				part, err = p.Registrations(fetchCtx, rg[0], rg[1])
+				if err != nil {
+					rows = nil
+					break
+				}
+				rows = append(rows, part...)
+			}
 		}
 	}
 	now := time.Now()

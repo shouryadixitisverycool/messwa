@@ -292,6 +292,7 @@ type RecapMeal struct {
 
 type SalesOpts struct {
 	SkipBill     bool
+	SkipUpcoming bool
 	OnlyDates    bool
 	PastDays     int
 	ExtrasFilter map[string]bool
@@ -612,7 +613,7 @@ func (s *Server) BuildSales(ctx context.Context, cache *RegCache, u *accounts.Us
 	if opts.OnlyDates {
 		regFrom = ymd(today)
 		to = ymd(today.AddDate(0, 0, 1))
-	} else if out.Owner {
+	} else if out.Owner && !opts.SkipUpcoming {
 		to = ymd(today.AddDate(0, 0, 27))
 	}
 	rows, err := cache.Registrations(ctx, uid, regFrom, to)
@@ -765,14 +766,16 @@ func (s *Server) BuildSales(ctx context.Context, cache *RegCache, u *accounts.Us
 		}
 	}
 	if out.Owner {
-		for day := today; !day.After(today.AddDate(0, 0, 27)); day = day.AddDate(0, 0, 1) {
-			sd := SalesDay{Date: ymd(day)}
-			for _, w := range sched.Windows(day) {
-				c := cellFor(sd.Date, w)
-				c.Sellable = c.State == "open"
-				sd.Cells = append(sd.Cells, c)
+		if !opts.SkipUpcoming {
+			for day := today; !day.After(today.AddDate(0, 0, 27)); day = day.AddDate(0, 0, 1) {
+				sd := SalesDay{Date: ymd(day)}
+				for _, w := range sched.Windows(day) {
+					c := cellFor(sd.Date, w)
+					c.Sellable = c.State == "open"
+					sd.Cells = append(sd.Cells, c)
+				}
+				out.Upcoming = append(out.Upcoming, sd)
 			}
-			out.Upcoming = append(out.Upcoming, sd)
 		}
 		if err := s.fillFriendMeals(ctx, sched, asks, &out, ymd(recent), now, loc, running, waiting, slotSales); err != nil {
 			return out, err

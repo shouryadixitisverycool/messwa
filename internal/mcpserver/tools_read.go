@@ -149,15 +149,16 @@ func (s *Server) getSalesLedger(ctx context.Context, req *mcp.CallToolRequest, i
 		return nil, SalesState{}, err
 	}
 	skipBill := in.IncludeBill != nil && !*in.IncludeBill
+	skipUpcoming := in.IncludeUpcoming != nil && !*in.IncludeUpcoming
 	pastDays := clamp(in.PastDays, 7, 35)
-	st, err := s.BuildSales(ctx, s.RegCache(), u, SalesOpts{SkipBill: skipBill, PastDays: pastDays})
+	st, err := s.BuildSales(ctx, s.RegCache(), u, SalesOpts{SkipBill: skipBill, SkipUpcoming: skipUpcoming, PastDays: pastDays})
 	if err != nil {
 		return nil, SalesState{}, mapError(err)
 	}
 	if pastDays < len(st.Days) {
 		st.Days = st.Days[len(st.Days)-pastDays:]
 	}
-	if in.IncludeUpcoming != nil && !*in.IncludeUpcoming {
+	if skipUpcoming {
 		st.Upcoming = nil
 	} else {
 		upDays := clamp(in.UpcomingDays, 7, 28)
@@ -193,12 +194,22 @@ func (s *Server) getWeeklyRecap(ctx context.Context, req *mcp.CallToolRequest, i
 	if err != nil {
 		return nil, WeeklyRecapOut{}, err
 	}
-	st, err := s.BuildSales(ctx, s.RegCache(), u, SalesOpts{SkipBill: true})
+	limit := clamp(in.Weeks, 4, 12)
+	local := s.Now().In(s.cfg.Location())
+	// Days elapsed in the current Mon-Sun week (Mon=0 .. Sun=6). Include
+	// limit complete Mon-Sun weeks strictly before this week's Monday.
+	daysSinceMon := (int(local.Weekday()) + 6) % 7
+	pastDays := limit*7 + daysSinceMon + 1
+	st, err := s.BuildSales(ctx, s.RegCache(), u, SalesOpts{
+		SkipBill:     true,
+		SkipUpcoming: true,
+		PastDays:     pastDays,
+		ExtrasFilter: map[string]bool{},
+	})
 	if err != nil {
 		return nil, WeeklyRecapOut{}, mapError(err)
 	}
 	weeks := WeeklyRecapsFromState(st)
-	limit := clamp(in.Weeks, 4, 12)
 	if len(weeks) > limit {
 		weeks = weeks[:limit]
 	}

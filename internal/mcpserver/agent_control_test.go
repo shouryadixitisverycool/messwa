@@ -1173,3 +1173,126 @@ func TestUploadInflightLimitAndReadDeadline(t *testing.T) {
 		}
 	}
 }
+
+func TestSalesLedgerAndWeeklyRecapSplitPortalRanges(t *testing.T) {
+	ctx := t.Context()
+	accounts.CheapHashing()
+	st, err := store.Open(filepath.Join(t.TempDir(), "ranges.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	acc, err := accounts.New(st, strings.Repeat("12", 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner, _ := acc.Add(ctx, "owner", "long enough pw", accounts.Admin)
+	readTok, _, _ := acc.CreateTokenWithScopes(ctx, owner.ID, "r", []string{accounts.ScopeRead})
+
+	cfg := config.Default()
+	cfg.ApplySaved(nil)
+	loc := cfg.Location()
+
+	var mu sync.Mutex
+	var calls [][2]string
+	s := New(cfg, st, nil)
+	s.SetAccounts(acc)
+	s.RegCache().ReadRegistrations = func(_ context.Context, _ int64, from, to string) ([]portal.Registration, error) {
+		start, err1 := time.Parse(time.DateOnly, from)
+		end, err2 := time.Parse(time.DateOnly, to)
+		if err1 != nil || err2 != nil || end.Before(start) || end.After(start.AddDate(0, 2, 0)) {
+			return nil, errors.New("registration range must be ordered and no longer than two months")
+		}
+		mu.Lock()
+		calls = append(calls, [2]string{from, to})
+		mu.Unlock()
+		var rows []portal.Registration
+		for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
+			rows = append(rows, portal.Registration{
+				Date: d.Format(time.DateOnly),
+				Meal: "lunch",
+				Mess: "kadamba-veg",
+			})
+		}
+		return rows, nil
+	}
+
+	h, _ := s.HTTPHandler("", false)
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+	sess := connectMCP(t, srv.URL, readTok)
+
+	// 1. On 2026-03-20, past_days=35 + upcoming_days=28 spans 2026-02-14..2026-04-16 (> 2 months).
+	// RegCache must split into <=2-month portal calls and merge all registrations.
+	s.SetClock(func() time.Time { return time.Date(2026, 3, 20, 12, 0, 0, 0, loc) })
+	ledRes, _ := sess.CallTool(ctx, &mcp.CallToolParams{
+		Name: "get_sales_ledger",
+		Arguments: map[string]any{
+			"past_days":     35,
+			"upcoming_days": 28,
+			"include_bill":  false,
+		},
+	})
+	led := decodeStructured[SalesState](t, ledRes)
+	if led.Portal != "" {
+		t.Fatalf("get_sales_ledger portal error = %q", led.Portal)
+	}
+	if len(led.Days) != 35 || led.Days[0].Date != "2026-02-14" {
+		t.Fatalf("days len=%d first=%v, want 35 starting 2026-02-14", len(led.Days), led.Days[0].Date)
+	}
+	if len(led.Upcoming) != 28 || led.Upcoming[len(led.Upcoming)-1].Date != "2026-04-16" {
+		t.Fatalf("upcoming len=%d last=%v, want 28 ending 2026-04-16", len(led.Upcoming), led.Upcoming[len(led.Upcoming)-1].Date)
+	}
+	// Verify registrations from both chunks populated cells (not "unknown" or "none").
+	findLunch := func(d SalesDay) string {
+		for _, c := range d.Cells {
+			if c.Meal == "lunch" {
+				return c.State
+			}
+		}
+		return ""
+	}
+	if stFeb := findLunch(led.Days[0]); stFeb != "wasted" {
+		t.Fatalf("2026-02-14 lunch state = %q, want wasted", stFeb)
+	}
+	if stApr := findLunch(led.Upcoming[len(led.Upcoming)-1]); stApr != "open" {
+		t.Fatalf("2026-04-16 lunch state = %q, want open", stApr)
+	}
+	mu.Lock()
+	gotCalls := append([][2]string(nil), calls...)
+	calls = nil
+	mu.Unlock()
+	wantCalls := [][2]string{{"2026-02-14", "2026-04-14"}, {"2026-04-15", "2026-04-16"}}
+	if !slices.Equal(gotCalls, wantCalls) {
+		t.Fatalf("portal split calls = %v, want %v", gotCalls, wantCalls)
+	}
+
+	// 2. On Wednesday 2026-03-25, default get_weekly_recap returns 4 full completed weeks,
+	// and weeks=8 returns 8 full completed weeks (split cleanly within 2-month portal limit).
+	s.SetClock(func() time.Time { return time.Date(2026, 3, 25, 12, 0, 0, 0, loc) })
+	rec4Res, _ := sess.CallTool(ctx, &mcp.CallToolParams{Name: "get_weekly_recap"})
+	rec4 := decodeStructured[WeeklyRecapOut](t, rec4Res)
+	if len(rec4.Weeks) != 4 {
+		t.Fatalf("default get_weekly_recap returned %d weeks, want 4 (%+v)", len(rec4.Weeks), rec4.Weeks)
+	}
+	if rec4.Weeks[0].Start != "2026-03-16" || rec4.Weeks[3].Start != "2026-02-23" {
+		t.Fatalf("default 4 weeks starts = %q..%q", rec4.Weeks[0].Start, rec4.Weeks[3].Start)
+	}
+
+	rec8Res, _ := sess.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "get_weekly_recap",
+		Arguments: map[string]any{"weeks": 8},
+	})
+	rec8 := decodeStructured[WeeklyRecapOut](t, rec8Res)
+	if len(rec8.Weeks) != 8 {
+		t.Fatalf("get_weekly_recap(weeks=8) returned %d weeks, want 8", len(rec8.Weeks))
+	}
+	if rec8.Weeks[0].Start != "2026-03-16" || rec8.Weeks[7].Start != "2026-01-26" {
+		t.Fatalf("8 weeks starts = %q..%q, want 2026-03-16..2026-01-26", rec8.Weeks[0].Start, rec8.Weeks[7].Start)
+	}
+	for _, w := range rec8.Weeks {
+		if w.Unknown != 0 || w.Wasted != 7 {
+			t.Fatalf("week %s has unknown=%d wasted=%d, want unknown=0 wasted=7", w.Start, w.Unknown, w.Wasted)
+		}
+	}
+}
