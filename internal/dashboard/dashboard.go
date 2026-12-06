@@ -86,19 +86,20 @@ type state struct {
 // it. Prices are rupees, times unix seconds. Mess is known only for a
 // friend's meal; for your own the page takes it from the sales ledger.
 type scheduledSale struct {
-	ID        int64   `json:"id"`
-	Date      string  `json:"date"`
-	Meal      string  `json:"meal"`
-	BaseMeal  string  `json:"base_meal"`
-	Extra     string  `json:"extra,omitempty"`
-	ForFriend bool    `json:"for_friend,omitempty"`
-	Friend    string  `json:"friend,omitempty"`
-	Mess      string  `json:"mess,omitempty"`
-	At        int64   `json:"at"`
-	Ends      int64   `json:"ends"`
-	Min       float64 `json:"min"`
-	Max       float64 `json:"max"`
-	Autopilot bool    `json:"autopilot,omitempty"`
+	ID                 int64   `json:"id"`
+	Date               string  `json:"date"`
+	Meal               string  `json:"meal"`
+	BaseMeal           string  `json:"base_meal"`
+	Extra              string  `json:"extra,omitempty"`
+	ForFriend          bool    `json:"for_friend,omitempty"`
+	Friend             string  `json:"friend,omitempty"`
+	Mess               string  `json:"mess,omitempty"`
+	At                 int64   `json:"at"`
+	Ends               int64   `json:"ends"`
+	Min                float64 `json:"min"`
+	Max                float64 `json:"max"`
+	Autopilot          bool    `json:"autopilot,omitempty"`
+	IgnoreUnregistered bool    `json:"ignore_unregistered"`
 	// Opens is the earliest the offer may go up, when OpensAfter, the
 	// meal before, ends: Start now waits for it.
 	Opens      int64  `json:"opens,omitempty"`
@@ -118,7 +119,7 @@ func scheduledSales(ctx context.Context, srv *mcpserver.Server) ([]scheduledSale
 			continue
 		}
 		v := scheduledSale{ID: sc.ID, Date: sc.Date, Meal: sc.Meal, Extra: sc.Extra, At: srv.ScheduledAt(sc).Unix(), Ends: sc.EndsAt.Unix(),
-			Min: float64(sc.MinPaise) / 100, Max: float64(sc.MaxPaise) / 100, Autopilot: sc.Autopilot}
+			Min: float64(sc.MinPaise) / 100, Max: float64(sc.MaxPaise) / 100, Autopilot: sc.Autopilot, IgnoreUnregistered: sc.IgnoreUnregistered}
 		v.Opens, v.OpensAfter = opensAt(srv, sc.Date, sc.Meal)
 		v.BaseMeal, _, _ = strings.Cut(sc.Meal, "#")
 		if store.IsFriendSlot(sc.Meal) {

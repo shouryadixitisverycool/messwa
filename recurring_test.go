@@ -37,7 +37,7 @@ func recurringFixture(t *testing.T, path string) (*sellFixture, *sellManager, *r
 }
 
 func testRule(p *recurringPortal) store.RecurringRule {
-	return store.RecurringRule{Name: "Weekday lunches", From: p.rows[0].Date, Through: p.rows[len(p.rows)-1].Date, Weekdays: []int{0, 1, 2, 3, 4, 5, 6}, Meals: []string{"lunch"}, Min: 30, Max: 60, Before: 15, Enabled: true}
+	return store.RecurringRule{Name: "Weekday lunches", From: p.rows[0].Date, Through: p.rows[len(p.rows)-1].Date, Weekdays: []int{0, 1, 2, 3, 4, 5, 6}, Meals: []string{"lunch"}, Min: 30, Max: 60, Before: 15, IgnoreUnregistered: true, Enabled: true}
 }
 
 func waitingRuleSchedules(t *testing.T, st *store.Store, id int64) []store.SellSchedule {
@@ -120,7 +120,7 @@ func TestRecurringRuleEditsPreserveOverridesAndActiveSales(t *testing.T) {
 			t.Fatal(err)
 		}
 		sc := waitingRuleSchedules(t, f.st, r.ID)[0]
-		if _, _, err := m.PlanSchedule(ctx, 7, sc.ID, sc.Revision, sc.Date, sc.Meal, 35, 75, sc.StartsAt, true); err != nil {
+		if _, _, err := m.PlanSchedule(ctx, 7, sc.ID, sc.Revision, sc.Date, sc.Meal, 35, 75, sc.StartsAt, true, true); err != nil {
 			t.Fatal(err)
 		}
 		r.Min, r.Max = 40, 80
@@ -144,7 +144,7 @@ func TestRecurringRuleEditsPreserveOverridesAndActiveSales(t *testing.T) {
 			t.Fatal(err)
 		}
 		time.Sleep(time.Until(listOpens(m.cfg, slot)))
-		task, at, err := m.StartNow(ctx, 7, active.Date, active.Meal, 40, 80, false)
+		task, at, err := m.StartNow(ctx, 7, active.Date, active.Meal, 40, 80, false, true)
 		if err != nil || !at.IsZero() {
 			t.Fatal("start now:", at, err)
 		}
@@ -282,7 +282,7 @@ func TestRecurringRejectsInvalidAndUsedRegistrations(t *testing.T) {
 		if len(waitingRuleSchedules(t, f.st, r.ID)) != 1 {
 			t.Fatal("used, cancelled, extra or ambiguous registration scheduled")
 		}
-		if _, _, err := m.PlanSchedule(ctx, 8, waitingRuleSchedules(t, f.st, r.ID)[0].ID, 1, p.rows[4].Date, "lunch", 30, 60, waitingRuleSchedules(t, f.st, r.ID)[0].StartsAt, false); err == nil {
+		if _, _, err := m.PlanSchedule(ctx, 8, waitingRuleSchedules(t, f.st, r.ID)[0].ID, 1, p.rows[4].Date, "lunch", 30, 60, waitingRuleSchedules(t, f.st, r.ID)[0].StartsAt, false, true); err == nil {
 			t.Fatal("cross-account edit allowed")
 		}
 		stale := r
@@ -406,4 +406,45 @@ func TestRelativeRangeRoundsToFiveRupees(t *testing.T) {
 			t.Errorf("relativeRange(%v, %+v) = %d-%d, want %d-%d", c.median, c.rel, lo, hi, c.low, c.high)
 		}
 	}
+}
+
+func TestRecurringRulePropagatesIgnoreUnregistered(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "data.db")
+	synctest.Test(t, func(t *testing.T) {
+		f, m, p, cancel := recurringFixture(t, path)
+		defer cancel()
+		ctx := t.Context()
+		r := testRule(p)
+		r.IgnoreUnregistered = true
+		r, err := m.SaveRecurringRule(ctx, 7, r, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, sc := range waitingRuleSchedules(t, f.st, r.ID) {
+			if !sc.IgnoreUnregistered {
+				t.Fatalf("generated schedule did not inherit IgnoreUnregistered=true: %+v", sc)
+			}
+		}
+		// Hand-toggle one schedule to override it; apply_waiting must leave it alone.
+		handToggled := waitingRuleSchedules(t, f.st, r.ID)[0]
+		if err := m.SetScheduleIgnoreUnregistered(ctx, handToggled.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		r.IgnoreUnregistered = false
+		r, err = m.SaveRecurringRule(ctx, 7, r, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, sc := range waitingRuleSchedules(t, f.st, r.ID) {
+			if sc.ID == handToggled.ID {
+				if !sc.IgnoreUnregistered || !sc.Overridden {
+					t.Fatalf("apply_waiting overwrote hand-toggled schedule: %+v", sc)
+				}
+			} else if sc.IgnoreUnregistered {
+				t.Fatalf("apply_waiting did not propagate IgnoreUnregistered=false: %+v", sc)
+			}
+		}
+		cancel()
+		synctest.Wait()
+	})
 }

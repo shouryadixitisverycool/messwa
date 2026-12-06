@@ -19,18 +19,19 @@ CREATE TABLE IF NOT EXISTS planner_kept (
 );`
 
 type RecurringRule struct {
-	ID        int64    `json:"id"`
-	UserID    int64    `json:"-"`
-	Revision  int64    `json:"revision"`
-	Name      string   `json:"name"`
-	From      string   `json:"from"`
-	Through   string   `json:"through"`
-	Weekdays  []int    `json:"weekdays"` // Sunday=0, in the mess timezone
-	Meals     []string `json:"meals"`
-	Min       int      `json:"min"`
-	Max       int      `json:"max"`
-	Before    int      `json:"before"` // minutes before serving; negative means after
-	Autopilot bool     `json:"autopilot"`
+	ID                 int64    `json:"id"`
+	UserID             int64    `json:"-"`
+	Revision           int64    `json:"revision"`
+	Name               string   `json:"name"`
+	From               string   `json:"from"`
+	Through            string   `json:"through"`
+	Weekdays           []int    `json:"weekdays"` // Sunday=0, in the mess timezone
+	Meals              []string `json:"meals"`
+	Min                int      `json:"min"`
+	Max                int      `json:"max"`
+	Before             int      `json:"before"` // minutes before serving; negative means after
+	Autopilot          bool     `json:"autopilot"`
+	IgnoreUnregistered bool     `json:"ignore_unregistered"`
 	// Pricing is "median" to price each meal from its market median with
 	// Relative's percentages; Min and Max then apply only to meals with no
 	// median yet. Empty means Min and Max for every meal.
@@ -49,7 +50,7 @@ func (s *Store) RecurringRules(ctx context.Context) ([]RecurringRule, error) {
 	defer rows.Close()
 	out := []RecurringRule{}
 	for rows.Next() {
-		var r RecurringRule
+		r := RecurringRule{IgnoreUnregistered: true}
 		var body string
 		var id, user, revision int64
 		var enabled bool
@@ -184,7 +185,7 @@ func (s *Store) ApplyRecurringSchedule(ctx context.Context, sc SellSchedule, can
 		return false, err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `UPDATE sell_schedules SET min_paise=?,max_paise=?,starts_at=?,autopilot=?,state=?,detail=?,revision=revision+1,rule_revision=?,retry_at=0,attempts=0,ended_at=? WHERE id=? AND revision=? AND rule_id=? AND state='waiting' AND overridden=0 AND EXISTS(SELECT 1 FROM recurring_rules WHERE id=? AND revision=? AND deleted=0)`, sc.MinPaise, sc.MaxPaise, sc.StartsAt.Unix(), sc.Autopilot, state, detail, sc.RuleRevision, func() int64 {
+	res, err := tx.ExecContext(ctx, `UPDATE sell_schedules SET min_paise=?,max_paise=?,starts_at=?,autopilot=?,ignore_unregistered=?,state=?,detail=?,revision=revision+1,rule_revision=?,retry_at=0,attempts=0,ended_at=? WHERE id=? AND revision=? AND rule_id=? AND state='waiting' AND overridden=0 AND EXISTS(SELECT 1 FROM recurring_rules WHERE id=? AND revision=? AND deleted=0)`, sc.MinPaise, sc.MaxPaise, sc.StartsAt.Unix(), sc.Autopilot, sc.IgnoreUnregistered, state, detail, sc.RuleRevision, func() int64 {
 		if cancel {
 			return time.Now().Unix()
 		}

@@ -244,7 +244,7 @@ func (m *sellManager) ruleCandidates(ctx context.Context, r store.RecurringRule,
 			continue
 		}
 		lo, hi, _ := price(row.Date, row.Meal)
-		out = append(out, store.SellSchedule{RuleID: r.ID, RuleRevision: r.Revision, UserID: r.UserID, Date: row.Date, Meal: row.Meal, MinPaise: lo, MaxPaise: hi, StartsAt: ruleAt(m.cfg, r, slot), EndsAt: slot.End, CreatedAt: now, Autopilot: r.Autopilot})
+		out = append(out, store.SellSchedule{RuleID: r.ID, RuleRevision: r.Revision, UserID: r.UserID, Date: row.Date, Meal: row.Meal, MinPaise: lo, MaxPaise: hi, StartsAt: ruleAt(m.cfg, r, slot), EndsAt: slot.End, CreatedAt: now, Autopilot: r.Autopilot, IgnoreUnregistered: r.IgnoreUnregistered})
 	}
 	slices.SortFunc(out, func(a, b store.SellSchedule) int { return a.StartsAt.Compare(b.StartsAt) })
 	return out, exceptions, existing, nil
@@ -364,7 +364,7 @@ func (m *sellManager) SaveRecurringRule(ctx context.Context, user int64, r store
 					return r, e
 				}
 				sc.MinPaise, sc.MaxPaise, _ = price(sc.Date, sc.Meal)
-				sc.Autopilot, sc.StartsAt = r.Autopilot, ruleAt(m.cfg, r, slot)
+				sc.Autopilot, sc.IgnoreUnregistered, sc.StartsAt = r.Autopilot, r.IgnoreUnregistered, ruleAt(m.cfg, r, slot)
 			}
 			ok, e := m.st.ApplyRecurringSchedule(ctx, sc, cancel)
 			if e != nil {

@@ -458,4 +458,39 @@ func TestSalesAhead(t *testing.T) {
 	if out := get(); out.Ahead != nil || to != "2026-11-30" {
 		t.Fatalf("ahead %+v and read to %s at lunchtime", out.Ahead, to)
 	}
+
+	// A skipped schedule leaves ScheduleIssue and ScheduleState empty (and masks an older failed row).
+	failedID, err := st.CreateSellSchedule(ctx, store.SellSchedule{Date: "2026-11-03", Meal: "dinner", MinPaise: 4000, MaxPaise: 6000,
+		StartsAt: clock.Add(-time.Hour), EndsAt: clock.Add(time.Hour), CreatedAt: clock.Add(-2 * time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.EndSellSchedule(ctx, failedID, store.ScheduleFailed, 0, "old failure", clock.Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	skippedID, err := st.CreateSellSchedule(ctx, store.SellSchedule{Date: "2026-11-03", Meal: "dinner", MinPaise: 4000, MaxPaise: 6000,
+		StartsAt: clock.Add(-30 * time.Minute), EndsAt: clock.Add(time.Hour), CreatedAt: clock.Add(-30 * time.Minute), IgnoreUnregistered: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.EndSellSchedule(ctx, skippedID, store.ScheduleSkipped, 0, "meal is not registered", clock.Add(-15*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	out = get()
+	var dinnerCell *cell
+	for i := range out.Days {
+		if out.Days[i].Date == "2026-11-03" {
+			for j := range out.Days[i].Cells {
+				if out.Days[i].Cells[j].Meal == "dinner" {
+					dinnerCell = &out.Days[i].Cells[j]
+				}
+			}
+		}
+	}
+	if dinnerCell == nil {
+		t.Fatal("missing 2026-11-03 dinner cell")
+	}
+	if dinnerCell.ScheduleIssue != "" || dinnerCell.ScheduleState != "" {
+		t.Fatalf("skipped schedule surfaced issue on cell: state=%q issue=%q", dinnerCell.ScheduleState, dinnerCell.ScheduleIssue)
+	}
 }

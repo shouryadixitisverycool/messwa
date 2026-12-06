@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"path/filepath"
 	"testing"
 	"time"
@@ -103,5 +104,88 @@ func TestLegacyScheduleRecoveryFindsItsExistingTask(t *testing.T) {
 	sc, err := s.GetSellSchedule(ctx, id)
 	if err != nil || sc.TaskID != task || sc.State != ScheduleStarted {
 		t.Fatalf("legacy recovery %+v %v", sc, err)
+	}
+}
+
+func TestMigrateSellSchedulesIgnoreUnregisteredDefaultOn(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "legacy.db")
+	// Simulate an existing deployment DB created before ignore_unregistered existed.
+	raw, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().Unix()
+	if _, err := raw.Exec(`
+		CREATE TABLE sell_schedules (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			date TEXT NOT NULL,
+			meal TEXT NOT NULL,
+			min_paise INTEGER NOT NULL,
+			max_paise INTEGER NOT NULL,
+			user_id INTEGER NOT NULL,
+			handoff TEXT NOT NULL DEFAULT '',
+			starts_at INTEGER NOT NULL,
+			ends_at INTEGER NOT NULL,
+			state TEXT NOT NULL DEFAULT 'waiting',
+			task_id INTEGER NOT NULL DEFAULT 0,
+			detail TEXT NOT NULL DEFAULT '',
+			created_at INTEGER NOT NULL,
+			ended_at INTEGER NOT NULL DEFAULT 0,
+			autopilot INTEGER NOT NULL DEFAULT 0
+		);
+		INSERT INTO sell_schedules(date,meal,min_paise,max_paise,user_id,starts_at,ends_at,created_at)
+		VALUES('2026-11-16','lunch',3000,6000,7,?,?,?);
+	`, now+3600, now+7200, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := raw.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	sc, err := s.GetSellSchedule(t.Context(), 1)
+	if err != nil || sc == nil {
+		t.Fatalf("get migrated schedule: %v %v", sc, err)
+	}
+	if !sc.IgnoreUnregistered {
+		t.Fatalf("existing schedule after migration has IgnoreUnregistered=false, want true: %+v", sc)
+	}
+	ok, err := s.SetSellScheduleIgnoreUnregistered(t.Context(), 1, false)
+	if err != nil || !ok {
+		t.Fatalf("toggle off: %v %v", ok, err)
+	}
+	sc, err = s.GetSellSchedule(t.Context(), 1)
+	if err != nil || sc.IgnoreUnregistered || sc.Revision != 2 {
+		t.Fatalf("after toggle off: %+v %v", sc, err)
+	}
+	// Toggling a rule schedule marks it overridden; toggling a non-waiting schedule returns false.
+	r, err := s.SaveRecurringRule(t.Context(), RecurringRule{UserID: 7, Name: "Dinners", Enabled: true, IgnoreUnregistered: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rid, err := s.CreateSellSchedule(t.Context(), SellSchedule{
+		RuleID: r.ID, RuleRevision: r.Revision, UserID: 7, Date: "2026-11-17", Meal: "dinner",
+		MinPaise: 3000, MaxPaise: 6000, StartsAt: time.Unix(now+3600, 0), EndsAt: time.Unix(now+7200, 0),
+		CreatedAt: time.Unix(now, 0), IgnoreUnregistered: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.SetSellScheduleIgnoreUnregistered(t.Context(), rid, false); err != nil || !ok {
+		t.Fatalf("toggle rule schedule: %v %v", ok, err)
+	}
+	rsc, err := s.GetSellSchedule(t.Context(), rid)
+	if err != nil || rsc.IgnoreUnregistered || !rsc.Overridden || rsc.Revision != 2 {
+		t.Fatalf("rule schedule after toggle: %+v %v", rsc, err)
+	}
+	if ok, err := s.EndSellSchedule(t.Context(), rid, ScheduleSkipped, 0, "meal is not registered", time.Now()); err != nil || !ok {
+		t.Fatalf("skip schedule: %v %v", ok, err)
+	}
+	if ok, err := s.SetSellScheduleIgnoreUnregistered(t.Context(), rid, true); err != nil || ok {
+		t.Fatalf("toggled non-waiting schedule: %v %v", ok, err)
 	}
 }

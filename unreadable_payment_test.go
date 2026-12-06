@@ -85,7 +85,7 @@ func TestAutopilotUnreadablePaymentInTurn(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		m := f.manager(ctx)
-		id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 20, 20, true)
+		id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 20, 20, true, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -129,7 +129,7 @@ func TestUnreadablePaymentBeforeTurn(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			m := f.negotiatingManager(ctx, 50)
-			id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, autopilot)
+			id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, autopilot, true)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -178,7 +178,7 @@ func TestUnreadablePaymentWhileAnotherHolds(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		m := f.negotiatingManager(ctx, 50)
-		id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, true)
+		id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, true, true)
 		if err != nil {
 			t.Fatal(err)
 		}

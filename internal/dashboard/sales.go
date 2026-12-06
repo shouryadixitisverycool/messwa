@@ -186,17 +186,18 @@ type aheadCell struct {
 // cellSchedule is a sale waiting for its meal: it starts a sell task at
 // At (unix seconds) with this price range in rupees.
 type cellSchedule struct {
-	RuleID     int64   `json:"rule_id,omitempty"`
-	Overridden bool    `json:"overridden,omitempty"`
-	Revision   int64   `json:"revision"`
-	State      string  `json:"state"`
-	Detail     string  `json:"detail,omitempty"`
-	RetryAt    int64   `json:"retry_at,omitempty"`
-	ID         int64   `json:"id"`
-	At         int64   `json:"at"`
-	Min        float64 `json:"min"`
-	Max        float64 `json:"max"`
-	Autopilot  bool    `json:"autopilot,omitempty"`
+	RuleID             int64   `json:"rule_id,omitempty"`
+	Overridden         bool    `json:"overridden,omitempty"`
+	Revision           int64   `json:"revision"`
+	State              string  `json:"state"`
+	Detail             string  `json:"detail,omitempty"`
+	RetryAt            int64   `json:"retry_at,omitempty"`
+	ID                 int64   `json:"id"`
+	At                 int64   `json:"at"`
+	Min                float64 `json:"min"`
+	Max                float64 `json:"max"`
+	Autopilot          bool    `json:"autopilot,omitempty"`
+	IgnoreUnregistered bool    `json:"ignore_unregistered"`
 }
 
 // taskBuyer is one of a running task's buyers. Key is what the sell
@@ -513,7 +514,7 @@ func buildSalesWith(ctx context.Context, cfg *config.Config, srv *mcpserver.Serv
 				issues[sc.Date+"|"+sc.Meal] = sc
 			}
 			if sc.State == store.ScheduleWaiting || sc.State == store.ScheduleStarting {
-				cs := &cellSchedule{ID: sc.ID, RuleID: sc.RuleID, Overridden: sc.Overridden, Revision: sc.Revision, State: sc.State, Detail: sc.Detail, RetryAt: unix(sc.RetryAt), At: srv.ScheduledAt(sc).Unix(), Min: float64(sc.MinPaise) / 100, Max: float64(sc.MaxPaise) / 100, Autopilot: sc.Autopilot}
+				cs := &cellSchedule{ID: sc.ID, RuleID: sc.RuleID, Overridden: sc.Overridden, Revision: sc.Revision, State: sc.State, Detail: sc.Detail, RetryAt: unix(sc.RetryAt), At: srv.ScheduledAt(sc).Unix(), Min: float64(sc.MinPaise) / 100, Max: float64(sc.MaxPaise) / 100, Autopilot: sc.Autopilot, IgnoreUnregistered: sc.IgnoreUnregistered}
 				waiting[sc.Date+"|"+sc.Meal] = cs
 				if sc.Extra != "" || store.IsExtraSlot(sc.Meal) {
 					bk := sc.Date + "|" + store.BaseMeal(sc.Meal)
@@ -1042,7 +1043,7 @@ func mealExtrasHandler(cfg *config.Config, srv *mcpserver.Server, cache *regCach
 				if sc.Extra == "" && !store.IsExtraSlot(sc.Meal) {
 					continue
 				}
-				cs := &cellSchedule{ID: sc.ID, RuleID: sc.RuleID, Overridden: sc.Overridden, Revision: sc.Revision, State: sc.State, Detail: sc.Detail, RetryAt: unix(sc.RetryAt), At: srv.ScheduledAt(sc).Unix(), Min: float64(sc.MinPaise) / 100, Max: float64(sc.MaxPaise) / 100, Autopilot: sc.Autopilot}
+				cs := &cellSchedule{ID: sc.ID, RuleID: sc.RuleID, Overridden: sc.Overridden, Revision: sc.Revision, State: sc.State, Detail: sc.Detail, RetryAt: unix(sc.RetryAt), At: srv.ScheduledAt(sc).Unix(), Min: float64(sc.MinPaise) / 100, Max: float64(sc.MaxPaise) / 100, Autopilot: sc.Autopilot, IgnoreUnregistered: sc.IgnoreUnregistered}
 				scheds = append(scheds, extraSchedRec{slot: sc.Meal, extra: sc.Extra, sched: cs})
 			}
 			ds, derr := srv.Deliveries(ctx)

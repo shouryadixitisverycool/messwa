@@ -21,7 +21,7 @@ type extraTestOperator struct {
 	extraErr   error
 }
 
-func (o *extraTestOperator) StartExtras(_ context.Context, userID int64, date, meal, extraName string, count, min, max int, at time.Time, startNow, autopilot bool) (mcpserver.ExtraSaleResult, error) {
+func (o *extraTestOperator) StartExtras(_ context.Context, userID int64, date, meal, extraName string, count, min, max int, at time.Time, startNow, autopilot, ignoreUnreg bool) (mcpserver.ExtraSaleResult, error) {
 	o.extraCalls = append(o.extraCalls, date+"|"+meal+"|"+extraName)
 	if o.extraErr != nil {
 		return mcpserver.ExtraSaleResult{}, o.extraErr

@@ -32,7 +32,7 @@ func TestHolderWhoOffersLessLosesTurn(t *testing.T) {
 				ctx, cancel := context.WithCancel(t.Context())
 				defer cancel()
 				m := f.negotiatingManager(ctx, 60)
-				id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, tc.autopilot)
+				id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, tc.autopilot, true)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -93,7 +93,7 @@ func TestHolderWhoRepeatsPriceKeepsTurn(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		m := f.negotiatingManager(ctx, 60)
-		id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, false)
+		id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, false, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -119,7 +119,7 @@ func TestHolderWhoRejectsAgreedPriceLosesTurn(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		m := f.negotiatingManager(ctx, 60)
-		id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, false)
+		id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, false, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -146,7 +146,7 @@ func TestHolderCantDoTooMuchBacksOut(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		m := f.negotiatingManager(ctx, 60)
-		id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, false)
+		id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, false, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -178,7 +178,7 @@ func TestHolderTooMuchThenApologyReleasesTurn(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		m := f.negotiatingManager(ctx, 60)
-		id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, false)
+		id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, false, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -210,7 +210,7 @@ func TestHolderLessBalancePayLaterDoesNotBackOut(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		m := f.negotiatingManager(ctx, 60)
-		id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, true)
+		id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, true, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -236,7 +236,7 @@ func TestHolderMultiMealReleasesTurn(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		m := f.negotiatingManager(ctx, 60)
-		id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, false)
+		id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, false, true)
 		if err != nil {
 			t.Fatal(err)
 		}

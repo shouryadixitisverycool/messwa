@@ -75,3 +75,33 @@ func TestRecurringStorageSurvivesReopenAndRejectsStaleGenerator(t *testing.T) {
 		t.Fatal("another account sees exceptions")
 	}
 }
+
+func TestLegacyRecurringRuleDefaultsIgnoreUnregisteredOn(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "data.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ctx := t.Context()
+	// Insert a pre-existing rule config JSON without the ignore_unregistered key.
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO recurring_rules(user_id,config,enabled) VALUES(7,?,1)`,
+		`{"name":"Legacy lunches","from":"2026-11-16","through":"2026-11-20","weekdays":[1,2,3,4,5],"meals":["lunch"],"min":30,"max":60,"before":15,"autopilot":false,"enabled":true}`); err != nil {
+		t.Fatal(err)
+	}
+	rules, err := s.RecurringRules(ctx)
+	if err != nil || len(rules) != 1 {
+		t.Fatalf("rules %+v %v", rules, err)
+	}
+	if !rules[0].IgnoreUnregistered {
+		t.Fatalf("legacy rule has IgnoreUnregistered=false, want true: %+v", rules[0])
+	}
+	rules[0].IgnoreUnregistered = false
+	if _, err := s.SaveRecurringRule(ctx, rules[0]); err != nil {
+		t.Fatal(err)
+	}
+	rules, err = s.RecurringRules(ctx)
+	if err != nil || len(rules) != 1 || rules[0].IgnoreUnregistered {
+		t.Fatalf("explicit false did not persist: %+v %v", rules, err)
+	}
+}

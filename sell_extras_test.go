@@ -80,12 +80,12 @@ func TestStartExtrasVerifiesCountsPoolsAndExcludesFromMainMeal(t *testing.T) {
 		m.portalFor = func(context.Context, int64) (mealPortal, error) { return ep, nil }
 
 		// Asking for 3 eggs when only 2 are unavailed must be rejected.
-		if _, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 3, 10, 15, time.Time{}, true, false); err == nil {
+		if _, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 3, 10, 15, time.Time{}, true, false, true); err == nil {
 			t.Fatal("expected oversell of 3 eggs (2 unavailed) to fail")
 		}
 
 		// Sell 2 eggs separately: verified against portal, pooled into ONE group post!
-		res, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 2, 10, 15, time.Time{}, true, false)
+		res, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 2, 10, 15, time.Time{}, true, false, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -95,7 +95,7 @@ func TestStartExtrasVerifiesCountsPoolsAndExcludesFromMainMeal(t *testing.T) {
 		synctest.Wait()
 
 		// Trying to sell 1 more egg must now fail because 0 remain available.
-		if _, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 1, 10, 15, time.Time{}, true, false); err == nil {
+		if _, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 1, 10, 15, time.Time{}, true, false, true); err == nil {
 			t.Fatal("expected selling a 3rd egg after allocating both unavailed eggs to fail")
 		}
 
@@ -147,7 +147,7 @@ func TestStartExtrasFixedPricePoolsAndSellsBoth(t *testing.T) {
 		m := f.manager(ctx)
 		m.portalFor = func(context.Context, int64) (mealPortal, error) { return ep, nil }
 
-		res, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 2, 15, 15, time.Time{}, true, false)
+		res, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 2, 15, 15, time.Time{}, true, false, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -285,7 +285,7 @@ func TestStartExtrasRepriceSplitsPoolAndKicksMainMeal(t *testing.T) {
 		}
 
 		// Now start 2 fixed-price eggs at ₹15: main meal post must edit out "+ extras: Egg".
-		res, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 2, 15, 15, time.Time{}, true, false)
+		res, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 2, 15, 15, time.Time{}, true, false, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -339,7 +339,7 @@ func TestStartExtrasDeliveryTimeOversellGuard(t *testing.T) {
 		m := f.manager(ctx)
 		m.portalFor = func(context.Context, int64) (mealPortal, error) { return ep, nil }
 
-		res, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 2, 15, 15, time.Time{}, true, false)
+		res, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 2, 15, 15, time.Time{}, true, false, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -382,7 +382,7 @@ func TestStartExtrasManualQROversellGuard(t *testing.T) {
 		m := f.manager(ctx)
 		m.portalFor = func(context.Context, int64) (mealPortal, error) { return ep, nil }
 
-		res, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 2, 15, 15, time.Time{}, true, false)
+		res, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 2, 15, 15, time.Time{}, true, false, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -431,7 +431,7 @@ func TestStartExtrasBlockedAfterMainMealSoldWithMentionedExtras(t *testing.T) {
 
 		// Main meal was sold advertising "+ extras: Egg", so selling Egg
 		// separately afterwards must be rejected.
-		if _, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 1, 15, 15, time.Time{}, true, false); err == nil {
+		if _, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 1, 15, 15, time.Time{}, true, false, true); err == nil {
 			t.Fatal("expected StartExtras to fail after main meal sold with Egg advertised")
 		}
 	})
@@ -454,7 +454,7 @@ func TestPaidEggRefusedByClaimGuardIsRecordedForRefund(t *testing.T) {
 		m := f.manager(ctx)
 		m.portalFor = func(context.Context, int64) (mealPortal, error) { return ep, nil }
 
-		res, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 1, 15, 15, time.Time{}, true, false)
+		res, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 1, 15, 15, time.Time{}, true, false, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -513,7 +513,7 @@ func TestStartExtrasBlockedByActiveMainMealWithOldPost(t *testing.T) {
 		time.Sleep(postEditWindow + time.Minute)
 		synctest.Wait()
 
-		if _, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 1, 15, 15, time.Time{}, true, false); err == nil {
+		if _, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 1, 15, 15, time.Time{}, true, false, true); err == nil {
 			t.Fatal("expected StartExtras to fail while an uneditable main-meal post still offers Egg")
 		}
 	})
@@ -544,7 +544,7 @@ func TestStartExtrasBlockedByMainMealBuyerOnFreshPost(t *testing.T) {
 		f.conn.emit(f.reply(buyerA, "lunch?"))
 		synctest.Wait()
 
-		if _, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 1, 15, 15, time.Time{}, true, false); err == nil {
+		if _, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 1, 15, 15, time.Time{}, true, false, true); err == nil {
 			t.Fatal("expected StartExtras to fail while a main-meal buyer holds a post offering Egg")
 		}
 	})
@@ -568,7 +568,7 @@ func TestUnreadableEggRefusedByClaimGuardRefundsUnknown(t *testing.T) {
 		m := f.manager(ctx)
 		m.portalFor = func(context.Context, int64) (mealPortal, error) { return ep, nil }
 
-		res, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 1, 15, 15, time.Time{}, true, false)
+		res, err := m.StartExtras(ctx, 0, f.date, "lunch", "Egg", 1, 15, 15, time.Time{}, true, false, true)
 		if err != nil {
 			t.Fatal(err)
 		}

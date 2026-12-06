@@ -100,8 +100,20 @@ test('median pricing renders dual sliders for each meal and the fallback range',
  assert.deepEqual(JSON.parse(JSON.stringify(f.run('recurringRelative.lunch'))),{low:-30,high:50});
  mealRanges[0].value='70';mealRanges[0].listeners.input();
  assert.equal(f.run('recurringRelative.lunch.low'),50,'lowest slider stops at opening');
- const fallback=rows[1];
- assert.ok(fallback.children.includes(sliderNodes[0]));
- assert.ok(fallback.children.includes(sliderNodes[1]));
- assert.ok(fallback.children.includes(sliderNodes[2]));
+  const fallback=rows[1];
+  assert.ok(fallback.children.includes(sliderNodes[0]));
+  assert.ok(fallback.children.includes(sliderNodes[1]));
+  assert.ok(fallback.children.includes(sliderNodes[2]));
+});
+
+test('ignore unregistered meals defaults on and saves explicit off',async()=>{
+ const f=await fixture();
+ assert.equal(f.$('ruleIgnoreUnreg').checked,true);
+ f.$('ruleName').value='Lunches';
+ await f.$('rulePreview').onclick();await f.$('ruleForm').listeners.submit({preventDefault(){}});
+ assert.equal(f.calls.find(c=>c.action==='save').rule.ignore_unregistered,true);
+ f.run("editRecurringRule({id:7,revision:2,name:'Lunches',from:'2026-11-16',through:'2026-11-20',weekdays:[1],meals:['lunch'],min:30,max:60,before:15,autopilot:false,ignore_unregistered:false,enabled:true,waiting:0},false)");
+ assert.equal(f.$('ruleIgnoreUnreg').checked,false);
+ await f.$('rulePreview').onclick();await f.$('ruleForm').listeners.submit({preventDefault(){}});
+ assert.equal(f.calls.filter(c=>c.action==='save').at(-1).rule.ignore_unregistered,false);
 });
