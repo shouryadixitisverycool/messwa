@@ -46,34 +46,51 @@ code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--t
 .tokens tr.revoked td { opacity: .5; }
 .tokens tr.revoked td:last-child { opacity: 1; }
 
+.tok-name { display: flex; flex-direction: column; gap: 5px; }
+.tokens td.when { white-space: nowrap; }
+
+/* A phone keeps the label, its scopes, when it was last used and Revoke. */
 @media (max-width: 560px) {
-  .tokens th:nth-child(4), .tokens td:nth-child(4),
-  .tokens th:nth-child(5), .tokens td:nth-child(5) { display: none; }
+  .tokens th:nth-child(2), .tokens td:nth-child(2),
+  .tokens th:nth-child(3), .tokens td:nth-child(3) { display: none; }
 }
 
-.tok-form { display: flex; flex-direction: column; gap: 10px; }
-.scope-box { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 6px; }
-.scope-box legend { padding: 0; font: 700 9px Pixel; letter-spacing: .5px; color: var(--muted); text-transform: uppercase; }
+/* Scope picker. Each scope is a card like .choice: gold border and wash
+   when it's on, the same focus ring as the other gold controls. */
+.tok-form { display: flex; flex-direction: column; gap: 12px; }
+.scope-box { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.scope-box legend { margin-bottom: 8px; padding: 0; font: 700 9px Pixel; letter-spacing: .5px; color: var(--muted); text-transform: uppercase; }
 .scope-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .form label.scope-opt {
-  flex-direction: row; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 10px; cursor: pointer;
+  flex-direction: row; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 10px; cursor: pointer;
   background: #10141c; border: 1px solid var(--line);
-  font: 13px var(--sans); letter-spacing: 0; text-transform: none; color: var(--text);
+  font: 14px var(--sans); letter-spacing: 0; text-transform: none; color: var(--text);
+  transition: border-color var(--dur-1), background-color var(--dur-1);
 }
-.form label.scope-opt input { width: 16px; height: 16px; margin: 2px 0 0; padding: 0; accent-color: var(--gold); flex: none; }
-.scope-opt span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.scope-opt b { font-size: 12.5px; font-weight: 600; }
-.scope-opt small { color: var(--muted); font-size: 11.5px; line-height: 1.3; }
-@media (max-width: 520px) { .scope-grid { grid-template-columns: 1fr; } }
+.form label.scope-opt:hover { border-color: #3d4860; }
+.form label.scope-opt:has(input:checked) { border-color: color-mix(in srgb, var(--gold) 70%, transparent); background: color-mix(in srgb, var(--gold) 8%, #10141c); }
+.form label.scope-opt:has(input:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px; }
+.form label.scope-opt input { width: 16px; height: 16px; margin: 1px 0 0; padding: 0; accent-color: var(--gold); flex: none; outline: none; }
+.scope-opt span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.scope-opt b { font-weight: 600; }
+.scope-opt small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.scope-opt:has(input:checked) b { color: var(--gold); }
+@media (max-width: 420px) { .scope-grid { grid-template-columns: 1fr; } }
 
-.scope-cell { display: flex; flex-wrap: wrap; gap: 4px; }
+/* Scope tags on saved tokens. Grey only reads, green acts on your
+   selling, gold reaches your money, identity or other people's data. */
+.scope-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .scope-tag {
-  display: inline-block; padding: 2px 6px; border-radius: 6px;
-  font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace;
-  background: var(--slot); border: 1px solid var(--line); color: var(--muted);
+  padding: 1px 7px 2px; border-radius: 99px; white-space: nowrap;
+  font: 600 11px/1.4 var(--sans); color: var(--muted);
+  border: 1px solid var(--line); background: var(--slot);
 }
-.scope-tag.scope-sell { color: var(--veg); border-color: color-mix(in srgb, var(--veg) 40%, transparent); }
-.scope-tag.scope-account, .scope-tag.scope-admin { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
+.scope-tag.scope-sell, .scope-tag.scope-settings {
+  color: var(--veg); border-color: color-mix(in srgb, var(--veg) 40%, transparent); background: color-mix(in srgb, var(--veg) 10%, transparent);
+}
+.scope-tag.scope-account, .scope-tag.scope-admin {
+  color: var(--gold); border-color: color-mix(in srgb, var(--gold) 45%, transparent); background: color-mix(in srgb, var(--gold) 10%, transparent);
+}
 
 .pairing-qr { width: 240px; max-width: 100%; background: #fff; padding: 12px; border-radius: 12px; image-rendering: pixelated; }
 

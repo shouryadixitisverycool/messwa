@@ -64,11 +64,16 @@ async function loadTokens() {
   body.replaceChildren();
   for (const t of ts) {
     const tr = el('tr', t.revoked ? 'revoked' : '');
-    const scopeCell = el('td', 'scope-cell');
+    // The scopes sit under the label, so a phone still sees them without a column of their own.
+    const name = el('div', 'tok-name');
+    const tags = el('div', 'scope-tags');
     for (const sc of (t.scopes || ['read', 'sell'])) {
-      scopeCell.append(el('span', `scope-tag scope-${sc}`, sc));
+      tags.append(el('span', `scope-tag scope-${sc}`, sc));
     }
-    tr.append(el('td', '', t.label || '(no label)'), scopeCell, el('td', 'mono', `${t.prefix}…`), el('td', '', when(t.created_at)), el('td', '', when(t.last_used)));
+    name.append(el('span', t.label ? '' : 'dim', t.label || '(no label)'), tags);
+    const nameCell = el('td');
+    nameCell.append(name);
+    tr.append(nameCell, el('td', 'mono', `${t.prefix}…`), el('td', 'when', when(t.created_at)), el('td', 'when', when(t.last_used)));
     const td = el('td');
     if (t.revoked) td.append(el('span', 'dim', 'revoked'));
     else {
