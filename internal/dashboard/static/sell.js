@@ -313,8 +313,40 @@ function sellSheet(ctx) {
     const autoNote = el('p', 'sell-note auto-note');
     autoNote.hidden = !sc.autopilot;
     autoNote.append(el('b', '', 'Autopilot. '), "Sells without waiting on you. Anyone who'd need you is skipped, even at a higher price: paying some other way, going below your lowest, replies the bot can't read, saying they paid when no payment came. Screenshots still count, except ones the bot couldn't read.");
+    let ignoreRow = null;
+    if (c.extra && c.friend == null) {
+      // Regular scheduled meals already have this switch in the calendar panel;
+      // scheduled extras are edited here, so keep the switch for extras only.
+      const on = sc.ignore_unregistered !== false;
+      const itemWord = c.extra.toLowerCase();
+      ignoreRow = el('button', 'sell-sw' + (on ? ' on' : ''));
+      ignoreRow.type = 'button';
+      ignoreRow.setAttribute('role', 'switch');
+      ignoreRow.setAttribute('aria-checked', String(on));
+      const txt = el('span', 'sell-sw-t');
+      txt.append(el('b', '', 'Ignore if unregistered'), el('small', '', on ? `Skips quietly if this ${itemWord} isn't registered` : `Warns you if this ${itemWord} isn't registered`));
+      const knob = el('i');
+      knob.setAttribute('aria-hidden', 'true');
+      ignoreRow.append(txt, knob);
+      if (D().sell_off) ignoreRow.disabled = true;
+      ignoreRow.addEventListener('click', async () => {
+        ignoreRow.disabled = true;
+        error.textContent = '';
+        const next = !(sc.ignore_unregistered !== false);
+        try {
+          await send('POST', 'api/sell-action', { action: 'ignore-unregistered', id: sc.id, ignore_unregistered: next });
+          sc.ignore_unregistered = next;
+          sc.revision = (sc.revision || 0) + 1;
+          openSell(date, c);
+          load();
+        } catch (err) {
+          error.textContent = err.message;
+          ignoreRow.disabled = false;
+        }
+      });
+    }
     acts.append(btn('CLOSE', '', closeModal));
-    sheet.append(sum, note, tools, autoNote, error, acts);
+    sheet.append(sum, note, tools, ...(ignoreRow ? [ignoreRow] : []), autoNote, error, acts);
   }
 
   // priceSlider is the price picker for a cell-like c (ask, task). It
