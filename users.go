@@ -30,7 +30,8 @@ const userUsage = `usage: messwa user <command>
   disable NAME / enable NAME block or unblock sign-in and MCP tokens
   remove -yes NAME           delete an account with its sessions and tokens
   mess-key [-clear] NAME     save (asks for it) or clear that user's mess API key
-  token [-label L] NAME      create an MCP token; it's printed once
+  token [-label L] [-scopes S] NAME
+                             create an MCP token (scopes: read,sell,settings,account,admin or all)
   tokens [NAME]              list MCP tokens
   revoke ID                  revoke an MCP token
 
@@ -56,6 +57,7 @@ func userCmd(ctx context.Context, cfg *config.Config, args []string) error {
 	fs := flag.NewFlagSet("user "+cmd, flag.ContinueOnError)
 	admin := fs.Bool("admin", false, "make the account an admin")
 	label := fs.String("label", "", "what the token is for, e.g. laptop")
+	scopes := fs.String("scopes", "", "comma-separated MCP scopes (read,sell,settings,account,admin, or all); defaults to read,sell")
 	clear := fs.Bool("clear", false, "remove the saved key")
 	yes := fs.Bool("yes", false, "confirm removal")
 	if err := fs.Parse(args); err != nil {
@@ -210,11 +212,15 @@ func userCmd(ctx context.Context, cfg *config.Config, args []string) error {
 		if err != nil {
 			return err
 		}
-		tok, _, err := acc.CreateToken(ctx, u.ID, *label)
+		var scopeList []string
+		if strings.TrimSpace(*scopes) != "" {
+			scopeList = []string{*scopes}
+		}
+		tok, created, err := acc.CreateTokenWithScopes(ctx, u.ID, *label, scopeList)
 		if err != nil {
 			return err
 		}
-		fmt.Printf("MCP token for %s (shown once, store it now):\n\n  %s\n\nclaude mcp add --transport http messwa http://%s/mcp --header \"Authorization: Bearer %s\"\n", u.Name, tok, cfg.MCP.Listen, tok)
+		fmt.Printf("MCP token for %s [%s] (shown once, store it now):\n\n  %s\n\nclaude mcp add --transport http messwa http://%s/mcp --header \"Authorization: Bearer %s\"\n", u.Name, strings.Join(created.Scopes, ","), tok, cfg.MCP.Listen, tok)
 		return nil
 
 	case "tokens":
@@ -239,7 +245,7 @@ func userCmd(ctx context.Context, cfg *config.Config, args []string) error {
 			return err
 		}
 		tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-		fmt.Fprintln(tw, "ID\tUSER\tLABEL\tTOKEN\tCREATED\tLAST USED\tSTATUS")
+		fmt.Fprintln(tw, "ID\tUSER\tLABEL\tSCOPES\tTOKEN\tCREATED\tLAST USED\tSTATUS")
 		for _, t := range ts {
 			used, status := "never", "active"
 			if !t.LastUsed.IsZero() {
@@ -248,7 +254,7 @@ func userCmd(ctx context.Context, cfg *config.Config, args []string) error {
 			if t.Revoked {
 				status = "revoked"
 			}
-			fmt.Fprintf(tw, "%d\t%s\t%s\t%s…\t%s\t%s\t%s\n", t.ID, names[t.UserID], t.Label, t.Prefix, t.CreatedAt.Format("2006-01-02"), used, status)
+			fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s…\t%s\t%s\t%s\n", t.ID, names[t.UserID], t.Label, strings.Join(t.Scopes, ","), t.Prefix, t.CreatedAt.Format("2006-01-02"), used, status)
 		}
 		return tw.Flush()
 

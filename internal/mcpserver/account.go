@@ -8,6 +8,15 @@ import (
 	"messwa/internal/store"
 )
 
+// ErrConnecting is returned by GroupLister when WhatsApp is reconnecting.
+var ErrConnecting = errors.New("WhatsApp is still connecting")
+
+// GroupLister is an optional DeviceAccount capability that lists the groups
+// this WhatsApp account has joined, JID to name.
+type GroupLister interface {
+	JoinedGroups(ctx context.Context) (map[string]string, error)
+}
+
 // DeviceAccount is implemented by the runtime that owns this user's client.
 type DeviceAccount interface {
 	Linked() bool

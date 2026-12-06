@@ -486,11 +486,14 @@ func authRoutes(mux *http.ServeMux, acc *accounts.Accounts, srv *mcpserver.Serve
 	}))
 
 	mux.Handle("POST /api/mcp-tokens", member(func(w http.ResponseWriter, r *http.Request) {
-		var in struct{ Label string }
+		var in struct {
+			Label  string   `json:"label"`
+			Scopes []string `json:"scopes"`
+		}
 		if !readJSON(w, r, &in) {
 			return
 		}
-		plain, t, err := acc.CreateToken(r.Context(), accounts.UserFrom(r.Context()).ID, in.Label)
+		plain, t, err := acc.CreateTokenWithScopes(r.Context(), accounts.UserFrom(r.Context()).ID, in.Label, in.Scopes)
 		if err != nil {
 			jsonError(w, err.Error(), http.StatusBadRequest)
 			return

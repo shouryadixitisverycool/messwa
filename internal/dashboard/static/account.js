@@ -26,6 +26,7 @@ async function paintMe() {
   $('keyMeta').replaceChildren(m.mess_key_set ? el('b', '', 'saved') : el('span', 'red', 'not set'));
   $('key').placeholder = m.mess_key_set ? 'Paste a new key to replace it' : 'Paste your mess API key';
   $('keyClear').hidden = !m.mess_key_set;
+  $('scopeAdminOpt').hidden = m.role !== 'admin';
 }
 
 async function refreshMe() {
@@ -63,7 +64,16 @@ async function loadTokens() {
   body.replaceChildren();
   for (const t of ts) {
     const tr = el('tr', t.revoked ? 'revoked' : '');
-    tr.append(el('td', '', t.label || '(no label)'), el('td', 'mono', `${t.prefix}…`), el('td', '', when(t.created_at)), el('td', '', when(t.last_used)));
+    // The scopes sit under the label, so a phone still sees them without a column of their own.
+    const name = el('div', 'tok-name');
+    const tags = el('div', 'scope-tags');
+    for (const sc of (t.scopes || ['read', 'sell'])) {
+      tags.append(el('span', `scope-tag scope-${sc}`, sc));
+    }
+    name.append(el('span', t.label ? '' : 'dim', t.label || '(no label)'), tags);
+    const nameCell = el('td');
+    nameCell.append(name);
+    tr.append(nameCell, el('td', 'mono', `${t.prefix}…`), el('td', 'when', when(t.created_at)), el('td', 'when', when(t.last_used)));
     const td = el('td');
     if (t.revoked) td.append(el('span', 'dim', 'revoked'));
     else {
@@ -83,10 +93,17 @@ async function loadTokens() {
 $('tokForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   showErr('tokErr');
+  const scopes = [...document.querySelectorAll('#scopeGrid input[name="scope"]:checked')]
+    .filter((i) => !i.closest('[hidden]'))
+    .map((i) => i.value);
+  if (!scopes.length) return showErr('tokErr', new Error('Pick at least one scope.'));
   try {
-    const t = await send('POST', 'api/mcp-tokens', { label: $('label').value });
+    const t = await send('POST', 'api/mcp-tokens', { label: $('label').value, scopes });
     const m = await me();
     $('label').value = '';
+    for (const box of document.querySelectorAll('#scopeGrid input[name="scope"]')) {
+      box.checked = box.value === 'read' || box.value === 'sell';
+    }
     $('freshTok').textContent = t.token;
     $('freshCmd').textContent = `claude mcp add --transport http messwa ${m.mcp_url} --header "Authorization: Bearer ${t.token}"`;
     $('fresh').hidden = false;

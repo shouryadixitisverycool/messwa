@@ -1,7 +1,6 @@
 package dashboard
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -13,13 +12,11 @@ import (
 
 // ErrConnecting is what a groupLister returns while the WhatsApp it asks
 // is still connecting. The welcome page asks again a few seconds later.
-var ErrConnecting = errors.New("WhatsApp is still connecting")
+var ErrConnecting = mcpserver.ErrConnecting
 
 // groupLister is the part of a DeviceAccount that lists the groups its
 // WhatsApp has joined, JID to name.
-type groupLister interface {
-	JoinedGroups(ctx context.Context) (map[string]string, error)
-}
+type groupLister = mcpserver.GroupLister
 
 type setupGroup struct {
 	JID    string `json:"jid"`
@@ -49,9 +46,7 @@ type setupSell struct {
 // picksGroups reports whether c names the groups an offer goes to. Without
 // that, a sell task falls back to the first configured group, which a new
 // account may not be in.
-func picksGroups(c *config.Config) bool {
-	return len(c.Sell.Groups) > 0 || c.Sell.GroupCount > 0
-}
+func picksGroups(c *config.Config) bool { return config.PicksGroups(c) }
 
 // onboardingRoutes adds /api/setup-sell, which the welcome page uses to
 // pick groups, handoff and buyers before an admin approves the account.

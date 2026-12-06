@@ -8,6 +8,7 @@ import (
 	"messwa/internal/accounts"
 	"messwa/internal/config"
 	"messwa/internal/dashboard"
+	"messwa/internal/mcpserver"
 	"messwa/internal/store"
 	"messwa/internal/wa"
 	"os"
@@ -236,5 +237,76 @@ func TestDeviceAccountStoreCodeGuards(t *testing.T) {
 	}
 	if a.code != "ABCD-1234" || a.phone != "+91 90000 00000" {
 		t.Fatalf("ended session overwrote state: code=%q phone=%q", a.code, a.phone)
+	}
+}
+
+func TestDeviceAccountsSharedSettingsFanOutNoDeadlock(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	accounts.CheapHashing()
+	cfg := config.Default()
+	cfg.StateDir = t.TempDir()
+	cfg.ApplySaved(nil)
+	st, err := store.Open(cfg.DataDB())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	acc, err := accounts.New(st, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner, err := acc.Add(ctx, "owner", "long enough pw", accounts.Admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	member, err := acc.Add(ctx, "member", "long enough pw", accounts.Member)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rootSrv := mcpserver.New(cfg, st, nil)
+	rootSrv.SetAccounts(acc)
+	mgr := &deviceAccounts{
+		ctx:      ctx,
+		cfg:      cfg,
+		log:      slog.Default(),
+		st:       st,
+		acc:      acc,
+		hub:      dashboard.NewHub(),
+		root:     rootSrv,
+		readOnly: true,
+		users:    map[int64]*deviceAccount{},
+	}
+	defer mgr.close()
+	rootSrv.ApplySharedSettings = mgr.applySharedSettings
+
+	ownerSrv, err := mgr.server(ctx, owner.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	memberSrv, err := mgr.server(ctx, member.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Owner saving a per-user setting must not deadlock.
+	if _, err := ownerSrv.PatchSettings(ctx, config.Settings{"hide_snacks": []byte(`true`)}, nil, config.IsPerUserSetting, owner.ID, nil); err != nil {
+		t.Fatalf("owner PatchSettings: %v", err)
+	}
+	if !ownerSrv.Config().Live().HideSnacks {
+		t.Fatal("owner hide_snacks not updated")
+	}
+
+	// Admin updating a shared setting on root must fan out to BOTH slot-1 owner
+	// and non-owner member without deadlocking.
+	if _, err := rootSrv.PatchSettings(ctx, config.Settings{"dedupe.window": []byte(`7200`)}, nil, config.IsSharedSetting, owner.ID, nil); err != nil {
+		t.Fatalf("root PatchSettings: %v", err)
+	}
+	if ownerSrv.Config().Live().Dedupe.Window.Duration != 2*time.Hour {
+		t.Fatalf("owner dedupe.window = %v, want 2h", ownerSrv.Config().Live().Dedupe.Window.Duration)
+	}
+	if memberSrv.Config().Live().Dedupe.Window.Duration != 2*time.Hour {
+		t.Fatalf("member dedupe.window = %v, want 2h", memberSrv.Config().Live().Dedupe.Window.Duration)
 	}
 }

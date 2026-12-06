@@ -484,3 +484,36 @@ func nonNil[T any](s []T) []T {
 
 // IsolateSettings gives a per-account configuration its own live settings.
 func (c *Config) IsolateSettings() { c.file = nil; c.live = &atomic.Pointer[Config]{} }
+
+// IsPerUserSetting reports whether setting k belongs to one user's WhatsApp
+// account rather than shared across all accounts.
+func IsPerUserSetting(k string) bool {
+	return strings.HasPrefix(k, "sell.") || strings.HasPrefix(k, "alerts.") ||
+		k == "mcp.sell_tasks" || k == "sales.monthly_fee" || k == "dms.retention" || k == "hide_snacks"
+}
+
+// IsSharedSetting reports whether setting k is a shared app setting managed by admins.
+func IsSharedSetting(k string) bool { return !IsPerUserSetting(k) }
+
+// IsSensitiveSetting reports whether setting k requires the "account" MCP
+// scope to modify. Uses an explicit allowlist of non-sensitive preferences so
+// money, payment-acceptance, wording, group-targeting, alerts, mcp.sell_tasks,
+// and any future sell.* keys default safely to requiring "account".
+func IsSensitiveSetting(k string) bool {
+	switch k {
+	case "sell.post_gap", "sell.show_price", "sell.mention_extras",
+		"sell.handoff", "sell.buyers", "sell.accept_plain_dms",
+		"sell.message_buy_posts", "sell.smart_haggle", "sell.nudge",
+		"sell.list_at", "sell.repost", "sell.repost_messages",
+		"sell.repost_listings", "sell.max_reposts",
+		"sell.negotiation_silence",
+		"sales.monthly_fee", "dms.retention", "hide_snacks":
+		return false
+	}
+	return true
+}
+
+// PicksGroups reports whether c names at least one group to post offers in.
+func PicksGroups(c *Config) bool {
+	return len(c.Sell.Groups) > 0 || c.Sell.GroupCount > 0
+}

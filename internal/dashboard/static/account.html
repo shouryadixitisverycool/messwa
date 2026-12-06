@@ -82,9 +82,20 @@
       <span class="head-meta" id="tokMeta"></span>
     </div>
     <div class="form">
-      <form id="tokForm" class="row">
-        <label class="grow">Label<input id="label" maxlength="64" placeholder="laptop" autocomplete="off"></label>
-        <button class="btn primary" type="submit">Create token</button>
+      <form id="tokForm" class="tok-form">
+        <label>Label<input id="label" maxlength="64" placeholder="laptop" autocomplete="off"></label>
+        <fieldset class="scope-box" aria-describedby="scopeNote">
+          <legend>Scopes</legend>
+          <div class="scope-grid" id="scopeGrid">
+            <label class="scope-opt"><input type="checkbox" name="scope" value="read" checked><span><b>read</b><small>See the board, sales, attention, chats and your QR</small></span></label>
+            <label class="scope-opt"><input type="checkbox" name="scope" value="sell" checked><span><b>sell</b><small>Sell and schedule meals, recurring rules and friend meals</small></span></label>
+            <label class="scope-opt"><input type="checkbox" name="scope" value="settings"><span><b>settings</b><small>Change selling preferences that don't touch money</small></span></label>
+            <label class="scope-opt"><input type="checkbox" name="scope" value="account"><span><b>account</b><small>Change your UPI ID, wording, alerts, WhatsApp and mess key</small></span></label>
+            <label class="scope-opt" id="scopeAdminOpt" hidden><input type="checkbox" name="scope" value="admin"><span><b>admin</b><small>Shared settings, insights, usage and sign-ups. Admins only.</small></span></label>
+          </div>
+          <p class="note" id="scopeNote">You can't change a token's scopes later. Make a new token and revoke the old one.</p>
+        </fieldset>
+        <div class="actions"><button class="btn primary" type="submit">Create token</button></div>
       </form>
       <div class="fresh" id="fresh" hidden>
         <p><b>Copy this token now.</b> It won't be shown again.</p>

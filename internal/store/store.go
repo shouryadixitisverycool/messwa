@@ -160,6 +160,7 @@ func Open(path string) (*Store, error) {
 		{"users", "status_at INTEGER"},
 		{"attention_resolved", "kind TEXT NOT NULL DEFAULT ''"},
 		{"attention_resolved", "resolved_at INTEGER NOT NULL DEFAULT 0"},
+		{"mcp_tokens", "scopes TEXT NOT NULL DEFAULT 'read,sell'"},
 	} {
 		if _, err := db.Exec("ALTER TABLE " + c.table + " ADD COLUMN " + c.col); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 			return nil, fmt.Errorf("migrate: %w", err)

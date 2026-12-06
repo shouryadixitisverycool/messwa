@@ -322,7 +322,7 @@ func (m *sellManager) ownedRule(ctx context.Context, user, id, revision int64) e
 			return nil
 		}
 	}
-	return errors.New("rule changed, was deleted, or belongs to another account; reload")
+	return fmt.Errorf("%w: rule changed, was deleted, or belongs to another account; reload", store.ErrConflictRevision)
 }
 
 func (m *sellManager) SaveRecurringRule(ctx context.Context, user int64, r store.RecurringRule, apply bool) (store.RecurringRule, error) {

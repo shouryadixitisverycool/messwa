@@ -23,7 +23,7 @@ type SellReminders struct {
 // NewSellReminders reads one account's ledger through srv. It keeps its own
 // one-minute cache of portal reads.
 func NewSellReminders(cfg *config.Config, srv *mcpserver.Server, acc *accounts.Accounts) *SellReminders {
-	return &SellReminders{cfg: cfg, srv: srv, cache: newRegCache(acc)}
+	return &SellReminders{cfg: cfg, srv: srv, cache: wrapRegCache(srv.RegCache(), acc)}
 }
 
 // Find lists today's meals that haven't ended and tomorrow's first one, when
@@ -40,9 +40,9 @@ func (r *SellReminders) Find(ctx context.Context, u *accounts.User, due map[stri
 		return nil, nil
 	}
 	st, err := buildSalesWith(ctx, r.cfg, r.srv, r.cache, u, salesOpts{
-		skipBill:     true,
-		onlyDates:    true,
-		extrasFilter: due,
+		SkipBill:     true,
+		OnlyDates:    true,
+		ExtrasFilter: due,
 	})
 	if err != nil {
 		return nil, err
@@ -50,11 +50,11 @@ func (r *SellReminders) Find(ctx context.Context, u *accounts.User, due map[stri
 	if !st.Owner || st.SellOff != "" {
 		return nil, nil
 	}
-	if st.portalErr != nil {
-		if errors.Is(st.portalErr, portal.ErrNoKey) {
+	if st.PortalErr != nil {
+		if errors.Is(st.PortalErr, portal.ErrNoKey) {
 			return nil, nil
 		}
-		return nil, st.portalErr
+		return nil, st.PortalErr
 	}
 	var cells []aheadCell
 	if n := len(st.Days); n > 0 && st.Days[n-1].Date == st.Today {

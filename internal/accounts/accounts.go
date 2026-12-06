@@ -133,7 +133,9 @@ type Accounts struct {
 	dummyOnce sync.Once
 	dummy     string
 
-	onDecision func(ctx context.Context, id int64)
+	onDecision      func(ctx context.Context, id int64)
+	messKeyMu       sync.Mutex
+	onMessKeyChange []func(id int64)
 
 	watchMu  sync.Mutex
 	watchers map[*watcher]struct{}
@@ -180,6 +182,26 @@ func (a *Accounts) changed(id int64) {
 // an account in this process. run uses it to connect or unlink the user's
 // WhatsApp.
 func (a *Accounts) OnDecision(fn func(ctx context.Context, id int64)) { a.onDecision = fn }
+
+// OnMessKeyChange registers a callback invoked after a user's mess API key is
+// saved or cleared, so shared portal caches invalidate immediately.
+func (a *Accounts) OnMessKeyChange(fn func(id int64)) {
+	if fn == nil {
+		return
+	}
+	a.messKeyMu.Lock()
+	a.onMessKeyChange = append(a.onMessKeyChange, fn)
+	a.messKeyMu.Unlock()
+}
+
+func (a *Accounts) messKeyChanged(id int64) {
+	a.messKeyMu.Lock()
+	fns := append(([]func(int64))(nil), a.onMessKeyChange...)
+	a.messKeyMu.Unlock()
+	for _, fn := range fns {
+		fn(id)
+	}
+}
 
 type failCount struct {
 	n     int
@@ -557,11 +579,19 @@ func (a *Accounts) SetMessKey(ctx context.Context, id int64, key string) error {
 	if err != nil {
 		return err
 	}
-	return a.st.SetMessKey(ctx, id, sealed, a.now())
+	if err := a.st.SetMessKey(ctx, id, sealed, a.now()); err != nil {
+		return err
+	}
+	a.messKeyChanged(id)
+	return nil
 }
 
 func (a *Accounts) ClearMessKey(ctx context.Context, id int64) error {
-	return a.st.SetMessKey(ctx, id, nil, a.now())
+	if err := a.st.SetMessKey(ctx, id, nil, a.now()); err != nil {
+		return err
+	}
+	a.messKeyChanged(id)
+	return nil
 }
 
 // Owner is who the linked WhatsApp account, tokenless loopback MCP and the
@@ -644,22 +674,102 @@ func (a *Accounts) MigrateEnvKey(ctx context.Context) (moved, warning string, er
 
 // ---- MCP tokens ----
 
+const (
+	ScopeRead     = "read"
+	ScopeSell     = "sell"
+	ScopeSettings = "settings"
+	ScopeAccount  = "account"
+	ScopeAdmin    = "admin"
+)
+
+var (
+	DefaultScopes = []string{ScopeRead, ScopeSell}
+	validScopes   = map[string]bool{
+		ScopeRead:     true,
+		ScopeSell:     true,
+		ScopeSettings: true,
+		ScopeAccount:  true,
+		ScopeAdmin:    true,
+	}
+	scopeOrder = []string{ScopeRead, ScopeSell, ScopeSettings, ScopeAccount, ScopeAdmin}
+)
+
+// ParseScopes validates and normalizes a list of MCP token scopes.
+// "all" expands to every non-admin scope (plus admin when allowAdmin is true).
+func ParseScopes(in []string, allowAdmin bool) ([]string, error) {
+	if len(in) == 0 {
+		return append([]string(nil), DefaultScopes...), nil
+	}
+	seen := map[string]bool{}
+	for _, raw := range in {
+		for _, part := range strings.Split(raw, ",") {
+			s := strings.TrimSpace(strings.ToLower(part))
+			if s == "" {
+				continue
+			}
+			if s == "all" {
+				for _, sc := range scopeOrder {
+					if sc == ScopeAdmin && !allowAdmin {
+						continue
+					}
+					seen[sc] = true
+				}
+				continue
+			}
+			if !validScopes[s] {
+				return nil, fmt.Errorf("unknown MCP scope %q (valid: read, sell, settings, account, admin)", s)
+			}
+			if s == ScopeAdmin && !allowAdmin {
+				return nil, errors.New("only admins can mint tokens with the admin scope")
+			}
+			seen[s] = true
+		}
+	}
+	if len(seen) == 0 {
+		return nil, errors.New("pick at least one MCP scope")
+	}
+	out := make([]string, 0, len(seen))
+	for _, sc := range scopeOrder {
+		if seen[sc] {
+			out = append(out, sc)
+		}
+	}
+	return out, nil
+}
+
 type Token struct {
 	ID        int64     `json:"id"`
 	Label     string    `json:"label"`
 	Prefix    string    `json:"prefix"`
+	Scopes    []string  `json:"scopes"`
 	CreatedAt time.Time `json:"created_at"`
 	LastUsed  time.Time `json:"last_used"`
 	Revoked   bool      `json:"revoked"`
 	UserID    int64     `json:"-"`
 }
 
-// CreateToken makes an MCP token for a user. The plain token is returned
-// once and only its hash is kept.
+// CreateToken makes an MCP token with the default read,sell scopes.
 func (a *Accounts) CreateToken(ctx context.Context, userID int64, label string) (string, *Token, error) {
+	return a.CreateTokenWithScopes(ctx, userID, label, DefaultScopes)
+}
+
+// CreateTokenWithScopes makes an MCP token with explicit scopes. The plain
+// token is returned once and only its hash is kept.
+func (a *Accounts) CreateTokenWithScopes(ctx context.Context, userID int64, label string, scopes []string) (string, *Token, error) {
 	label = strings.TrimSpace(label)
 	if len(label) > 64 {
 		return "", nil, errors.New("labels are at most 64 characters")
+	}
+	u, err := a.User(ctx, userID)
+	if err != nil {
+		return "", nil, err
+	}
+	if u == nil {
+		return "", nil, errors.New("unknown user")
+	}
+	cleanScopes, err := ParseScopes(scopes, u.Role == Admin)
+	if err != nil {
+		return "", nil, err
 	}
 	tok, h, err := newToken(tokenPrefix)
 	if err != nil {
@@ -667,11 +777,11 @@ func (a *Accounts) CreateToken(ctx context.Context, userID int64, label string) 
 	}
 	prefix := tok[:len(tokenPrefix)+6]
 	now := a.now()
-	id, err := a.st.AddToken(ctx, userID, label, h, prefix, now)
+	id, err := a.st.AddTokenWithScopes(ctx, userID, label, h, prefix, cleanScopes, now)
 	if err != nil {
 		return "", nil, err
 	}
-	return tok, &Token{ID: id, Label: label, Prefix: prefix, CreatedAt: now, UserID: userID}, nil
+	return tok, &Token{ID: id, Label: label, Prefix: prefix, Scopes: cleanScopes, CreatedAt: now, UserID: userID}, nil
 }
 
 // Tokens lists a user's MCP tokens. userID 0 lists everyone's.
@@ -679,7 +789,7 @@ func (a *Accounts) Tokens(ctx context.Context, userID int64) ([]Token, error) {
 	rs, err := a.st.Tokens(ctx, userID)
 	out := make([]Token, len(rs))
 	for i, r := range rs {
-		out[i] = Token{ID: r.ID, Label: r.Label, Prefix: r.Prefix, CreatedAt: r.CreatedAt, LastUsed: r.LastUsed, Revoked: r.Revoked, UserID: r.UserID}
+		out[i] = Token{ID: r.ID, Label: r.Label, Prefix: r.Prefix, Scopes: r.Scopes, CreatedAt: r.CreatedAt, LastUsed: r.LastUsed, Revoked: r.Revoked, UserID: r.UserID}
 	}
 	return out, err
 }
@@ -691,16 +801,23 @@ func (a *Accounts) RevokeToken(ctx context.Context, userID, id int64) error {
 
 // VerifyToken returns the enabled user an MCP token belongs to, or nil.
 func (a *Accounts) VerifyToken(ctx context.Context, token string) (*User, error) {
+	u, _, _, err := a.VerifyTokenAuth(ctx, token)
+	return u, err
+}
+
+// VerifyTokenAuth validates an MCP bearer token and returns the active user,
+// token ID, and granted scopes. Empty scopes fail closed.
+func (a *Accounts) VerifyTokenAuth(ctx context.Context, token string) (*User, int64, []string, error) {
 	if !strings.HasPrefix(token, tokenPrefix) {
-		return nil, nil
+		return nil, 0, nil, nil
 	}
-	id, err := a.st.TokenUser(ctx, hashToken(token), a.now())
-	if err != nil || id == 0 {
-		return nil, err
+	tokID, uid, scopes, err := a.st.TokenAuth(ctx, hashToken(token), a.now())
+	if err != nil || uid == 0 || len(scopes) == 0 {
+		return nil, 0, nil, err
 	}
-	u, err := a.User(ctx, id)
+	u, err := a.User(ctx, uid)
 	if err != nil || !u.IsActive() {
-		return nil, err
+		return nil, 0, nil, err
 	}
-	return u, nil
+	return u, tokID, scopes, nil
 }

@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
+	"fmt"
 	"time"
 )
 
@@ -93,7 +93,7 @@ func (s *Store) SaveRecurringRule(ctx context.Context, r RecurringRule) (Recurri
 		return r, err
 	}
 	if n != 1 {
-		return r, errors.New("rule changed or was deleted; reload before saving")
+		return r, fmt.Errorf("%w: rule changed or was deleted; reload before saving", ErrConflictRevision)
 	}
 	r.Revision++
 	r.LastError = ""
@@ -114,7 +114,7 @@ func (s *Store) DeleteRecurringRule(ctx context.Context, user, id, revision int6
 	}
 	n, _ := res.RowsAffected()
 	if n != 1 {
-		return nil, errors.New("rule changed or was deleted; reload before deleting")
+		return nil, fmt.Errorf("%w: rule changed or was deleted; reload before deleting", ErrConflictRevision)
 	}
 	ids := []int64{}
 	if cancelWaiting {

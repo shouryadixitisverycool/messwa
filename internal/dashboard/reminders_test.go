@@ -157,6 +157,7 @@ func TestSellRemindersFind(t *testing.T) {
 	}
 
 	// Missing portal key returns nil, nil (no error retry storm).
+	srv.RegCache().Forget(u.ID)
 	remNoKey := NewSellReminders(cfg, srv, nil)
 	regErr = portal.ErrNoKey
 	if none, err := remNoKey.Find(ctx, u, due); err != nil || len(none) != 0 {
@@ -164,6 +165,7 @@ func TestSellRemindersFind(t *testing.T) {
 	}
 
 	// Transient portal errors propagate so sellNotices uses the 3m error backoff.
+	srv.RegCache().Forget(u.ID)
 	remErr := NewSellReminders(cfg, srv, nil)
 	regErr = errors.New("portal 503")
 	if _, err := remErr.Find(ctx, u, due); err == nil {
@@ -171,6 +173,7 @@ func TestSellRemindersFind(t *testing.T) {
 	}
 
 	// An eaten main meal still yields its unused registered extra while its window is open.
+	srv.RegCache().Forget(u.ID)
 	regErr = nil
 	now = time.Date(2026, 11, 30, 8, 15, 0, 0, loc)
 	remAte := NewSellReminders(cfg, srv, nil)

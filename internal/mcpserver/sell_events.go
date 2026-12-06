@@ -66,43 +66,70 @@ type SellEventsOut struct {
 var priceKinds = []string{store.EventRead, store.EventBotSaid, store.EventAgreed, store.EventPrompt, store.EventPayment, store.EventPayMismatch, store.EventPassCounter, store.EventNudged, store.EventOutbid, store.EventHandedOff, store.EventRevived, store.EventPrices, store.EventSoldByYou}
 
 func (s *Server) sellTaskEvents(ctx context.Context, req *mcp.CallToolRequest, in SellEventsIn) (*mcp.CallToolResult, SellEventsOut, error) {
-	if _, err := s.sellAdmin(ctx, req); err != nil {
+	if _, _, _, err := s.readPrivate(ctx, req); err != nil {
 		return nil, SellEventsOut{}, err
 	}
 	now := s.now()
 	until, err := s.parseWhen(in.Until, now)
 	if err != nil {
-		return nil, SellEventsOut{}, fmt.Errorf("until: %w", err)
+		return nil, SellEventsOut{}, mapError(fmt.Errorf("until: %w", err))
 	}
 	if until.IsZero() {
 		until = now
 	}
 	since, err := s.parseWhen(in.Since, now)
 	if err != nil {
-		return nil, SellEventsOut{}, fmt.Errorf("since: %w", err)
+		return nil, SellEventsOut{}, mapError(fmt.Errorf("since: %w", err))
 	}
 	if since.IsZero() && in.ID == 0 {
 		since = until.Add(-sellEventsWindow)
 	}
 	if !since.IsZero() && !since.Before(until) {
-		return nil, SellEventsOut{}, fmt.Errorf("since (%s) is not before until (%s)", s.fmtSec(since), s.fmtSec(until))
+		return nil, SellEventsOut{}, mapError(fmt.Errorf("since (%s) is not before until (%s)", s.fmtSec(since), s.fmtSec(until)))
 	}
 	if in.ID != 0 {
 		if t, err := s.st.GetSellTask(ctx, in.ID); err != nil {
-			return nil, SellEventsOut{}, err
-		} else if t == nil {
-			return nil, SellEventsOut{}, fmt.Errorf("no sell task %d", in.ID)
+			return nil, SellEventsOut{}, mapError(err)
+		} else if t == nil || (s.boundUser != 0 && t.UserID != s.boundUser) {
+			return nil, SellEventsOut{}, mapError(fmt.Errorf("no sell task %d", in.ID))
 		}
 	}
 	events, more, err := s.st.SellEventsBetween(ctx, in.ID, since, until, clamp(in.Limit, sellEventsLimit, sellEventsMax))
 	if err != nil {
-		return nil, SellEventsOut{}, err
+		return nil, SellEventsOut{}, mapError(err)
 	}
 	out := SellEventsOut{Now: s.fmtSec(now), Since: s.fmtSec(since), Until: s.fmtSec(until), Events: []SellEventOut{}, More: more, Tasks: []SellEventTaskOut{}}
 	names, _ := s.st.GroupNames(ctx)
 	people := map[string]*Person{}
 	var ids []int64
+	taskCache := map[int64]*store.SellTask{}
+	taskOwned := func(taskID int64) (*store.SellTask, bool, error) {
+		if t, ok := taskCache[taskID]; ok {
+			if t == nil || (s.boundUser != 0 && t.UserID != s.boundUser) {
+				return nil, false, nil
+			}
+			return t, true, nil
+		}
+		t, err := s.st.GetSellTask(ctx, taskID)
+		if err != nil {
+			return nil, false, err
+		}
+		taskCache[taskID] = t
+		if t == nil || (s.boundUser != 0 && t.UserID != s.boundUser) {
+			return nil, false, nil
+		}
+		return t, true, nil
+	}
 	for _, e := range events {
+		if s.boundUser != 0 {
+			_, ok, err := taskOwned(e.TaskID)
+			if err != nil {
+				return nil, SellEventsOut{}, mapError(err)
+			}
+			if !ok {
+				continue
+			}
+		}
 		o := SellEventOut{Task: e.TaskID, At: s.fmtSec(e.At), Kind: e.Kind, Text: e.Text}
 		switch {
 		case strings.HasSuffix(e.Peer, "@g.us"):
@@ -132,11 +159,11 @@ func (s *Server) sellTaskEvents(ctx context.Context, req *mcp.CallToolRequest, i
 		ids = append(ids, in.ID)
 	}
 	for _, id := range ids {
-		t, err := s.st.GetSellTask(ctx, id)
+		t, ok, err := taskOwned(id)
 		if err != nil {
-			return nil, SellEventsOut{}, err
+			return nil, SellEventsOut{}, mapError(err)
 		}
-		if t == nil {
+		if !ok {
 			continue
 		}
 		out.Tasks = append(out.Tasks, SellEventTaskOut{ID: t.ID, Date: t.Date, Meal: t.Meal, State: t.State, Detail: t.Detail,

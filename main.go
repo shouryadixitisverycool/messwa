@@ -422,8 +422,14 @@ func run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	hub := dashboard.NewHub()
 	coord := newPostCoordinator(st, log, cfg.Location())
 	coord.OnChange(hub.Notify)
-	manager := &deviceAccounts{ctx: ctx, cfg: cfg, log: log, st: st, acc: acc, hub: hub, coord: coord, users: map[int64]*deviceAccount{}}
+	readsSS := screenshotReader() != nil
+	ms := mcpserver.New(cfg, st, nil)
+	ms.ReadsScreenshots = readsSS
+	ms.SetAccounts(acc)
+	manager := &deviceAccounts{ctx: ctx, cfg: cfg, log: log, st: st, acc: acc, hub: hub, coord: coord, root: ms, readsScreenshots: readsSS, users: map[int64]*deviceAccount{}}
 	defer manager.close()
+	ms.AccountServer = manager.server
+	ms.ApplySharedSettings = manager.applySharedSettings
 	registerWebPushChannel(ctx, cfg, st, log, manager)
 	acc.OnDecision(manager.decided)
 	users, err := acc.List(ctx)
@@ -463,13 +469,9 @@ func run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		}
 	}()
 
-	ms := mcpserver.New(cfg, st, nil)
-	ms.SetAccounts(acc)
-	// The sell tools come and go with the sell_tasks setting.
-	ms.AccountServer = manager.server
 	go reloadSettings(ctx, log, ms)
 	if dashLn != nil {
-		go serve(ctx, log, dashLn, dashboard.AccountHandler(cfg, ms, hub, acc, manager.server, screenshotReader() != nil))
+		go serve(ctx, log, dashLn, dashboard.AccountHandler(cfg, ms, hub, acc, manager.server, readsSS))
 		log.Info("serving dashboard", "url", "http://"+cfg.Dash.Listen+"/")
 	}
 	// Tokenless requests act as the owner, as before accounts, but only on
@@ -479,8 +481,13 @@ func run(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	uh, err := ms.UploadHandler(token, anonymous)
+	if err != nil {
+		return err
+	}
 	mux := http.NewServeMux()
 	mux.Handle("/mcp", h)
+	mux.Handle("/mcp/uploads", uh)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprintln(w, "ok")
 	})
@@ -566,7 +573,9 @@ func dashboardCmd(ctx context.Context, cfg *config.Config, log *slog.Logger, arg
 	if err := st.SnapshotFacts(ctx, soldRule(cfg), time.Now()); err != nil {
 		return fmt.Errorf("snapshot facts: %w", err)
 	}
+	readsSS := screenshotReader() != nil
 	ms := mcpserver.New(cfg, st, contactsFromDB(cfg))
+	ms.ReadsScreenshots = readsSS
 	ms.SetAccounts(acc)
 	if *at != "" {
 		t, err := time.ParseInLocation("2006-01-02 15:04", *at, cfg.Location())
@@ -579,9 +588,11 @@ func dashboardCmd(ctx context.Context, cfg *config.Config, log *slog.Logger, arg
 	fmt.Printf("dashboard on http://%s/\n", *listen)
 	watchMealTimes(ctx, cfg, log)
 	hub := dashboard.NewHub()
-	manager := &deviceAccounts{ctx: ctx, cfg: cfg, log: log, st: st, acc: acc, hub: hub, users: map[int64]*deviceAccount{}, readOnly: true, clock: ms.Now}
+	manager := &deviceAccounts{ctx: ctx, cfg: cfg, log: log, st: st, acc: acc, hub: hub, root: ms, readsScreenshots: readsSS, users: map[int64]*deviceAccount{}, readOnly: true, clock: ms.Now}
 	defer manager.close()
-	return serve(ctx, log, ln, dashboard.AccountHandler(cfg, ms, hub, acc, manager.server, screenshotReader() != nil))
+	ms.AccountServer = manager.server
+	ms.ApplySharedSettings = manager.applySharedSettings
+	return serve(ctx, log, ln, dashboard.AccountHandler(cfg, ms, hub, acc, manager.server, readsSS))
 }
 
 // openAccounts opens the account service and moves MESS_API_KEY onto the
