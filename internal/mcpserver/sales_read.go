@@ -153,17 +153,18 @@ type AheadCell struct {
 }
 
 type CellSchedule struct {
-	RuleID     int64   `json:"rule_id,omitempty"`
-	Overridden bool    `json:"overridden,omitempty"`
-	Revision   int64   `json:"revision"`
-	State      string  `json:"state"`
-	Detail     string  `json:"detail,omitempty"`
-	RetryAt    int64   `json:"retry_at,omitempty"`
-	ID         int64   `json:"id"`
-	At         int64   `json:"at"`
-	Min        float64 `json:"min"`
-	Max        float64 `json:"max"`
-	Autopilot  bool    `json:"autopilot,omitempty"`
+	RuleID             int64   `json:"rule_id,omitempty"`
+	Overridden         bool    `json:"overridden,omitempty"`
+	Revision           int64   `json:"revision"`
+	State              string  `json:"state"`
+	Detail             string  `json:"detail,omitempty"`
+	RetryAt            int64   `json:"retry_at,omitempty"`
+	ID                 int64   `json:"id"`
+	At                 int64   `json:"at"`
+	Min                float64 `json:"min"`
+	Max                float64 `json:"max"`
+	Autopilot          bool    `json:"autopilot,omitempty"`
+	IgnoreUnregistered bool    `json:"ignore_unregistered"`
 }
 
 type TaskBuyer struct {
@@ -233,21 +234,22 @@ type MealExtrasResp struct {
 }
 
 type ScheduledSale struct {
-	ID         int64   `json:"id"`
-	Date       string  `json:"date"`
-	Meal       string  `json:"meal"`
-	BaseMeal   string  `json:"base_meal"`
-	Extra      string  `json:"extra,omitempty"`
-	ForFriend  bool    `json:"for_friend,omitempty"`
-	Friend     string  `json:"friend,omitempty"`
-	Mess       string  `json:"mess,omitempty"`
-	At         int64   `json:"at"`
-	Ends       int64   `json:"ends"`
-	Min        float64 `json:"min"`
-	Max        float64 `json:"max"`
-	Autopilot  bool    `json:"autopilot,omitempty"`
-	Opens      int64   `json:"opens,omitempty"`
-	OpensAfter string  `json:"opens_after,omitempty"`
+	ID                 int64   `json:"id"`
+	Date               string  `json:"date"`
+	Meal               string  `json:"meal"`
+	BaseMeal           string  `json:"base_meal"`
+	Extra              string  `json:"extra,omitempty"`
+	ForFriend          bool    `json:"for_friend,omitempty"`
+	Friend             string  `json:"friend,omitempty"`
+	Mess               string  `json:"mess,omitempty"`
+	At                 int64   `json:"at"`
+	Ends               int64   `json:"ends"`
+	Min                float64 `json:"min"`
+	Max                float64 `json:"max"`
+	Autopilot          bool    `json:"autopilot,omitempty"`
+	IgnoreUnregistered bool    `json:"ignore_unregistered"`
+	Opens              int64   `json:"opens,omitempty"`
+	OpensAfter         string  `json:"opens_after,omitempty"`
 }
 
 type HomeVisit struct {
@@ -313,7 +315,7 @@ func (s *Server) ScheduledSales(ctx context.Context) ([]ScheduledSale, error) {
 			ID: sc.ID, Date: sc.Date, Meal: sc.Meal, Extra: sc.Extra,
 			At: s.ScheduledAt(sc).Unix(), Ends: sc.EndsAt.Unix(),
 			Min: float64(sc.MinPaise) / 100, Max: float64(sc.MaxPaise) / 100,
-			Autopilot: sc.Autopilot,
+			Autopilot: sc.Autopilot, IgnoreUnregistered: sc.IgnoreUnregistered,
 		}
 		v.Opens, v.OpensAfter = s.opensAt(sc.Date, sc.Meal)
 		v.BaseMeal, _, _ = strings.Cut(sc.Meal, "#")
@@ -494,7 +496,7 @@ func (s *Server) BuildSales(ctx context.Context, cache *RegCache, u *accounts.Us
 					ID: sc.ID, RuleID: sc.RuleID, Overridden: sc.Overridden, Revision: sc.Revision,
 					State: sc.State, Detail: sc.Detail, RetryAt: unix(sc.RetryAt),
 					At: s.ScheduledAt(sc).Unix(), Min: float64(sc.MinPaise) / 100, Max: float64(sc.MaxPaise) / 100,
-					Autopilot: sc.Autopilot,
+					Autopilot: sc.Autopilot, IgnoreUnregistered: sc.IgnoreUnregistered,
 				}
 				waiting[sc.Date+"|"+sc.Meal] = cs
 				if sc.Extra != "" || store.IsExtraSlot(sc.Meal) {
@@ -885,7 +887,7 @@ func (s *Server) BuildMealExtras(ctx context.Context, cache *RegCache, u *accoun
 				ID: sc.ID, RuleID: sc.RuleID, Overridden: sc.Overridden, Revision: sc.Revision,
 				State: sc.State, Detail: sc.Detail, RetryAt: unix(sc.RetryAt),
 				At: s.ScheduledAt(sc).Unix(), Min: float64(sc.MinPaise) / 100, Max: float64(sc.MaxPaise) / 100,
-				Autopilot: sc.Autopilot,
+				Autopilot: sc.Autopilot, IgnoreUnregistered: sc.IgnoreUnregistered,
 			}
 			scheds = append(scheds, extraSchedRec{slot: sc.Meal, extra: sc.Extra, sched: cs})
 		}

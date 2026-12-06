@@ -37,6 +37,7 @@ const (
 	ErrCodeConflictRevision     = "CONFLICT_REVISION"
 	ErrCodeTaskInactive         = "TASK_INACTIVE"
 	ErrCodeScheduleNotWaiting   = "SCHEDULE_NOT_WAITING"
+	ErrCodeRateLimited          = "RATE_LIMITED"
 	ErrCodeInternal             = "INTERNAL_ERROR"
 )
 

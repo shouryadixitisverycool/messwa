@@ -305,7 +305,7 @@ func TestScreenshotUnreadableIgnoredOnAutopilot(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		m := f.manager(ctx)
-		id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 35, 35, true)
+		id, _, err := m.StartNow(ctx, 0, f.date, "lunch", 35, 35, true, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -407,7 +407,7 @@ func TestScreenshotDropDuringRead(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		m := f.negotiatingManager(ctx, 60)
-		if _, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, false); err != nil {
+		if _, _, err := m.StartNow(ctx, 0, f.date, "lunch", 30, 60, false, true); err != nil {
 			t.Fatal(err)
 		}
 		synctest.Wait()

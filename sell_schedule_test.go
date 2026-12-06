@@ -264,7 +264,7 @@ func TestSellWaitsForTheMealBefore(t *testing.T) {
 		if !at.Equal(snacks.End) {
 			t.Fatalf("scheduled for %s, want %s when snacks ends", at, snacks.End)
 		}
-		id, at, err := m.StartNow(ctx, 0, f.date, "dinner", 45, 70, true)
+		id, at, err := m.StartNow(ctx, 0, f.date, "dinner", 45, 70, true, true)
 		if err != nil {
 			t.Fatal(err)
 		}

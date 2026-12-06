@@ -10,6 +10,7 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 	"io"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -22,10 +23,18 @@ import (
 )
 
 const (
-	maxUploadBytes       = upi.MaxQR // 5 MB per file
-	maxGlobalUploadBytes = 100 << 20 // 100 MB global memory cap
-	maxUploadsPerUser    = 5         // per user cap
-	uploadTTL            = 15 * time.Minute
+	maxUploadBytes            = upi.MaxQR // 5 MB per file
+	maxGlobalUploadBytes      = 100 << 20 // 100 MB global memory cap
+	maxUploadsPerUser         = 5         // per user cap (stored + in-flight)
+	maxInflightUploadsPerUser = 2         // concurrent in-flight uploads per user
+	uploadTTL                 = 15 * time.Minute
+)
+
+var uploadReadTimeout = 30 * time.Second
+
+var (
+	errTooManyUserUploads = errors.New("too many concurrent uploads for this account; wait for an in-flight upload to finish")
+	errUploadBufferFull   = errors.New("upload buffer full; try again shortly")
 )
 
 type uploadEntry struct {
@@ -48,18 +57,20 @@ type UploadMeta struct {
 // UploadStore keeps short-lived, user-bound, single-use QR image uploads in
 // memory with strict global and per-user caps.
 type UploadStore struct {
-	mu       sync.Mutex
-	now      func() time.Time
-	byID     map[string]*uploadEntry
-	order    []string // oldest first for eviction
-	total    int64
-	reserved int64
+	mu             sync.Mutex
+	now            func() time.Time
+	byID           map[string]*uploadEntry
+	order          []string // oldest first for eviction
+	total          int64
+	reserved       int64
+	inflightByUser map[int64]int
 }
 
 func NewUploadStore() *UploadStore {
 	return &UploadStore{
-		now:  time.Now,
-		byID: map[string]*uploadEntry{},
+		now:            time.Now,
+		byID:           map[string]*uploadEntry{},
+		inflightByUser: map[int64]int{},
 	}
 }
 
@@ -99,11 +110,26 @@ func (u *UploadStore) evictForLocked(need int64) bool {
 	return u.total+u.reserved+need <= maxGlobalUploadBytes
 }
 
-// uploadReservation tracks bytes reserved up front for an in-flight HTTP upload.
+// uploadReservation tracks bytes and per-user concurrency reserved up front for
+// an in-flight HTTP upload.
 type uploadReservation struct {
-	store *UploadStore
-	n     int64
-	done  bool
+	store  *UploadStore
+	userID int64
+	n      int64
+	done   bool
+}
+
+func (r *uploadReservation) releaseLocked() {
+	if r == nil || r.store == nil || r.done {
+		return
+	}
+	r.done = true
+	r.store.reserved -= r.n
+	if c := r.store.inflightByUser[r.userID] - 1; c > 0 {
+		r.store.inflightByUser[r.userID] = c
+	} else {
+		delete(r.store.inflightByUser, r.userID)
+	}
 }
 
 func (r *uploadReservation) Release() {
@@ -111,26 +137,58 @@ func (r *uploadReservation) Release() {
 		return
 	}
 	r.store.mu.Lock()
-	if !r.done {
-		r.done = true
-		r.store.reserved -= r.n
-	}
+	r.releaseLocked()
 	r.store.mu.Unlock()
 }
 
-// Reserve claims byte budget up front before buffering an HTTP upload body.
-func (u *UploadStore) Reserve(n int64) (*uploadReservation, bool) {
+func (u *UploadStore) trimUserLocked(userID int64, limit int) {
+	for {
+		count := 0
+		var oldest string
+		for _, eid := range u.order {
+			if e := u.byID[eid]; e != nil && e.userID == userID {
+				if oldest == "" {
+					oldest = eid
+				}
+				count++
+			}
+		}
+		if count <= limit || oldest == "" {
+			return
+		}
+		if e, ok := u.byID[oldest]; ok {
+			delete(u.byID, oldest)
+			u.total -= int64(len(e.data))
+			u.removeOrderLocked(oldest)
+		}
+	}
+}
+
+// Reserve claims byte budget and a per-user in-flight slot before buffering an
+// HTTP upload body. In-flight uploads count against both the per-user cap and
+// the global memory cap so one user cannot starve other accounts with slow
+// unfinished requests.
+func (u *UploadStore) Reserve(userID int64, n int64) (*uploadReservation, error) {
 	if n <= 0 || n > maxUploadBytes {
-		return nil, false
+		return nil, errors.New("upload must be between 1 byte and 5 MB")
 	}
 	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.pruneLocked(u.now())
+	inflight := u.inflightByUser[userID]
+	if inflight >= maxInflightUploadsPerUser {
+		return nil, errTooManyUserUploads
+	}
+	// Evict this user's own oldest stored uploads before considering global
+	// eviction so stored + in-flight stays within maxUploadsPerUser.
+	allowedStored := max(0, maxUploadsPerUser-(inflight+1))
+	u.trimUserLocked(userID, allowedStored)
 	if !u.evictForLocked(n) {
-		u.mu.Unlock()
-		return nil, false
+		return nil, errUploadBufferFull
 	}
 	u.reserved += n
-	u.mu.Unlock()
-	return &uploadReservation{store: u, n: n}, true
+	u.inflightByUser[userID] = inflight + 1
+	return &uploadReservation{store: u, userID: userID, n: n}, nil
 }
 
 func (u *UploadStore) Put(userID int64, data []byte, mime string) (UploadMeta, error) {
@@ -152,32 +210,14 @@ func (u *UploadStore) put(res *uploadReservation, userID int64, data []byte, mim
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	// Release the in-flight reservation atomically under the same lock so
-	// total + reserved never double-counts this upload.
-	if res != nil && !res.done {
-		res.done = true
-		u.reserved -= res.n
-	}
+	// total + reserved and per-user counts never double-count this upload.
+	res.releaseLocked()
 	u.pruneLocked(now)
-	// Enforce per-user cap by dropping this user's oldest pending upload if full.
-	userCount := 0
-	var oldestUserID string
-	for _, eid := range u.order {
-		if e := u.byID[eid]; e != nil && e.userID == userID {
-			if oldestUserID == "" {
-				oldestUserID = eid
-			}
-			userCount++
-		}
-	}
-	if userCount >= maxUploadsPerUser && oldestUserID != "" {
-		if e, ok := u.byID[oldestUserID]; ok {
-			delete(u.byID, oldestUserID)
-			u.total -= int64(len(e.data))
-			u.removeOrderLocked(oldestUserID)
-		}
-	}
+	// Enforce per-user cap across stored + remaining in-flight uploads.
+	allowedStored := max(0, maxUploadsPerUser-u.inflightByUser[userID]-1)
+	u.trimUserLocked(userID, allowedStored)
 	if !u.evictForLocked(int64(len(data))) {
-		return UploadMeta{}, errors.New("upload buffer full; try again shortly")
+		return UploadMeta{}, errUploadBufferFull
 	}
 	u.byID[id] = &uploadEntry{
 		id:        id,
@@ -262,14 +302,23 @@ func (s *Server) UploadHandler(legacy string, anonymous bool) (http.Handler, err
 			return
 		}
 
-		// Always reserve the full max upload size up front; never trust a
-		// client-supplied Content-Length header to stay under the global cap.
-		res, ok := store.Reserve(maxUploadBytes)
-		if !ok {
-			writeUploadErr(w, http.StatusServiceUnavailable, ErrCodeInternal, "upload buffer busy; try again shortly")
+		// Always reserve the full max upload size and a per-user concurrency
+		// slot up front; never trust Content-Length or let one user's slow
+		// requests exhaust the global cap.
+		res, rerr := store.Reserve(uid, maxUploadBytes)
+		if rerr != nil {
+			if errors.Is(rerr, errTooManyUserUploads) {
+				writeUploadErr(w, http.StatusTooManyRequests, ErrCodeRateLimited, rerr.Error())
+			} else {
+				writeUploadErr(w, http.StatusServiceUnavailable, ErrCodeInternal, "upload buffer busy; try again shortly")
+			}
 			return
 		}
 		defer res.Release()
+
+		rc := http.NewResponseController(w)
+		_ = rc.SetReadDeadline(time.Now().Add(uploadReadTimeout))
+		defer func() { _ = rc.SetReadDeadline(time.Time{}) }()
 
 		r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes+64<<10)
 		var data []byte
@@ -281,7 +330,11 @@ func (s *Server) UploadHandler(legacy string, anonymous bool) (http.Handler, err
 				}
 			}()
 			if err := r.ParseMultipartForm(maxUploadBytes + 64<<10); err != nil {
-				writeUploadErr(w, http.StatusBadRequest, ErrCodeInvalidInput, "upload is too large (5 MB at most) or malformed multipart")
+				if isReadTimeout(err) {
+					writeUploadErr(w, http.StatusRequestTimeout, ErrCodeInvalidInput, "upload timed out while reading request body")
+				} else {
+					writeUploadErr(w, http.StatusBadRequest, ErrCodeInvalidInput, "upload is too large (5 MB at most) or malformed multipart")
+				}
 				return
 			}
 			f, _, err := r.FormFile("file")
@@ -295,14 +348,22 @@ func (s *Server) UploadHandler(legacy string, anonymous bool) (http.Handler, err
 			defer f.Close()
 			data, err = io.ReadAll(io.LimitReader(f, maxUploadBytes+1))
 			if err != nil {
-				writeUploadErr(w, http.StatusBadRequest, ErrCodeInvalidInput, "could not read upload")
+				if isReadTimeout(err) {
+					writeUploadErr(w, http.StatusRequestTimeout, ErrCodeInvalidInput, "upload timed out while reading request body")
+				} else {
+					writeUploadErr(w, http.StatusBadRequest, ErrCodeInvalidInput, "could not read upload")
+				}
 				return
 			}
 		} else {
 			var err error
 			data, err = io.ReadAll(io.LimitReader(r.Body, maxUploadBytes+1))
 			if err != nil {
-				writeUploadErr(w, http.StatusBadRequest, ErrCodeInvalidInput, "upload is too large (5 MB at most)")
+				if isReadTimeout(err) {
+					writeUploadErr(w, http.StatusRequestTimeout, ErrCodeInvalidInput, "upload timed out while reading request body")
+				} else {
+					writeUploadErr(w, http.StatusBadRequest, ErrCodeInvalidInput, "upload is too large (5 MB at most)")
+				}
 				return
 			}
 		}
@@ -325,6 +386,11 @@ func (s *Server) UploadHandler(legacy string, anonymous bool) (http.Handler, err
 		json.NewEncoder(w).Encode(meta)
 	})
 	return mw(h), nil
+}
+
+func isReadTimeout(err error) bool {
+	var ne net.Error
+	return errors.As(err, &ne) && ne.Timeout()
 }
 
 func writeUploadErr(w http.ResponseWriter, status int, code, msg string) {

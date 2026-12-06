@@ -92,8 +92,9 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 			// meal hasn't begun, instead of scheduling it. Autopilot
 			// starts it on autopilot; autopilot: turns it on or off for
 			// schedule ID.
-			Now       bool `json:"now"`
-			Autopilot bool `json:"autopilot"`
+			Now                bool  `json:"now"`
+			Autopilot          bool  `json:"autopilot"`
+			IgnoreUnregistered *bool `json:"ignore_unregistered"`
 		}
 		if !readJSON(w, r, &in) {
 			return
@@ -126,7 +127,20 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 			if in.At != 0 {
 				at = time.Unix(in.At, 0)
 			}
-			id, at, err := planner.PlanSchedule(r.Context(), accounts.UserFrom(r.Context()).ID, in.ID, in.Revision, in.Date, in.Meal, in.Min, in.Max, at, in.Autopilot)
+			ignoreUnreg := true
+			if in.IgnoreUnregistered != nil {
+				ignoreUnreg = *in.IgnoreUnregistered
+			} else if in.ID > 0 {
+				if scs, serr := srv.SellSchedules(r.Context()); serr == nil {
+					for _, sc := range scs {
+						if sc.ID == in.ID {
+							ignoreUnreg = sc.IgnoreUnregistered
+							break
+						}
+					}
+				}
+			}
+			id, at, err := planner.PlanSchedule(r.Context(), accounts.UserFrom(r.Context()).ID, in.ID, in.Revision, in.Date, in.Meal, in.Min, in.Max, at, in.Autopilot, ignoreUnreg)
 			if err != nil {
 				jsonError(w, err.Error(), http.StatusBadRequest)
 				return
@@ -147,7 +161,8 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 			if in.At != 0 {
 				at = time.Unix(in.At, 0)
 			}
-			res, err := es.StartExtras(r.Context(), accounts.UserFrom(r.Context()).ID, in.Date, in.Meal, in.Extra, in.Count, in.Min, in.Max, at, in.Now, in.Autopilot)
+			ignoreUnreg := in.IgnoreUnregistered == nil || *in.IgnoreUnregistered
+			res, err := es.StartExtras(r.Context(), accounts.UserFrom(r.Context()).ID, in.Date, in.Meal, in.Extra, in.Count, in.Min, in.Max, at, in.Now, in.Autopilot, ignoreUnreg)
 			if err != nil {
 				jsonError(w, err.Error(), http.StatusBadRequest)
 				return
@@ -173,9 +188,20 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 			var err error
 			userID := accounts.UserFrom(r.Context()).ID
 			if in.Now {
+				ignoreUnreg := true
+				if in.IgnoreUnregistered != nil {
+					ignoreUnreg = *in.IgnoreUnregistered
+				} else if scs, serr := srv.SellSchedules(r.Context()); serr == nil {
+					for _, s := range scs {
+						if s.Date == in.Date && s.Meal == in.Meal && s.State == store.ScheduleWaiting {
+							ignoreUnreg = s.IgnoreUnregistered
+							break
+						}
+					}
+				}
 				var sc mcpserver.SellScheduler
 				if sc, err = srv.SellScheduler(); err == nil {
-					id, at, err = sc.StartNow(r.Context(), userID, in.Date, in.Meal, in.Min, in.Max, in.Autopilot)
+					id, at, err = sc.StartNow(r.Context(), userID, in.Date, in.Meal, in.Min, in.Max, in.Autopilot, ignoreUnreg)
 				}
 			} else {
 				var sc mcpserver.SellScheduler
@@ -193,6 +219,21 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 			sc, err := srv.SellScheduler()
 			if err == nil {
 				err = sc.SetScheduleAutopilot(r.Context(), in.ID, in.Autopilot)
+			}
+			if err != nil {
+				jsonError(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			writeJSON(w, r, struct{}{})
+			return
+		case "ignore-unregistered":
+			if in.IgnoreUnregistered == nil {
+				jsonError(w, "ignore_unregistered is required", http.StatusBadRequest)
+				return
+			}
+			sc, err := srv.SellScheduler()
+			if err == nil {
+				err = sc.SetScheduleIgnoreUnregistered(r.Context(), in.ID, *in.IgnoreUnregistered)
 			}
 			if err != nil {
 				jsonError(w, err.Error(), http.StatusBadRequest)

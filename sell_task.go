@@ -349,7 +349,7 @@ func (m *sellManager) verifyExtraCapacity(ctx context.Context, p mealPortal, dat
 		}
 	}
 	if canonical == "" {
-		return "", 0, 0, 0, 0, usage, fmt.Errorf("%w: no %s registered for %s %s on the mess portal", errExtraUnavailable, extraName, date, baseMealName)
+		return "", 0, 0, 0, 0, usage, fmt.Errorf("%w: %w: no %s registered for %s %s on the mess portal", errExtraUnavailable, portal.ErrMealUnregistered, extraName, date, baseMealName)
 	}
 	usage, err = m.st.ExtraSlotUsage(ctx, date, baseMealName, canonical, excludeSlot)
 	if err != nil {
@@ -566,7 +566,7 @@ func (m *sellManager) startWithExtraChecked(ctx context.Context, userID int64, d
 // registrations of extraName the account holds for (date, meal), checks how
 // many are already sold/selling/scheduled, and starts or schedules count
 // separate extra slots (e.g. dinner#e1..N) that pool together.
-func (m *sellManager) StartExtras(ctx context.Context, userID int64, date, meal, extraName string, count, minRupees, maxRupees int, at time.Time, startNow, autopilot bool) (mcpserver.ExtraSaleResult, error) {
+func (m *sellManager) StartExtras(ctx context.Context, userID int64, date, meal, extraName string, count, minRupees, maxRupees int, at time.Time, startNow, autopilot, ignoreUnregistered bool) (mcpserver.ExtraSaleResult, error) {
 	var res mcpserver.ExtraSaleResult
 	extraName = portal.NormalizeExtraName(extraName)
 	if extraName == "" {
@@ -674,7 +674,7 @@ func (m *sellManager) StartExtras(ctx context.Context, userID int64, date, meal,
 	if !at.IsZero() {
 		res.At = at
 		for _, sl := range slots {
-			id, _, err := m.scheduleExtra(ctx, userID, slot, date, sl, canonical, minRupees, maxRupees, autopilot, at)
+			id, _, err := m.scheduleExtra(ctx, userID, slot, date, sl, canonical, minRupees, maxRupees, autopilot, ignoreUnregistered, at)
 			if err != nil {
 				unlock()
 				for _, prev := range res.IDs {

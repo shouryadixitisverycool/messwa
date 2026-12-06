@@ -314,6 +314,7 @@ function cellLines(date, c, opts = {}) {
     if (a) lines.push(a);
     lines.push([{ t: 'Sells till ', c: 'c7' }, { t: hm(c.end), c: 'cf' }]);
     if (sc.autopilot) lines.push([{ t: 'Autopilot ', c: 'c7' }, { t: 'on, never waits on you', c: 'cb' }]);
+    if (sc.ignore_unregistered === false) lines.push([{ t: 'Unregistered ', c: 'c7' }, { t: 'warns if not registered', c: 'c6' }]);
     lines.push(null, [{ t: 'Click to start it now, turn autopilot on or off, edit the prices or unschedule it.', c: 'lore' }]);
     lines.push({ rar: 'SCHEDULED', c: 'ce' });
   } else if (c.state === 'open') {

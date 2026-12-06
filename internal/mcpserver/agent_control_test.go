@@ -21,6 +21,7 @@ import (
 
 	"messwa/internal/accounts"
 	"messwa/internal/config"
+	"messwa/internal/meals"
 	"messwa/internal/portal"
 	"messwa/internal/store"
 	"messwa/internal/upi"
@@ -175,17 +176,22 @@ func (f *fullFakeSell) SetScheduleAutopilot(ctx context.Context, id int64, on bo
 	_, err := f.st.SetSellScheduleAutopilot(ctx, id, on)
 	return err
 }
-func (f *fullFakeSell) StartNow(ctx context.Context, userID int64, date, meal string, minR, maxR int, autopilot bool) (int64, time.Time, error) {
+func (f *fullFakeSell) SetScheduleIgnoreUnregistered(ctx context.Context, id int64, on bool) error {
+	_, err := f.st.SetSellScheduleIgnoreUnregistered(ctx, id, on)
+	return err
+}
+func (f *fullFakeSell) StartNow(ctx context.Context, userID int64, date, meal string, minR, maxR int, autopilot, _ bool) (int64, time.Time, error) {
 	return f.StartOrSchedule(ctx, userID, date, meal, minR, maxR, autopilot)
 }
-func (f *fullFakeSell) PlanSchedule(ctx context.Context, userID, id, revision int64, date, meal string, minR, maxR int, at time.Time, autopilot bool) (int64, time.Time, error) {
+func (f *fullFakeSell) PlanSchedule(ctx context.Context, userID, id, revision int64, date, meal string, minR, maxR int, at time.Time, autopilot, ignoreUnreg bool) (int64, time.Time, error) {
 	if at.IsZero() {
 		at = time.Now().Add(2 * time.Hour)
 	}
 	if id > 0 {
 		ok, err := f.st.UpdateSellSchedule(ctx, store.SellSchedule{
 			ID: id, Revision: revision, Date: date, Meal: meal, UserID: userID,
-			MinPaise: int64(minR) * 100, MaxPaise: int64(maxR) * 100, StartsAt: at, EndsAt: at.Add(time.Hour), Autopilot: autopilot,
+			MinPaise: int64(minR) * 100, MaxPaise: int64(maxR) * 100, StartsAt: at, EndsAt: at.Add(time.Hour),
+			Autopilot: autopilot, IgnoreUnregistered: ignoreUnreg,
 		})
 		if err != nil {
 			return 0, time.Time{}, err
@@ -197,7 +203,7 @@ func (f *fullFakeSell) PlanSchedule(ctx context.Context, userID, id, revision in
 	}
 	sid, err := f.st.CreateSellSchedule(ctx, store.SellSchedule{
 		Date: date, Meal: meal, UserID: userID, MinPaise: int64(minR) * 100, MaxPaise: int64(maxR) * 100,
-		StartsAt: at, EndsAt: at.Add(time.Hour), CreatedAt: time.Now(), Autopilot: autopilot,
+		StartsAt: at, EndsAt: at.Add(time.Hour), CreatedAt: time.Now(), Autopilot: autopilot, IgnoreUnregistered: ignoreUnreg,
 	})
 	f.plannedID = sid
 	return sid, at, err
@@ -978,5 +984,192 @@ func TestRegCacheLeaderCancelAndForgetGeneration(t *testing.T) {
 	rows2, err := rc.Registrations(t.Context(), 7, "2026-11-01", "2026-11-02")
 	if err != nil || len(rows2) != 1 || rows2[0].Date != "2026-11-02" {
 		t.Fatalf("cached post-Forget fetch = %+v %v, want fresh 2026-11-02", rows2, err)
+	}
+}
+
+func TestApplyRootSharedIgnoresOutOfOrderFanOut(t *testing.T) {
+	ctx := t.Context()
+	dir := t.TempDir()
+	rootSt, err := store.Open(filepath.Join(dir, "root.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rootSt.Close()
+	memberSt, err := store.OpenPrivate(filepath.Join(dir, "member.db"), rootSt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer memberSt.Close()
+
+	rootCfg := config.Default()
+	rootCfg.ApplySaved(nil)
+	rootSrv := New(rootCfg, rootSt, nil)
+
+	memberCfg := config.Default()
+	memberCfg.ApplySaved(nil)
+	memberSrv := New(memberCfg, memberSt, nil)
+	memberSrv.Root = rootSrv
+
+	// Save A commits v1 (2h), then Save B commits v2 (3h).
+	staleV1 := config.Settings{"dedupe.window": json.RawMessage(`7200`)}
+	newerV2 := config.Settings{"dedupe.window": json.RawMessage(`10800`)}
+	if _, err := rootSrv.PatchSettings(ctx, staleV1, nil, config.IsSharedSetting, 1, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rootSrv.PatchSettings(ctx, newerV2, nil, config.IsSharedSetting, 1, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate out-of-order fan-out: B delivers v2 first, then delayed A delivers stale v1.
+	memberSrv.ApplyRootShared(ctx, newerV2)
+	memberSrv.ApplyRootShared(ctx, staleV1)
+
+	if got := memberCfg.Live().Dedupe.Window.Duration; got != 3*time.Hour {
+		t.Fatalf("out-of-order fan-out rolled back dedupe.window to %v, want 3h", got)
+	}
+}
+
+func TestAdminUpdateMealTimesVersionCAS(t *testing.T) {
+	ctx := t.Context()
+	accounts.CheapHashing()
+	prevMeals := meals.Shared()
+	t.Cleanup(func() { meals.SetShared(prevMeals) })
+	meals.SetShared(nil)
+
+	st, err := store.Open(filepath.Join(t.TempDir(), "meals.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	acc, err := accounts.New(st, strings.Repeat("cd", 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin, _ := acc.Add(ctx, "admin", "long enough pw", accounts.Admin)
+	tok, _, _ := acc.CreateTokenWithScopes(ctx, admin.ID, "a", []string{accounts.ScopeRead, accounts.ScopeAdmin})
+
+	cfg := config.Default()
+	cfg.ApplySaved(nil)
+	s := New(cfg, st, nil)
+	s.SetAccounts(acc)
+	h, _ := s.HTTPHandler("", false)
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+
+	sess := connectMCP(t, srv.URL, tok)
+	// First meal-time-only update with if_version=0 succeeds and bumps version to 1.
+	res1, _ := sess.CallTool(ctx, &mcp.CallToolParams{
+		Name: "admin_update_settings",
+		Arguments: map[string]any{
+			"meals_times": map[string]any{"lunch": map[string]any{"starts": "12:00", "ends": "14:45"}},
+			"if_version":  0,
+		},
+	})
+	out1 := decodeStructured[AdminSettingsOut](t, res1)
+	if out1.Version != 1 || out1.MealsTimes["lunch"].Ends != "14:45" {
+		t.Fatalf("first meal-time update = %+v", out1)
+	}
+
+	// Second concurrent meal-time-only update with stale if_version=0 must fail with CONFLICT_REVISION
+	// and preserve the first update's meal window.
+	res2, _ := sess.CallTool(ctx, &mcp.CallToolParams{
+		Name: "admin_update_settings",
+		Arguments: map[string]any{
+			"meals_times": map[string]any{"lunch": map[string]any{"starts": "12:15", "ends": "15:00"}},
+			"if_version":  0,
+		},
+	})
+	e := decodeErrEnvelope(t, res2)
+	if e.Code != ErrCodeConflictRevision || e.Details["current_version"] != float64(1) {
+		t.Fatalf("stale meal-time update err = %+v", e)
+	}
+	if got := meals.Shared()["lunch"].Ends; got != "14:45" {
+		t.Fatalf("stale meal-time update overwrote window: got %q, want 14:45", got)
+	}
+}
+
+func TestUploadInflightLimitAndReadDeadline(t *testing.T) {
+	ctx := t.Context()
+	accounts.CheapHashing()
+	st, err := store.Open(filepath.Join(t.TempDir(), "up.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	acc, err := accounts.New(st, strings.Repeat("ef", 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	u1, _ := acc.Add(ctx, "alice", "long enough pw", accounts.Admin)
+	u2, _ := acc.Add(ctx, "bob", "long enough pw", accounts.Member)
+	tok1, _, _ := acc.CreateTokenWithScopes(ctx, u1.ID, "s1", []string{accounts.ScopeRead, accounts.ScopeSell})
+	tok2, _, _ := acc.CreateTokenWithScopes(ctx, u2.ID, "s2", []string{accounts.ScopeRead, accounts.ScopeSell})
+
+	// Per-user in-flight limit caps one user at maxInflightUploadsPerUser without blocking user 2.
+	us := NewUploadStore()
+	var held []*uploadReservation
+	for i := 0; i < maxInflightUploadsPerUser; i++ {
+		r, err := us.Reserve(u1.ID, maxUploadBytes)
+		if err != nil {
+			t.Fatalf("reserve %d for u1: %v", i, err)
+		}
+		held = append(held, r)
+	}
+	if _, err := us.Reserve(u1.ID, maxUploadBytes); !errors.Is(err, errTooManyUserUploads) {
+		t.Fatalf("3rd concurrent reserve for u1 = %v, want errTooManyUserUploads", err)
+	}
+	r2, err := us.Reserve(u2.ID, maxUploadBytes)
+	if err != nil {
+		t.Fatalf("u2 blocked by u1 in-flight uploads: %v", err)
+	}
+	r2.Release()
+	for _, r := range held {
+		r.Release()
+	}
+
+	// Real HTTP slow-body upload hits uploadReadTimeout and releases its reservation.
+	origTimeout := uploadReadTimeout
+	uploadReadTimeout = 150 * time.Millisecond
+	t.Cleanup(func() { uploadReadTimeout = origTimeout })
+
+	cfg := config.Default()
+	cfg.ApplySaved(nil)
+	s := New(cfg, st, nil)
+	s.SetAccounts(acc)
+	uh, err := s.UploadHandler("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(uh)
+	defer srv.Close()
+
+	pr, pw := io.Pipe()
+	defer pw.Close()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, srv.URL, pr)
+	req.Header.Set("Authorization", "Bearer "+tok1)
+	req.Header.Set("Content-Type", "image/png")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("slow upload request err: %v", err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusRequestTimeout {
+		t.Fatalf("slow upload status = %d, want 408", resp.StatusCode)
+	}
+
+	// After timeout released u1's slot, both u1 and u2 can upload cleanly.
+	qrPNG, _ := upi.EncodeQR("MESS-QR-AFTER-TIMEOUT")
+	for _, tok := range []string{tok1, tok2} {
+		req2, _ := http.NewRequestWithContext(ctx, http.MethodPost, srv.URL, bytes.NewReader(qrPNG))
+		req2.Header.Set("Authorization", "Bearer "+tok)
+		req2.Header.Set("Content-Type", "image/png")
+		r, err := http.DefaultClient.Do(req2)
+		if err != nil {
+			t.Fatalf("post-timeout upload err: %v", err)
+		}
+		r.Body.Close()
+		if r.StatusCode != http.StatusOK {
+			t.Fatalf("post-timeout upload status = %d, want 200", r.StatusCode)
+		}
 	}
 }

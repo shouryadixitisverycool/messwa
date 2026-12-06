@@ -854,6 +854,24 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
 .sell-tool.auto.on b, .sell-tool.auto.on span { color: #5aa9ff; }
 .auto-note b { color: #5aa9ff; font-weight: 600; }
 .auto-note[hidden] { display: none; }
+.sell-sw {
+  display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 10px; padding: 11px 12px;
+  border-radius: 10px; border: 1px solid var(--line); background: var(--slot); color: var(--text);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.sell-sw:hover:not(:disabled) { background: var(--slot-hi); }
+.sell-sw:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.sell-sw:disabled { opacity: .45; cursor: default; }
+.sell-sw-t { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.sell-sw-t b { font-size: 13px; font-weight: 600; }
+.sell-sw-t small { color: var(--dim); font-size: 11.5px; }
+.sell-sw i { position: relative; flex: none; width: 38px; height: 22px; border-radius: 11px; background: #0c0f14; box-shadow: inset 0 0 0 1px var(--line); transition: background .15s; }
+.sell-sw i::after {
+  content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--dim);
+  transition: transform .15s, background .15s;
+}
+.sell-sw.on i { background: color-mix(in srgb, var(--gold) 30%, #0c0f14); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 70%, transparent); }
+.sell-sw.on i::after { transform: translateX(16px); background: var(--gold); }
 
 .site-credit {
   margin-top: auto;

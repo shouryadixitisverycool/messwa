@@ -27,7 +27,8 @@ CREATE TABLE IF NOT EXISTS sell_schedules (
  detail TEXT NOT NULL DEFAULT '',
  created_at INTEGER NOT NULL,
  ended_at INTEGER NOT NULL DEFAULT 0,
- autopilot INTEGER NOT NULL DEFAULT 0
+ autopilot INTEGER NOT NULL DEFAULT 0,
+ ignore_unregistered INTEGER NOT NULL DEFAULT 1
 );
 CREATE UNIQUE INDEX IF NOT EXISTS sell_schedules_one_waiting ON sell_schedules(date, meal) WHERE state='waiting';
 `
@@ -39,6 +40,7 @@ const (
 	ScheduleStarted   = "started"
 	ScheduleCancelled = "cancelled"
 	ScheduleFailed    = "failed"
+	ScheduleSkipped   = "skipped"
 )
 
 type SellSchedule struct {
@@ -60,16 +62,20 @@ type SellSchedule struct {
 	EndedAt   time.Time // zero while waiting
 	// Autopilot starts the task on autopilot; see SellTask.Autopilot.
 	Autopilot bool
+	// IgnoreUnregistered silently skips the schedule (without failing or
+	// warning) if the meal is no longer registered on the mess portal when
+	// the schedule fires.
+	IgnoreUnregistered bool
 	// Extra is the extra item name when selling an extra separately (e.g. "Egg").
 	Extra string
 }
 
-const sellScheduleCols = `id,date,meal,min_paise,max_paise,user_id,handoff,starts_at,ends_at,state,task_id,detail,created_at,ended_at,autopilot,revision,attempts,retry_at,rule_id,rule_revision,overridden,extra`
+const sellScheduleCols = `id,date,meal,min_paise,max_paise,user_id,handoff,starts_at,ends_at,state,task_id,detail,created_at,ended_at,autopilot,ignore_unregistered,revision,attempts,retry_at,rule_id,rule_revision,overridden,extra`
 
 func scanSellSchedule(row interface{ Scan(...any) error }) (SellSchedule, error) {
 	var s SellSchedule
 	var starts, ends, created, ended, retry int64
-	err := row.Scan(&s.ID, &s.Date, &s.Meal, &s.MinPaise, &s.MaxPaise, &s.UserID, &s.Handoff, &starts, &ends, &s.State, &s.TaskID, &s.Detail, &created, &ended, &s.Autopilot, &s.Revision, &s.Attempts, &retry, &s.RuleID, &s.RuleRevision, &s.Overridden, &s.Extra)
+	err := row.Scan(&s.ID, &s.Date, &s.Meal, &s.MinPaise, &s.MaxPaise, &s.UserID, &s.Handoff, &starts, &ends, &s.State, &s.TaskID, &s.Detail, &created, &ended, &s.Autopilot, &s.IgnoreUnregistered, &s.Revision, &s.Attempts, &retry, &s.RuleID, &s.RuleRevision, &s.Overridden, &s.Extra)
 	s.StartsAt, s.EndsAt, s.CreatedAt = time.Unix(starts, 0), time.Unix(ends, 0), time.Unix(created, 0)
 	if retry != 0 {
 		s.RetryAt = time.Unix(retry, 0)
@@ -117,8 +123,8 @@ func (s *Store) CreateSellSchedule(ctx context.Context, sc SellSchedule) (int64,
 			return 0, errors.New(c.msg)
 		}
 	}
-	r, err := tx.ExecContext(ctx, `INSERT INTO sell_schedules(date,meal,min_paise,max_paise,user_id,handoff,starts_at,ends_at,created_at,autopilot,rule_id,rule_revision,extra)
- VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`, sc.Date, sc.Meal, sc.MinPaise, sc.MaxPaise, sc.UserID, sc.Handoff, sc.StartsAt.Unix(), sc.EndsAt.Unix(), sc.CreatedAt.Unix(), sc.Autopilot, sc.RuleID, sc.RuleRevision, sc.Extra)
+	r, err := tx.ExecContext(ctx, `INSERT INTO sell_schedules(date,meal,min_paise,max_paise,user_id,handoff,starts_at,ends_at,created_at,autopilot,ignore_unregistered,rule_id,rule_revision,extra)
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, sc.Date, sc.Meal, sc.MinPaise, sc.MaxPaise, sc.UserID, sc.Handoff, sc.StartsAt.Unix(), sc.EndsAt.Unix(), sc.CreatedAt.Unix(), sc.Autopilot, sc.IgnoreUnregistered, sc.RuleID, sc.RuleRevision, sc.Extra)
 	if err != nil {
 		return 0, err
 	}
@@ -210,10 +216,21 @@ func (s *Store) SetSellScheduleAutopilot(ctx context.Context, id int64, on bool)
 	return n == 1, err
 }
 
+// SetSellScheduleIgnoreUnregistered turns ignoring unregistered meals on or
+// off for a waiting schedule. It reports false when the schedule isn't waiting.
+func (s *Store) SetSellScheduleIgnoreUnregistered(ctx context.Context, id int64, on bool) (bool, error) {
+	r, err := s.db.ExecContext(ctx, `UPDATE sell_schedules SET ignore_unregistered=?,overridden=CASE WHEN rule_id>0 THEN 1 ELSE 0 END,revision=revision+1 WHERE id=? AND state='waiting'`, on, id)
+	if err != nil {
+		return false, err
+	}
+	n, err := r.RowsAffected()
+	return n == 1, err
+}
+
 // UpdateSellSchedule edits a waiting schedule atomically; a stale browser cannot
 // overwrite newer prices or a timer that has already claimed the meal.
 func (s *Store) UpdateSellSchedule(ctx context.Context, sc SellSchedule) (bool, error) {
-	r, err := s.db.ExecContext(ctx, `UPDATE sell_schedules SET min_paise=?,max_paise=?,starts_at=?,autopilot=?,overridden=CASE WHEN rule_id>0 THEN 1 ELSE 0 END,revision=revision+1,detail='',retry_at=0,attempts=0 WHERE id=? AND user_id=? AND state='waiting' AND revision=?`, sc.MinPaise, sc.MaxPaise, sc.StartsAt.Unix(), sc.Autopilot, sc.ID, sc.UserID, sc.Revision)
+	r, err := s.db.ExecContext(ctx, `UPDATE sell_schedules SET min_paise=?,max_paise=?,starts_at=?,autopilot=?,ignore_unregistered=?,overridden=CASE WHEN rule_id>0 THEN 1 ELSE 0 END,revision=revision+1,detail='',retry_at=0,attempts=0 WHERE id=? AND user_id=? AND state='waiting' AND revision=?`, sc.MinPaise, sc.MaxPaise, sc.StartsAt.Unix(), sc.Autopilot, sc.IgnoreUnregistered, sc.ID, sc.UserID, sc.Revision)
 	if err != nil {
 		return false, err
 	}

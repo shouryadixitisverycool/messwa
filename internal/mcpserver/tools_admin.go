@@ -141,42 +141,20 @@ func (s *Server) adminUpdateSettings(ctx context.Context, req *mcp.CallToolReque
 		}
 	}
 
-	if len(rawSet) > 0 || len(in.Reset) > 0 {
-		ver, perr := root.PatchSettings(ctx, rawSet, in.Reset, config.IsSharedSetting, u.ID, in.IfVersion)
-		if perr != nil {
-			if errors.Is(perr, store.ErrConflictRevision) {
-				err = mcpErr(ErrCodeConflictRevision, perr.Error(), true, "Call admin_get_settings and retry with the latest version.", map[string]any{"current_version": ver})
-			} else {
-				err = mapError(perr)
-			}
-			s.auditLog(u.ID, tokID, "admin_update_settings", start, err)
-			return nil, AdminSettingsOut{}, err
-		}
-	} else if in.IfVersion != nil {
-		_, curVer, verr := root.SettingsWithVersion(ctx)
-		if verr != nil {
-			err = mapError(verr)
-			s.auditLog(u.ID, tokID, "admin_update_settings", start, err)
-			return nil, AdminSettingsOut{}, err
-		}
-		if curVer != *in.IfVersion {
-			err = mcpErr(ErrCodeConflictRevision, fmt.Sprintf("settings changed (version is %d, expected %d)", curVer, *in.IfVersion), true, "Call admin_get_settings and retry with the latest version.", map[string]any{"current_version": curVer})
-			s.auditLog(u.ID, tokID, "admin_update_settings", start, err)
-			return nil, AdminSettingsOut{}, err
-		}
-	}
+	updateMeals := len(in.MealsTimes) > 0 || in.ResetMealsTimes
+	var mealsTimes map[string]config.MealTime
 	if len(in.MealsTimes) > 0 {
-		if serr := meals.Save(in.MealsTimes); serr != nil {
-			err = mcpErr(ErrCodeInternal, "meals_times: "+serr.Error(), false, "", nil)
-			s.auditLog(u.ID, tokID, "admin_update_settings", start, err)
-			return nil, AdminSettingsOut{}, err
+		mealsTimes = in.MealsTimes
+	}
+	ver, perr := root.PatchAdminSettings(ctx, rawSet, in.Reset, u.ID, in.IfVersion, updateMeals, mealsTimes)
+	if perr != nil {
+		if errors.Is(perr, store.ErrConflictRevision) {
+			err = mcpErr(ErrCodeConflictRevision, perr.Error(), true, "Call admin_get_settings and retry with the latest version.", map[string]any{"current_version": ver})
+		} else {
+			err = mapError(perr)
 		}
-	} else if in.ResetMealsTimes {
-		if serr := meals.Save(nil); serr != nil {
-			err = mcpErr(ErrCodeInternal, "meals_times: "+serr.Error(), false, "", nil)
-			s.auditLog(u.ID, tokID, "admin_update_settings", start, err)
-			return nil, AdminSettingsOut{}, err
-		}
+		s.auditLog(u.ID, tokID, "admin_update_settings", start, err)
+		return nil, AdminSettingsOut{}, err
 	}
 
 	out, serr := s.buildAdminSettingsState(ctx)

@@ -34,6 +34,7 @@ func recurringRoutes(mux *http.ServeMux, srv *mcpserver.Server) {
 			Date   string              `json:"date"`
 			Meal   string              `json:"meal"`
 		}
+		in.Rule.IgnoreUnregistered = true
 		if !readJSON(w, r, &in) {
 			return
 		}

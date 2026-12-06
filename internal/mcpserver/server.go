@@ -64,9 +64,11 @@ type Server struct {
 	sell SellTasks
 
 	// settingsMu serialises saving and reloading settings; settingsVer is
-	// the store's settings version last applied.
-	settingsMu  sync.Mutex
-	settingsVer int64
+	// the store's settings version last applied, and rootSharedVer tracks
+	// the highest root shared-settings version applied on a scoped account.
+	settingsMu    sync.Mutex
+	settingsVer   int64
+	rootSharedVer int64
 	// mcp is the server MCP built last, whose sell tools follow the
 	// sell_tasks setting; sellTools says whether it has them.
 	toolsMu   sync.Mutex

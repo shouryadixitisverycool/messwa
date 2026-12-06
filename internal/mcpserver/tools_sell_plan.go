@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -23,27 +24,28 @@ type ListSchedulesIn struct {
 }
 
 type SellScheduleOut struct {
-	ID           int64  `json:"id"`
-	Revision     int64  `json:"revision"`
-	Date         string `json:"date"`
-	Meal         string `json:"meal"`
-	Extra        string `json:"extra,omitempty"`
-	ForFriend    bool   `json:"for_friend,omitempty"`
-	Friend       string `json:"friend,omitempty"`
-	State        string `json:"state"`
-	Detail       string `json:"detail,omitempty"`
-	Attempts     int64  `json:"attempts,omitempty"`
-	RetryAt      string `json:"retry_at,omitempty"`
-	ScheduledFor string `json:"scheduled_for"`
-	Ends         string `json:"ends"`
-	MinPrice     string `json:"min_price"`
-	MaxPrice     string `json:"max_price"`
-	Autopilot    bool   `json:"autopilot,omitempty"`
-	RuleID       int64  `json:"rule_id,omitempty"`
-	Overridden   bool   `json:"overridden,omitempty"`
-	TaskID       int64  `json:"task_id,omitempty"`
-	Opens        string `json:"opens,omitempty"`
-	OpensAfter   string `json:"opens_after,omitempty"`
+	ID                 int64  `json:"id"`
+	Revision           int64  `json:"revision"`
+	Date               string `json:"date"`
+	Meal               string `json:"meal"`
+	Extra              string `json:"extra,omitempty"`
+	ForFriend          bool   `json:"for_friend,omitempty"`
+	Friend             string `json:"friend,omitempty"`
+	State              string `json:"state"`
+	Detail             string `json:"detail,omitempty"`
+	Attempts           int64  `json:"attempts,omitempty"`
+	RetryAt            string `json:"retry_at,omitempty"`
+	ScheduledFor       string `json:"scheduled_for"`
+	Ends               string `json:"ends"`
+	MinPrice           string `json:"min_price"`
+	MaxPrice           string `json:"max_price"`
+	Autopilot          bool   `json:"autopilot,omitempty"`
+	IgnoreUnregistered bool   `json:"ignore_unregistered"`
+	RuleID             int64  `json:"rule_id,omitempty"`
+	Overridden         bool   `json:"overridden,omitempty"`
+	TaskID             int64  `json:"task_id,omitempty"`
+	Opens              string `json:"opens,omitempty"`
+	OpensAfter         string `json:"opens_after,omitempty"`
 }
 
 type ListSchedulesOut struct {
@@ -66,23 +68,24 @@ func (s *Server) listSellSchedules(ctx context.Context, req *mcp.CallToolRequest
 	out := ListSchedulesOut{Now: s.fmt(now), Schedules: make([]SellScheduleOut, 0, len(scs))}
 	for _, sc := range scs {
 		item := SellScheduleOut{
-			ID:           sc.ID,
-			Revision:     sc.Revision,
-			Date:         sc.Date,
-			Meal:         sc.Meal,
-			Extra:        sc.Extra,
-			State:        sc.State,
-			Detail:       sc.Detail,
-			Attempts:     sc.Attempts,
-			RetryAt:      s.fmt(sc.RetryAt),
-			ScheduledFor: s.fmt(s.ScheduledAt(sc)),
-			Ends:         s.fmt(sc.EndsAt),
-			MinPrice:     store.FormatPaise(sc.MinPaise),
-			MaxPrice:     store.FormatPaise(sc.MaxPaise),
-			Autopilot:    sc.Autopilot,
-			RuleID:       sc.RuleID,
-			Overridden:   sc.Overridden,
-			TaskID:       sc.TaskID,
+			ID:                 sc.ID,
+			Revision:           sc.Revision,
+			Date:               sc.Date,
+			Meal:               sc.Meal,
+			Extra:              sc.Extra,
+			State:              sc.State,
+			Detail:             sc.Detail,
+			Attempts:           sc.Attempts,
+			RetryAt:            s.fmt(sc.RetryAt),
+			ScheduledFor:       s.fmt(s.ScheduledAt(sc)),
+			Ends:               s.fmt(sc.EndsAt),
+			MinPrice:           store.FormatPaise(sc.MinPaise),
+			MaxPrice:           store.FormatPaise(sc.MaxPaise),
+			Autopilot:          sc.Autopilot,
+			IgnoreUnregistered: sc.IgnoreUnregistered,
+			RuleID:             sc.RuleID,
+			Overridden:         sc.Overridden,
+			TaskID:             sc.TaskID,
 		}
 		if prev, ok := s.PrevMeal(sc.Date, sc.Meal); ok {
 			item.Opens = s.fmt(prev.End)
@@ -109,15 +112,16 @@ func (s *Server) listSellSchedules(ctx context.Context, req *mcp.CallToolRequest
 // ---- plan_sell_schedule ----
 
 type PlanScheduleIn struct {
-	ID        int64  `json:"id,omitempty" jsonschema:"existing waiting schedule id to edit; omit or 0 to create a new schedule"`
-	Revision  int64  `json:"revision,omitempty" jsonschema:"required when editing an existing schedule (from list_sell_schedules)"`
-	Date      string `json:"date" jsonschema:"meal date, YYYY-MM-DD"`
-	Meal      string `json:"meal" jsonschema:"meal slot, e.g. lunch or dinner"`
-	MinPrice  int    `json:"min_price" jsonschema:"lowest price in whole rupees"`
-	MaxPrice  int    `json:"max_price" jsonschema:"opening price in whole rupees"`
-	At        string `json:"at,omitempty" jsonschema:"optional explicit posting time ('YYYY-MM-DD HH:MM', 'HH:MM', or RFC 3339 in configured timezone)"`
-	StartNow  bool   `json:"start_now,omitempty" jsonschema:"start immediately if the previous meal has ended, else schedule for when it ends (cannot be combined with id > 0)"`
-	Autopilot bool   `json:"autopilot,omitempty" jsonschema:"skip buyers who would need you"`
+	ID                 int64  `json:"id,omitempty" jsonschema:"existing waiting schedule id to edit; omit or 0 to create a new schedule"`
+	Revision           int64  `json:"revision,omitempty" jsonschema:"required when editing an existing schedule (from list_sell_schedules)"`
+	Date               string `json:"date" jsonschema:"meal date, YYYY-MM-DD"`
+	Meal               string `json:"meal" jsonschema:"meal slot, e.g. lunch or dinner"`
+	MinPrice           int    `json:"min_price" jsonschema:"lowest price in whole rupees"`
+	MaxPrice           int    `json:"max_price" jsonschema:"opening price in whole rupees"`
+	At                 string `json:"at,omitempty" jsonschema:"optional explicit posting time ('YYYY-MM-DD HH:MM', 'HH:MM', or RFC 3339 in configured timezone)"`
+	StartNow           bool   `json:"start_now,omitempty" jsonschema:"start immediately if the previous meal has ended, else schedule for when it ends (cannot be combined with id > 0)"`
+	Autopilot          bool   `json:"autopilot,omitempty" jsonschema:"skip buyers who would need you"`
+	IgnoreUnregistered *bool  `json:"ignore_unregistered,omitempty" jsonschema:"skip quietly if the meal is unregistered or cancelled when the schedule fires (default true on create; preserves existing setting when omitted on edit)"`
 }
 
 type PlanScheduleOut struct {
@@ -158,6 +162,14 @@ func (s *Server) planSellSchedule(ctx context.Context, req *mcp.CallToolRequest,
 			return nil, PlanScheduleOut{}, err
 		}
 	}
+	ignoreUnreg := true
+	if in.IgnoreUnregistered != nil {
+		ignoreUnreg = *in.IgnoreUnregistered
+	} else if in.ID > 0 {
+		if existing, gerr := s.st.GetSellSchedule(ctx, in.ID); gerr == nil && existing != nil {
+			ignoreUnreg = existing.IgnoreUnregistered
+		}
+	}
 	var id int64
 	var schedAt time.Time
 	if in.StartNow {
@@ -165,14 +177,14 @@ func (s *Server) planSellSchedule(ctx context.Context, req *mcp.CallToolRequest,
 		if serr != nil {
 			err = mapError(serr)
 		} else {
-			id, schedAt, err = sc.StartNow(ctx, u.ID, in.Date, in.Meal, in.MinPrice, in.MaxPrice, in.Autopilot)
+			id, schedAt, err = sc.StartNow(ctx, u.ID, in.Date, in.Meal, in.MinPrice, in.MaxPrice, in.Autopilot, ignoreUnreg)
 		}
 	} else {
 		planner, perr := s.SchedulePlanner()
 		if perr != nil {
 			err = mapError(perr)
 		} else {
-			id, schedAt, err = planner.PlanSchedule(ctx, u.ID, in.ID, in.Revision, in.Date, in.Meal, in.MinPrice, in.MaxPrice, at, in.Autopilot)
+			id, schedAt, err = planner.PlanSchedule(ctx, u.ID, in.ID, in.Revision, in.Date, in.Meal, in.MinPrice, in.MaxPrice, at, in.Autopilot, ignoreUnreg)
 		}
 	}
 	if err != nil {
@@ -546,6 +558,16 @@ type SaveRecurringOut struct {
 
 func (s *Server) saveRecurringRule(ctx context.Context, req *mcp.CallToolRequest, in SaveRecurringIn) (*mcp.CallToolResult, SaveRecurringOut, error) {
 	start := time.Now()
+	if req != nil && req.Params != nil && len(req.Params.Arguments) > 0 {
+		var raw struct {
+			Rule map[string]json.RawMessage `json:"rule"`
+		}
+		if json.Unmarshal(req.Params.Arguments, &raw) == nil && raw.Rule != nil {
+			if _, ok := raw.Rule["ignore_unregistered"]; !ok {
+				in.Rule.IgnoreUnregistered = true
+			}
+		}
+	}
 	// Enabling a rule requires live selling; dry-run previews and disabling an
 	// existing rule work even when mcp.sell_tasks is off.
 	requireLive := in.Rule.Enabled && !in.DryRun

@@ -186,13 +186,13 @@ func (s *Server) StartFriendSaleWithOptions(ctx context.Context, userID int64, m
 	var scheduledAt time.Time
 	switch {
 	case startNow:
-		id, scheduledAt, err = sell.StartNow(ctx, userID, m.Date, slot, minRupees, maxRupees, autopilot)
+		id, scheduledAt, err = sell.StartNow(ctx, userID, m.Date, slot, minRupees, maxRupees, autopilot, false)
 	case !at.IsZero():
 		planner, perr := s.SchedulePlanner()
 		if perr != nil {
 			err = perr
 		} else {
-			id, scheduledAt, err = planner.PlanSchedule(ctx, userID, 0, 0, m.Date, slot, minRupees, maxRupees, at, autopilot)
+			id, scheduledAt, err = planner.PlanSchedule(ctx, userID, 0, 0, m.Date, slot, minRupees, maxRupees, at, autopilot, false)
 		}
 	default:
 		id, scheduledAt, err = sell.StartOrSchedule(ctx, userID, m.Date, slot, minRupees, maxRupees, autopilot)

@@ -66,8 +66,18 @@ func TestRecurringAPIAuthorizationAndAccountScope(t *testing.T) {
 			t.Fatal("rule operation did not use authenticated account")
 		}
 	}
-	if !op.apply || op.received.Min != 30 {
-		t.Fatal("lost rule settings")
+	if !op.apply || op.received.Min != 30 || !op.received.IgnoreUnregistered {
+		t.Fatalf("lost rule settings or default IgnoreUnregistered: %+v", op.received)
+	}
+	in["action"] = "save"
+	in["rule"].(map[string]any)["ignore_unregistered"] = false
+	if res := admin.send(t, "POST", "/api/recurring-rules", in); res.StatusCode != http.StatusOK {
+		t.Fatalf("save ignore_unregistered=false status %d", res.StatusCode)
+	} else {
+		res.Body.Close()
+	}
+	if op.received.IgnoreUnregistered {
+		t.Fatal("explicit ignore_unregistered=false was ignored")
 	}
 	if _, err := st.SaveRecurringRule(t.Context(), store.RecurringRule{UserID: member.user.ID, Name: "Private member rule", Enabled: true}); err != nil {
 		t.Fatal(err)

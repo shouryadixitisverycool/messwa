@@ -46,16 +46,20 @@ type SellScheduler interface {
 	// SetScheduleAutopilot turns autopilot on or off for a waiting
 	// schedule: its task will skip buyers who would need you.
 	SetScheduleAutopilot(ctx context.Context, id int64, on bool) error
+	// SetScheduleIgnoreUnregistered turns ignoring unregistered meals on
+	// or off for a waiting schedule: when on, firing against an
+	// unregistered or cancelled meal skips quietly instead of warning.
+	SetScheduleIgnoreUnregistered(ctx context.Context, id int64, on bool) error
 	// StartNow starts a task straight away, on autopilot or not, and
 	// returns a zero time. While the meal before is still served it
 	// schedules the task for when that meal ends instead and returns the
 	// schedule id and that time.
-	StartNow(ctx context.Context, userID int64, date, meal string, minRupees, maxRupees int, autopilot bool) (int64, time.Time, error)
+	StartNow(ctx context.Context, userID int64, date, meal string, minRupees, maxRupees int, autopilot, ignoreUnregistered bool) (int64, time.Time, error)
 }
 
 // SchedulePlanner adds optimistic edits and explicit posting times to the planner.
 type SchedulePlanner interface {
-	PlanSchedule(ctx context.Context, userID, id, revision int64, date, meal string, min, max int, at time.Time, autopilot bool) (int64, time.Time, error)
+	PlanSchedule(ctx context.Context, userID, id, revision int64, date, meal string, min, max int, at time.Time, autopilot, ignoreUnregistered bool) (int64, time.Time, error)
 	CancelPlannedSchedule(ctx context.Context, id, revision int64) error
 }
 
@@ -76,7 +80,7 @@ type ExtraSaleResult struct {
 // separately from the main meal, verifying registered counts against the mess
 // portal API first.
 type ExtraSeller interface {
-	StartExtras(ctx context.Context, userID int64, date, meal, extraName string, count, minRupees, maxRupees int, at time.Time, startNow, autopilot bool) (ExtraSaleResult, error)
+	StartExtras(ctx context.Context, userID int64, date, meal, extraName string, count, minRupees, maxRupees int, at time.Time, startNow, autopilot, ignoreUnregistered bool) (ExtraSaleResult, error)
 }
 
 // ExtraSeller returns what sells registered extras separately while sell tasks are on.
@@ -155,15 +159,16 @@ type StartSellIn struct {
 }
 
 type StartExtraSellIn struct {
-	Date      string `json:"date" jsonschema:"meal date, YYYY-MM-DD"`
-	Meal      string `json:"meal" jsonschema:"breakfast, lunch, snacks or dinner"`
-	Extra     string `json:"extra" jsonschema:"extra name as registered on the mess portal, e.g. Egg"`
-	Count     int    `json:"count" jsonschema:"how many registered extras to sell (verified against the mess portal)"`
-	MinPrice  int    `json:"min_price" jsonschema:"lowest price per extra in whole rupees"`
-	MaxPrice  int    `json:"max_price" jsonschema:"opening price per extra in whole rupees"`
-	At        string `json:"at,omitempty" jsonschema:"optional explicit posting time ('YYYY-MM-DD HH:MM', 'HH:MM', or RFC 3339 in the configured timezone)"`
-	StartNow  bool   `json:"start_now,omitempty" jsonschema:"post straight away if the previous meal has ended; otherwise follows list_at"`
-	Autopilot bool   `json:"autopilot,omitempty" jsonschema:"skip buyers who would need you"`
+	Date               string `json:"date" jsonschema:"meal date, YYYY-MM-DD"`
+	Meal               string `json:"meal" jsonschema:"breakfast, lunch, snacks or dinner"`
+	Extra              string `json:"extra" jsonschema:"extra name as registered on the mess portal, e.g. Egg"`
+	Count              int    `json:"count" jsonschema:"how many registered extras to sell (verified against the mess portal)"`
+	MinPrice           int    `json:"min_price" jsonschema:"lowest price per extra in whole rupees"`
+	MaxPrice           int    `json:"max_price" jsonschema:"opening price per extra in whole rupees"`
+	At                 string `json:"at,omitempty" jsonschema:"optional explicit posting time ('YYYY-MM-DD HH:MM', 'HH:MM', or RFC 3339 in the configured timezone)"`
+	StartNow           bool   `json:"start_now,omitempty" jsonschema:"post straight away if the previous meal has ended; otherwise follows list_at"`
+	Autopilot          bool   `json:"autopilot,omitempty" jsonschema:"skip buyers who would need you"`
+	IgnoreUnregistered *bool  `json:"ignore_unregistered,omitempty" jsonschema:"skip quietly if the meal is unregistered or cancelled when a schedule fires (default true)"`
 }
 
 type StartExtraSellOut struct {
@@ -358,7 +363,7 @@ func (s *Server) startSellTask(ctx context.Context, req *mcp.CallToolRequest, in
 				s.auditLog(u.ID, tokID, "start_sell_task", start, serr)
 				return nil, SellTaskOut{}, serr
 			}
-			id, at, serr := sc.StartNow(ctx, u.ID, in.Date, in.Meal, in.MinPrice, in.MaxPrice, in.Autopilot)
+			id, at, serr := sc.StartNow(ctx, u.ID, in.Date, in.Meal, in.MinPrice, in.MaxPrice, in.Autopilot, true)
 			if serr != nil {
 				serr = mapError(serr)
 				s.auditLog(u.ID, tokID, "start_sell_task", start, serr)
@@ -440,7 +445,8 @@ func (s *Server) startExtraSellTask(ctx context.Context, req *mcp.CallToolReques
 		s.auditLog(u.ID, tokID, "start_extra_sell_task", start, err)
 		return nil, StartExtraSellOut{}, err
 	}
-	res, err := es.StartExtras(ctx, u.ID, in.Date, in.Meal, in.Extra, in.Count, in.MinPrice, in.MaxPrice, at, in.StartNow, in.Autopilot)
+	ignoreUnreg := in.IgnoreUnregistered == nil || *in.IgnoreUnregistered
+	res, err := es.StartExtras(ctx, u.ID, in.Date, in.Meal, in.Extra, in.Count, in.MinPrice, in.MaxPrice, at, in.StartNow, in.Autopilot, ignoreUnreg)
 	if err != nil {
 		err = mapError(err)
 		s.auditLog(u.ID, tokID, "start_extra_sell_task", start, err)
