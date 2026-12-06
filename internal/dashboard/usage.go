@@ -108,7 +108,7 @@ type usageSource struct {
 }
 
 func newUsage(cfg *config.Config, root *mcpserver.Server, acc *accounts.Accounts, lookup func(context.Context, int64) (*mcpserver.Server, error)) *usageSource {
-	return &usageSource{cfg: cfg, root: root, acc: acc, lookup: lookup, regs: newRegCache(acc)}
+	return &usageSource{cfg: cfg, root: root, acc: acc, lookup: lookup, regs: wrapRegCache(root.RegCache(), acc)}
 }
 
 func (u *usageSource) ServeHTTP(w http.ResponseWriter, r *http.Request) {

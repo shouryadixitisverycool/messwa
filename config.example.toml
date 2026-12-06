@@ -54,6 +54,9 @@ sell_tasks = false
 # The same default for every other user. Each user can still turn it off or
 # on for their own account on /account.html.
 new_user_sell_tasks = false
+# Scopes granted to legacy MESSWA_MCP_TOKEN and tokenless loopback MCP callers.
+# Defaults to ["read", "sell"]. Valid scopes: read, sell, settings, account, admin.
+# owner_scopes = ["read", "sell"]
 
 [dashboard]
 # The listings dashboard, behind sign-in. It shows sellers' phone numbers,

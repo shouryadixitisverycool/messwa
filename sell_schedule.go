@@ -145,7 +145,7 @@ func (m *sellManager) schedule(ctx context.Context, userID, id, revision int64, 
 			return 0, time.Time{}, e
 		}
 		if !ok {
-			return 0, time.Time{}, errors.New("schedule changed or started in another tab; refresh and review this meal")
+			return 0, time.Time{}, fmt.Errorf("%w: schedule changed or started in another tab; refresh and review this meal", store.ErrConflictRevision)
 		}
 	} else if sc.ID, err = m.st.CreateSellSchedule(ctx, sc); err != nil {
 		return 0, time.Time{}, err
@@ -439,7 +439,7 @@ func (m *sellManager) CancelPlannedSchedule(ctx context.Context, id, revision in
 		return err
 	}
 	if !ok {
-		return errors.New("schedule changed or started in another tab; refresh and review this meal")
+		return fmt.Errorf("%w: schedule changed or started in another tab; refresh and review this meal", store.ErrConflictRevision)
 	}
 	m.disarm(id)
 	m.changed()

@@ -6,7 +6,6 @@ import (
 	"messwa/internal/config"
 	"messwa/internal/mcpserver"
 	"net/http"
-	"strings"
 	"sync"
 )
 
@@ -56,9 +55,7 @@ func AccountHandler(cfg *config.Config, root *mcpserver.Server, hub *Hub, acc *a
 
 // perUserSetting reports whether setting k belongs to one user's WhatsApp
 // rather than to everyone. Members may only save these.
-func perUserSetting(k string) bool {
-	return strings.HasPrefix(k, "sell.") || strings.HasPrefix(k, "alerts.") || k == "mcp.sell_tasks" || k == "sales.monthly_fee" || k == "dms.retention" || k == "hide_snacks"
-}
+func perUserSetting(k string) bool { return config.IsPerUserSetting(k) }
 
 func deviceRoutes(mux *http.ServeMux, srv *mcpserver.Server) {
 	// New accounts link WhatsApp before an admin approves them, so these

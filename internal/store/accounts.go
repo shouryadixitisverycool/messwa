@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS mcp_tokens (
 	label      TEXT NOT NULL DEFAULT '',
 	token_hash BLOB NOT NULL UNIQUE,
 	prefix     TEXT NOT NULL,
+	scopes     TEXT NOT NULL DEFAULT 'read,sell',
 	created_at INTEGER NOT NULL,
 	last_used  INTEGER,
 	revoked_at INTEGER
@@ -305,14 +306,34 @@ type TokenRecord struct {
 	UserID    int64
 	Label     string
 	Prefix    string
+	Scopes    []string
 	CreatedAt time.Time
 	LastUsed  time.Time
 	Revoked   bool
 }
 
+func splitScopes(s string) []string {
+	out := []string{}
+	seen := map[string]bool{}
+	for _, part := range strings.Split(s, ",") {
+		part = strings.TrimSpace(strings.ToLower(part))
+		if part != "" && !seen[part] {
+			seen[part] = true
+			out = append(out, part)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 func (s *Store) AddToken(ctx context.Context, userID int64, label string, tokenHash []byte, prefix string, now time.Time) (int64, error) {
-	res, err := s.db.ExecContext(ctx, `INSERT INTO mcp_tokens(user_id,label,token_hash,prefix,created_at) VALUES(?,?,?,?,?)`,
-		userID, label, tokenHash, prefix, now.Unix())
+	return s.AddTokenWithScopes(ctx, userID, label, tokenHash, prefix, []string{"read", "sell"}, now)
+}
+
+func (s *Store) AddTokenWithScopes(ctx context.Context, userID int64, label string, tokenHash []byte, prefix string, scopes []string, now time.Time) (int64, error) {
+	clean := splitScopes(strings.Join(scopes, ","))
+	res, err := s.db.ExecContext(ctx, `INSERT INTO mcp_tokens(user_id,label,token_hash,prefix,scopes,created_at) VALUES(?,?,?,?,?,?)`,
+		userID, label, tokenHash, prefix, strings.Join(clean, ","), now.Unix())
 	if err != nil {
 		return 0, err
 	}
@@ -322,22 +343,30 @@ func (s *Store) AddToken(ctx context.Context, userID int64, label string, tokenH
 // TokenUser returns the user ID of an unrevoked token and records its use.
 // It returns 0 when the token is unknown or revoked.
 func (s *Store) TokenUser(ctx context.Context, tokenHash []byte, now time.Time) (int64, error) {
+	_, user, _, err := s.TokenAuth(ctx, tokenHash, now)
+	return user, err
+}
+
+// TokenAuth returns the token ID, user ID, and scopes of an unrevoked token,
+// recording last_used. Returns (0, 0, nil, nil) when unknown or revoked.
+func (s *Store) TokenAuth(ctx context.Context, tokenHash []byte, now time.Time) (int64, int64, []string, error) {
 	var id, user int64
-	err := s.db.QueryRowContext(ctx, `SELECT id,user_id FROM mcp_tokens WHERE token_hash=? AND revoked_at IS NULL`, tokenHash).Scan(&id, &user)
+	var scopes string
+	err := s.db.QueryRowContext(ctx, `SELECT id,user_id,scopes FROM mcp_tokens WHERE token_hash=? AND revoked_at IS NULL`, tokenHash).Scan(&id, &user, &scopes)
 	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil
+		return 0, 0, nil, nil
 	}
 	if err != nil {
-		return 0, err
+		return 0, 0, nil, err
 	}
 	// A failed timestamp write only loses last_used.
 	s.db.ExecContext(ctx, `UPDATE mcp_tokens SET last_used=? WHERE id=?`, now.Unix(), id)
-	return user, nil
+	return id, user, splitScopes(scopes), nil
 }
 
 // Tokens lists a user's MCP tokens, newest first. userID 0 lists everyone's.
 func (s *Store) Tokens(ctx context.Context, userID int64) ([]TokenRecord, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id,user_id,label,prefix,created_at,last_used,revoked_at FROM mcp_tokens WHERE ?=0 OR user_id=? ORDER BY id DESC`, userID, userID)
+	rows, err := s.db.QueryContext(ctx, `SELECT id,user_id,label,prefix,scopes,created_at,last_used,revoked_at FROM mcp_tokens WHERE ?=0 OR user_id=? ORDER BY id DESC`, userID, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -347,9 +376,11 @@ func (s *Store) Tokens(ctx context.Context, userID int64) ([]TokenRecord, error)
 		var t TokenRecord
 		var created int64
 		var used, revoked sql.NullInt64
-		if err := rows.Scan(&t.ID, &t.UserID, &t.Label, &t.Prefix, &created, &used, &revoked); err != nil {
+		var scopes string
+		if err := rows.Scan(&t.ID, &t.UserID, &t.Label, &t.Prefix, &scopes, &created, &used, &revoked); err != nil {
 			return nil, err
 		}
+		t.Scopes = splitScopes(scopes)
 		t.CreatedAt = time.Unix(created, 0)
 		if used.Valid {
 			t.LastUsed = time.Unix(used.Int64, 0)

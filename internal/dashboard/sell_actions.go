@@ -51,6 +51,10 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 			jsonError(w, "admins only", http.StatusForbidden)
 			return
 		}
+		if !picksGroups(cfg.Live()) {
+			jsonError(w, "pick the groups to post in first, under Settings, Offer", http.StatusBadRequest)
+			return
+		}
 		m, min, max, err := readFriendSale(w, r, cfg)
 		if err != nil {
 			jsonError(w, err.Error(), http.StatusBadRequest)
@@ -312,8 +316,8 @@ func readFriendSale(w http.ResponseWriter, r *http.Request, cfg *config.Config) 
 		return m, 0, 0, errBad("ten extras at most")
 	}
 	friend := v("friend")
-	if len(friend) > 60 {
-		friend = friend[:60]
+	if runes := []rune(friend); len(runes) > 60 {
+		friend = string(runes[:60])
 	}
 	return store.FriendMeal{Date: v("date"), Slot: v("meal"), Mess: mess + "-" + diet, Friend: friend, Extras: extras, QR: qr}, min, max, nil
 }

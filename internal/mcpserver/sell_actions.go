@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -70,19 +71,6 @@ func (s *Server) SellOperator() (SellOperator, error) {
 	return op, nil
 }
 
-func (s *Server) addSellActionTools(srv *mcp.Server, write *mcp.ToolAnnotations) {
-	mcp.AddTool(srv, &mcp.Tool{Name: "mark_sell_task_sold", Annotations: write,
-		Description: "Record that the user sold a running sell task's meal themselves, outside the bot. The task stops, the sale goes in the ledger as paid and sent now (payment kind manual), buyers still in the running get the usual \"sold\" message, and the offer posts get a ✅. The buyer gets no message from the bot unless send_qr is set, which sends them the meal QR and needs their phone number or JID. Use it only when the user says they sold the meal, with the buyer and price they gave. Uses your own linked account."}, s.markSellTaskSold)
-	mcp.AddTool(srv, &mcp.Tool{Name: "add_sell_task_buyer", Annotations: write,
-		Description: "Add someone to a running sell task's buyers as if they had replied privately to its offer. The bot then sends them the opening price (or, without a price range, asks them to pay) like anyone who replied. Fails for someone already a buyer, and for saved contacts when [sell] buyers is \"unsaved_only\". Uses your own linked account."}, s.addSellTaskBuyer)
-	mcp.AddTool(srv, &mcp.Tool{Name: "mute_sell_task_buyer", Annotations: write,
-		Description: "Stop the bot messaging one of a running sell task's buyers: no replies, no payment prompt, no \"sold\" message. Their messages are ignored and their record stays. Payments received while muted do not trigger automatic QR delivery. Undo with unmute_sell_task_buyer. Uses your own linked account."}, s.muteSellTaskBuyer)
-	mcp.AddTool(srv, &mcp.Tool{Name: "unmute_sell_task_buyer", Annotations: write,
-		Description: "Let the bot message a muted buyer of a running sell task again. It answers their next message; nothing is sent right away. Uses your own linked account."}, s.unmuteSellTaskBuyer)
-	mcp.AddTool(srv, &mcp.Tool{Name: "resend_sell_task_offer", Annotations: write,
-		Description: "Post a running sell task's offer again in one group where its last copy failed to send (a post shown as failed in sell_task_status). The task never retries a failed group by itself. Fails when the group's last copy is up or still sending. Uses your own linked account."}, s.resendSellTaskOffer)
-}
-
 type MarkSoldIn struct {
 	ID     int64  `json:"id" jsonschema:"sell task id"`
 	Buyer  string `json:"buyer,omitempty" jsonschema:"the buyer's phone number with country code, or WhatsApp JID; one of the task's buyers or anyone else. Omit to give only a name"`
@@ -108,41 +96,64 @@ type ResendOfferIn struct {
 	Group string `json:"group" jsonschema:"the group's name or JID, as sell_task_status lists its posts"`
 }
 
-func (s *Server) sellAction(ctx context.Context, req *mcp.CallToolRequest, id int64, do func(SellOperator) error) (*mcp.CallToolResult, SellTaskOut, error) {
-	if _, err := s.sellAdmin(ctx, req); err != nil {
+func (s *Server) sellAction(ctx context.Context, req *mcp.CallToolRequest, toolName string, id int64, do func(SellOperator) error) (*mcp.CallToolResult, SellTaskOut, error) {
+	start := time.Now()
+	u, _, tokID, err := s.sellGate(ctx, req, true)
+	if err != nil {
 		return nil, SellTaskOut{}, err
 	}
 	op, err := s.SellOperator()
 	if err != nil {
+		err = mapError(err)
+		s.auditLog(u.ID, tokID, toolName, start, err)
 		return nil, SellTaskOut{}, err
 	}
+	if s.boundUser != 0 {
+		t, gerr := s.st.GetSellTask(ctx, id)
+		if gerr != nil {
+			gerr = mapError(gerr)
+			s.auditLog(u.ID, tokID, toolName, start, gerr)
+			return nil, SellTaskOut{}, gerr
+		}
+		if t == nil || t.UserID != s.boundUser {
+			err = mapError(fmt.Errorf("no sell task %d", id))
+			s.auditLog(u.ID, tokID, toolName, start, err)
+			return nil, SellTaskOut{}, err
+		}
+	}
 	if err := do(op); err != nil {
+		err = mapError(err)
+		s.auditLog(u.ID, tokID, toolName, start, err)
 		return nil, SellTaskOut{}, err
 	}
 	out, err := s.sellTask(ctx, id)
+	if err != nil {
+		err = mapError(err)
+	}
+	s.auditLog(u.ID, tokID, toolName, start, err)
 	return nil, out, err
 }
 
 func (s *Server) markSellTaskSold(ctx context.Context, req *mcp.CallToolRequest, in MarkSoldIn) (*mcp.CallToolResult, SellTaskOut, error) {
-	return s.sellAction(ctx, req, in.ID, func(op SellOperator) error {
+	return s.sellAction(ctx, req, "mark_sell_task_sold", in.ID, func(op SellOperator) error {
 		return op.MarkSold(ctx, in.ID, in.Buyer, in.Name, in.Price, in.Note, in.SendQR)
 	})
 }
 
 func (s *Server) addSellTaskBuyer(ctx context.Context, req *mcp.CallToolRequest, in AddBuyerIn) (*mcp.CallToolResult, SellTaskOut, error) {
-	return s.sellAction(ctx, req, in.ID, func(op SellOperator) error { return op.AddBuyer(ctx, in.ID, in.Buyer, in.Name) })
+	return s.sellAction(ctx, req, "add_sell_task_buyer", in.ID, func(op SellOperator) error { return op.AddBuyer(ctx, in.ID, in.Buyer, in.Name) })
 }
 
 func (s *Server) muteSellTaskBuyer(ctx context.Context, req *mcp.CallToolRequest, in MuteBuyerIn) (*mcp.CallToolResult, SellTaskOut, error) {
-	return s.sellAction(ctx, req, in.ID, func(op SellOperator) error { return op.MuteBuyer(ctx, in.ID, in.Buyer, true) })
+	return s.sellAction(ctx, req, "mute_sell_task_buyer", in.ID, func(op SellOperator) error { return op.MuteBuyer(ctx, in.ID, in.Buyer, true) })
 }
 
 func (s *Server) unmuteSellTaskBuyer(ctx context.Context, req *mcp.CallToolRequest, in MuteBuyerIn) (*mcp.CallToolResult, SellTaskOut, error) {
-	return s.sellAction(ctx, req, in.ID, func(op SellOperator) error { return op.MuteBuyer(ctx, in.ID, in.Buyer, false) })
+	return s.sellAction(ctx, req, "unmute_sell_task_buyer", in.ID, func(op SellOperator) error { return op.MuteBuyer(ctx, in.ID, in.Buyer, false) })
 }
 
 func (s *Server) resendSellTaskOffer(ctx context.Context, req *mcp.CallToolRequest, in ResendOfferIn) (*mcp.CallToolResult, SellTaskOut, error) {
-	return s.sellAction(ctx, req, in.ID, func(op SellOperator) error { return op.ResendOffer(ctx, in.ID, in.Group) })
+	return s.sellAction(ctx, req, "resend_sell_task_offer", in.ID, func(op SellOperator) error { return op.ResendOffer(ctx, in.ID, in.Group) })
 }
 
 // StartFriendSale saves a friend's meal and starts a sell task for it as
@@ -152,6 +163,13 @@ func (s *Server) resendSellTaskOffer(ctx context.Context, req *mcp.CallToolReque
 // the task can't start or be scheduled. It returns the task or schedule
 // id, the slot, and when a scheduled task starts (zero when it started).
 func (s *Server) StartFriendSale(ctx context.Context, userID int64, m store.FriendMeal, minRupees, maxRupees int) (int64, string, time.Time, error) {
+	return s.StartFriendSaleWithOptions(ctx, userID, m, minRupees, maxRupees, time.Time{}, false, false)
+}
+
+// StartFriendSaleWithOptions saves a friend's meal and starts or schedules a
+// sell task for it with optional explicit posting time, startNow, and autopilot.
+// On error the friend meal row is rolled back so nothing stays orphaned.
+func (s *Server) StartFriendSaleWithOptions(ctx context.Context, userID int64, m store.FriendMeal, minRupees, maxRupees int, at time.Time, startNow, autopilot bool) (int64, string, time.Time, error) {
 	sell, err := s.SellScheduler()
 	if err != nil {
 		return 0, "", time.Time{}, err
@@ -164,14 +182,28 @@ func (s *Server) StartFriendSale(ctx context.Context, userID int64, m store.Frie
 	if err != nil {
 		return 0, "", time.Time{}, err
 	}
-	id, at, err := sell.StartOrSchedule(ctx, userID, m.Date, slot, minRupees, maxRupees, false)
+	var id int64
+	var scheduledAt time.Time
+	switch {
+	case startNow:
+		id, scheduledAt, err = sell.StartNow(ctx, userID, m.Date, slot, minRupees, maxRupees, autopilot)
+	case !at.IsZero():
+		planner, perr := s.SchedulePlanner()
+		if perr != nil {
+			err = perr
+		} else {
+			id, scheduledAt, err = planner.PlanSchedule(ctx, userID, 0, 0, m.Date, slot, minRupees, maxRupees, at, autopilot)
+		}
+	default:
+		id, scheduledAt, err = sell.StartOrSchedule(ctx, userID, m.Date, slot, minRupees, maxRupees, autopilot)
+	}
 	if err != nil {
 		if derr := s.st.DeleteFriendMeal(context.WithoutCancel(ctx), m.Date, slot); derr != nil {
 			err = errors.Join(err, derr)
 		}
 		return 0, "", time.Time{}, err
 	}
-	return id, slot, at, nil
+	return id, slot, scheduledAt, nil
 }
 
 // FriendMeals lists friends' meals from the date from, without QR images.

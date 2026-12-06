@@ -9,6 +9,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"messwa/internal/config"
+	"messwa/internal/market"
 	"messwa/internal/repost"
 	"messwa/internal/store"
 )
@@ -23,6 +25,12 @@ type SellTasks interface {
 	Cancel(ctx context.Context, id int64, revoke bool) error
 	// SetPrices changes an active task's price range in place.
 	SetPrices(ctx context.Context, id int64, minRupees, maxRupees int) error
+}
+
+// SellStarterWithOptions is an optional SellTasks capability supporting
+// explicit autopilot alongside handoff.
+type SellStarterWithOptions interface {
+	StartWithOptions(ctx context.Context, userID int64, date, meal string, minRupees, maxRupees int, handoff string, autopilot bool) (int64, error)
 }
 
 // SellScheduler starts a sell task now, or schedules it for [sell]
@@ -134,31 +142,16 @@ const sellInstructions = `
 
 Sell tasks (your account only) sell one of your registered meals through WhatsApp. start_sell_task checks the registration and posts an offer in the mess groups set in messwa's settings. To sell registered meal extras (such as Kadamba dinner eggs) separately from the main meal, use start_extra_sell_task, which verifies registered/unavailed counts against the mess portal API and starts or schedules pooled extra slots. With [sell] accept_plain_dms in config.toml, people who DM about the offer without quoting it count as replies too. With [sell] message_buy_posts (on by default), the task also privately replies to open buy posts in the groups for the same meal, date, mess and diet (a post naming no mess or diet counts) and queues those people as buyers, at most 10 per task and never the same person twice. When config.toml sets [sell] buyers = "unsaved_only", replies from saved contacts are skipped and they get nothing. With max_price above min_price, the task negotiates with everyone who replies privately to a post, all at once: it opens at max_price and meets buyers anywhere down to min_price; with [sell] smart_haggle it holds at the meal's usual price and comes down toward min_price only in the meal's last 2 hours. It never quotes, agrees or accepts less than min_price. Buyers who agree pay one at a time; the first matching WhatsApp Pay payment gets the meal's QR, and the offer posts get a ✅. With [sell] accept_payment_images (on unless config.toml turns it off), an image the paying buyer sends after the payment prompt also counts as payment; sell_task_status marks it unverified. With it on, the pay message no longer rules out GPay or UPI, a buyer asking to pay by UPI counts as agreeing, a negotiating task tells a paying buyer who has no WhatsApp Pay to pay the number, and asks a buyer who says they paid but sent no image for the screenshot. With [sell] upi also set to the user's UPI ID, the pay message comes with a UPI QR for the exact agreed price and asks for the screenshot. Autopilot tasks count screenshots too. With [sell] accept_truncated_payments (on by default), and always on autopilot, a WhatsApp Pay message whose amount stays unreadable counts as payment of the agreed price (or the last ask, for a buyer who pays before agreeing); the sale is marked unverified and attention lists a payment check. With [sell] accept_unreadable_payments (off by default), a screenshot the bot couldn't read counts as payment of the agreed price, except on autopilot. With max_price equal to min_price it just asks that price. Buyers the bot can't handle (unreadable messages, still too low after its lowest price, asking twice to pay another way) are listed in needs_you, along with buyers whose payment it could not honour and the amount to refund. With handoff "on_reply" the task stops at the first private reply and sends that buyer nothing; with "on_agreement" it negotiates and hands over the first buyer who agrees, at the agreed price, then keeps posting and haggling: a buyer who agrees more takes the handoff, and the earlier buyer is told not to pay. Once the handed-off buyer pays the user, record it with mark_sell_task_sold, or a higher offer can still take the handoff. sell_task_status shows who to message. While the task is active it reposts the offer in a group once the last copy has dropped out of view (once enough messages, or other sellers' listings for the same meal and mess, came in after it; time alone never triggers one), up to max_reposts per group and never in the meal's last 15 minutes. Replies to any copy count. sell_task_status lists every copy and when each group gets its next one, and why. A task ends when the meal sells, when it hands off on reply, when it is cancelled, or when the meal ends. Check on it with sell_task_status and stop it with cancel_sell_task. sell_task_events lists what happened in a time window, to the second. To change an active task's prices, use set_sell_task_prices rather than cancelling and starting again: the posts, buyers and haggles carry on, and buyers mid-haggle get the new range on their next message. Prices the bot already quoted or agreed with a buyer stand even if the new floor is higher. Lowering the floor lists buyers whose last offer now meets it under needs_you; the bot doesn't message them. Change prices only when the user asked. Start a task only when the user asked you to sell that meal, at the prices they gave.`
 
-func (s *Server) addSellTools(srv *mcp.Server) {
-	write := &mcp.ToolAnnotations{OpenWorldHint: ptr(true)}
-	mcp.AddTool(srv, &mcp.Tool{Name: "start_sell_task", Annotations: write,
-		Description: "Sell one of your registered meals: post an offer in the mess group, negotiate between min_price and max_price with buyers who reply privately, and send the QR after a matching payment. Prices are whole rupees. Uses your own linked account."}, s.startSellTask)
-	mcp.AddTool(srv, &mcp.Tool{Name: "start_extra_sell_task", Annotations: write,
-		Description: "Sell registered meal extras (such as Kadamba dinner eggs) separately from the main meal. Verifies how many unavailed extras are registered on the mess portal API before starting or scheduling count pooled slots. Uses your own linked account."}, s.startExtraSellTask)
-	mcp.AddTool(srv, &mcp.Tool{Name: "sell_task_status", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-		Description: "One sell task by id, or every active task plus those started in the last 24 hours: state, every copy of the offer posted (reposts included, marking each group's current one), when each group gets its next fresh copy and why, buyers who replied, and the sale. Uses your own linked account."}, s.sellTaskStatus)
-	mcp.AddTool(srv, &mcp.Tool{Name: "cancel_sell_task", Annotations: write,
-		Description: "Stop a sell task. A QR already being delivered for a payment still goes out, and the task then shows as sold. Unless keep_posts is set, the task's offer posts are deleted for everyone in the groups (sell_task_status shows each copy's revoked time, or why it stayed up). A private reply to a cancelled task's post goes to another active task selling the same meal at the same mess and diet, if there is one. Uses your own linked account."}, s.cancelSellTask)
-	s.addSellActionTools(srv, write)
-	mcp.AddTool(srv, &mcp.Tool{Name: "set_sell_task_prices", Annotations: write,
-		Description: "Change an active sell task's min_price and max_price without reposting or restarting it. Buyers mid-negotiation get the new range on their next message; prices already quoted or agreed stand. A negotiating task must keep max_price above min_price, and a fixed-price task must keep them equal. Lowering the floor lists buyers whose last offer now meets it under needs_you. Prices are whole rupees. Uses your own linked account."}, s.setSellTaskPrices)
-	mcp.AddTool(srv, &mcp.Tool{Name: "sell_task_events", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-		Description: "Sell task events in a time window, oldest first, with seconds: copies posted or failed, buyers joining, what the bot read and said, agreements, payment prompts and payments, QRs sent and the task ending. Pass id for one task, since/until for a window, or both. Also returns each task in the result with its current state. Use it to review a sale or a test run after the fact. Uses your own linked account."}, s.sellTaskEvents)
-}
-
 func ptr[T any](v T) *T { return &v }
 
 type StartSellIn struct {
-	Date     string `json:"date" jsonschema:"meal date, YYYY-MM-DD"`
-	Meal     string `json:"meal" jsonschema:"breakfast, lunch, snacks or dinner"`
-	MinPrice int    `json:"min_price" jsonschema:"lowest price in rupees to accept; never quoted or accepted below this"`
-	MaxPrice int    `json:"max_price" jsonschema:"price in rupees to open at; above min_price the task negotiates down from it"`
-	Handoff  string `json:"handoff,omitempty" jsonschema:"never (default): the task runs the whole sale. on_reply: the first private reply ends the task and hands that buyer's chat to the user; the bot sends them nothing. on_agreement: the task negotiates, then hands over the first buyer who agrees, at the agreed price, without asking them to pay; it keeps selling, and a buyer who agrees more takes the handoff, until the meal is marked sold"`
+	Date            string `json:"date" jsonschema:"meal date, YYYY-MM-DD"`
+	Meal            string `json:"meal" jsonschema:"breakfast, lunch, snacks or dinner"`
+	MinPrice        int    `json:"min_price" jsonschema:"lowest price in rupees to accept; never quoted or accepted below this"`
+	MaxPrice        int    `json:"max_price" jsonschema:"price in rupees to open at; above min_price the task negotiates down from it"`
+	Handoff         string `json:"handoff,omitempty" jsonschema:"never (default): the task runs the whole sale. on_reply: the first private reply ends the task and hands that buyer's chat to the user; the bot sends them nothing. on_agreement: the task negotiates, then hands over the first buyer who agrees, at the agreed price, without asking them to pay; it keeps selling, and a buyer who agrees more takes the handoff, until the meal is marked sold"`
+	Autopilot       bool   `json:"autopilot,omitempty" jsonschema:"skip buyers who would need you; cannot be combined with handoff other than never"`
+	ScheduleIfEarly bool   `json:"schedule_if_early,omitempty" jsonschema:"if the previous meal has not ended yet, schedule for when it ends instead of failing with TOO_EARLY_TO_POST (default false)"`
 }
 
 type StartExtraSellIn struct {
@@ -168,6 +161,7 @@ type StartExtraSellIn struct {
 	Count     int    `json:"count" jsonschema:"how many registered extras to sell (verified against the mess portal)"`
 	MinPrice  int    `json:"min_price" jsonschema:"lowest price per extra in whole rupees"`
 	MaxPrice  int    `json:"max_price" jsonschema:"opening price per extra in whole rupees"`
+	At        string `json:"at,omitempty" jsonschema:"optional explicit posting time ('YYYY-MM-DD HH:MM', 'HH:MM', or RFC 3339 in the configured timezone)"`
 	StartNow  bool   `json:"start_now,omitempty" jsonschema:"post straight away if the previous meal has ended; otherwise follows list_at"`
 	Autopilot bool   `json:"autopilot,omitempty" jsonschema:"skip buyers who would need you"`
 }
@@ -209,13 +203,13 @@ type SellPriceChangeOut struct {
 }
 
 type SellOfferOut struct {
-	Group    string `json:"group"`
-	Copy     int    `json:"copy" jsonschema:"0 for the first copy in this group, then 1, 2... for each repost"`
-	Current  bool   `json:"current,omitempty" jsonschema:"the group's latest copy, the one buyers see"`
-	State    string `json:"state" jsonschema:"posting (sent, not confirmed), posted or failed"`
-	PostedAt string `json:"posted_at"`
-	Revoked  string `json:"revoked,omitempty" jsonschema:"when the copy was deleted for everyone after the task was cancelled"`
-	// RevokeError says why a cancelled task's copy is still up.
+	Group       string `json:"group"`
+	Copy        int    `json:"copy" jsonschema:"0 for the first copy in this group, then 1, 2... for each repost"`
+	Current     bool   `json:"current,omitempty" jsonschema:"the group's latest copy, the one buyers see"`
+	State       string `json:"state" jsonschema:"posting (sent, not confirmed), posted or failed"`
+	PostedAt    string `json:"posted_at"`
+	Error       string `json:"error,omitempty" jsonschema:"why a failed copy did not send"`
+	Revoked     string `json:"revoked,omitempty" jsonschema:"when the copy was deleted for everyone after the task was cancelled"`
 	RevokeError string `json:"revoke_error,omitempty"`
 }
 
@@ -238,12 +232,13 @@ type SellBuyerOut struct {
 	Asked    string `json:"asked,omitempty" jsonschema:"price asked in the payment prompt, INR"`
 	PayUntil string `json:"pay_until,omitempty"`
 	// Negotiation, for a task with a price range.
-	Ask       string `json:"ask,omitempty" jsonschema:"the bot's latest price to this buyer, INR"`
-	LastOffer string `json:"last_offer,omitempty" jsonschema:"the buyer's latest offer, INR"`
-	Rounds    int    `json:"rounds,omitempty" jsonschema:"counter-offers the bot made"`
-	Agreed    string `json:"agreed,omitempty" jsonschema:"price agreed, INR"`
-	Note      string `json:"note,omitempty" jsonschema:"why the buyer needs the user"`
-	Muted     bool   `json:"muted,omitempty" jsonschema:"the bot sends this buyer nothing for the task; see mute_sell_task_buyer"`
+	Ask        string `json:"ask,omitempty" jsonschema:"the bot's latest price to this buyer, INR"`
+	LastOffer  string `json:"last_offer,omitempty" jsonschema:"the buyer's latest offer, INR"`
+	Rounds     int    `json:"rounds,omitempty" jsonschema:"counter-offers the bot made"`
+	Agreed     string `json:"agreed,omitempty" jsonschema:"price agreed, INR"`
+	QuietUntil string `json:"quiet_until,omitempty" jsonschema:"when a negotiating buyer times out if they stay quiet"`
+	Note       string `json:"note,omitempty" jsonschema:"why the buyer needs the user"`
+	Muted      bool   `json:"muted,omitempty" jsonschema:"the bot sends this buyer nothing for the task; see mute_sell_task_buyer"`
 }
 
 // SellNeedsYouOut is a buyer the bot stopped talking to.
@@ -273,22 +268,28 @@ type SellHandoffOut struct {
 }
 
 type SellTaskOut struct {
-	ID       int64          `json:"id"`
-	Date     string         `json:"date"`
-	Meal     string         `json:"meal"`
-	Extra    string         `json:"extra,omitempty"`
-	Mess     string         `json:"mess,omitempty"`
-	Diet     string         `json:"diet,omitempty"`
-	State    string         `json:"state" jsonschema:"active, sold, handed_off, cancelled, expired, or failed"`
-	Detail   string         `json:"detail,omitempty"`
-	MinPrice string         `json:"min_price"`
-	MaxPrice string         `json:"max_price"`
-	Target   string         `json:"target_price,omitempty" jsonschema:"the price a negotiation holds at until time runs short, from the meal's usual price"`
-	Handoff  string         `json:"handoff" jsonschema:"never, on_reply or on_agreement"`
-	Started  string         `json:"started"`
-	Ends     string         `json:"ends"`
-	Ended    string         `json:"ended,omitempty"`
-	Offers   []SellOfferOut `json:"offers"`
+	ID          int64          `json:"id"`
+	Date        string         `json:"date"`
+	Meal        string         `json:"meal"`
+	Extra       string         `json:"extra,omitempty"`
+	ForFriend   bool           `json:"for_friend,omitempty"`
+	Friend      string         `json:"friend,omitempty"`
+	Mess        string         `json:"mess,omitempty"`
+	Diet        string         `json:"diet,omitempty"`
+	State       string         `json:"state" jsonschema:"active, sold, handed_off, cancelled, expired, or failed"`
+	Autopilot   bool           `json:"autopilot,omitempty"`
+	Detail      string         `json:"detail,omitempty"`
+	MinPrice    string         `json:"min_price"`
+	MaxPrice    string         `json:"max_price"`
+	Target      string         `json:"target_price,omitempty" jsonschema:"the price a negotiation holds at until time runs short, from the meal's usual price"`
+	LowestPrice string         `json:"lowest_price,omitempty" jsonschema:"the lowest price the bot accepts right now during negotiation"`
+	Held        bool           `json:"held,omitempty" jsonschema:"true while competing buyers hold the negotiation at target_price"`
+	SmartHaggle bool           `json:"smart_haggle,omitempty"`
+	Handoff     string         `json:"handoff" jsonschema:"never, on_reply or on_agreement"`
+	Started     string         `json:"started"`
+	Ends        string         `json:"ends"`
+	Ended       string         `json:"ended,omitempty"`
+	Offers      []SellOfferOut `json:"offers"`
 	// PriceChanges are set_sell_task_prices edits, oldest first.
 	PriceChanges []SellPriceChangeOut `json:"price_changes,omitempty"`
 	// Reposts, per group, while the task is active.
@@ -301,7 +302,10 @@ type SellTaskOut struct {
 	// HandedOff is set once the task handed a buyer to the user.
 	HandedOff *SellHandoffOut `json:"handed_off,omitempty"`
 	// Queue is set while the task is waiting in the cross-account posting queue.
-	Queue *SellQueueOut `json:"queue,omitempty"`
+	Queue        *SellQueueOut `json:"queue,omitempty"`
+	Scheduled    bool          `json:"scheduled,omitempty"`
+	ScheduleID   int64         `json:"schedule_id,omitempty"`
+	ScheduledFor string        `json:"scheduled_for,omitempty"`
 }
 
 // SellQueueOut describes a task's position in the cross-account posting queue.
@@ -318,49 +322,128 @@ type SellTasksOut struct {
 }
 
 func (s *Server) sellAdmin(ctx context.Context, req *mcp.CallToolRequest) (int64, error) {
-	if s.Scoped() && (s.Device == nil || !s.Device.Linked()) {
-		return 0, errors.New("link your WhatsApp account first")
-	}
-	if !s.sellEnabled() {
-		return 0, errors.New("sell tasks are turned off; an admin can turn them on in the dashboard's settings")
-	}
-	u, err := s.caller(ctx, req)
+	u, _, _, err := s.sellGate(ctx, req, true)
 	if err != nil {
 		return 0, err
-	}
-	if err := s.checkAccount(u.ID); err != nil {
-		return 0, err
-	}
-	if !s.Scoped() && !u.IsAdmin() {
-		return 0, errors.New("only admins can run sell tasks for the linked WhatsApp account")
 	}
 	return u.ID, nil
 }
 
 func (s *Server) startSellTask(ctx context.Context, req *mcp.CallToolRequest, in StartSellIn) (*mcp.CallToolResult, SellTaskOut, error) {
-	uid, err := s.sellAdmin(ctx, req)
+	start := time.Now()
+	u, _, tokID, err := s.sellGate(ctx, req, true)
 	if err != nil {
 		return nil, SellTaskOut{}, err
 	}
-	id, err := s.sell.Start(ctx, uid, in.Date, in.Meal, in.MinPrice, in.MaxPrice, in.Handoff)
+	if in.Autopilot && in.Handoff != "" && in.Handoff != "never" {
+		err = mcpErr(ErrCodeInvalidInput, "autopilot cannot be combined with handoff", false, "Set autopilot=false or omit handoff.", nil)
+		s.auditLog(u.ID, tokID, "start_sell_task", start, err)
+		return nil, SellTaskOut{}, err
+	}
+	if s.Scoped() && !config.PicksGroups(s.cfg.Live()) {
+		err = mcpErr(ErrCodeNeedsGroups, "pick the groups to post in first", false, "Call get_settings to list joined groups, then set sell.groups or sell.group_count via update_settings (requires account scope).", nil)
+		s.auditLog(u.ID, tokID, "start_sell_task", start, err)
+		return nil, SellTaskOut{}, err
+	}
+	if in.ScheduleIfEarly && in.Handoff != "" && in.Handoff != "never" {
+		err = mcpErr(ErrCodeInvalidInput, "schedule_if_early is only supported with handoff='never'", false, "Use plan_sell_schedule or omit handoff.", nil)
+		s.auditLog(u.ID, tokID, "start_sell_task", start, err)
+		return nil, SellTaskOut{}, err
+	}
+	if in.ScheduleIfEarly {
+		if opens := s.ListOpens(in.Date, in.Meal); !opens.IsZero() && s.now().Before(opens) {
+			sc, serr := s.SellScheduler()
+			if serr != nil {
+				serr = mapError(serr)
+				s.auditLog(u.ID, tokID, "start_sell_task", start, serr)
+				return nil, SellTaskOut{}, serr
+			}
+			id, at, serr := sc.StartNow(ctx, u.ID, in.Date, in.Meal, in.MinPrice, in.MaxPrice, in.Autopilot)
+			if serr != nil {
+				serr = mapError(serr)
+				s.auditLog(u.ID, tokID, "start_sell_task", start, serr)
+				return nil, SellTaskOut{}, serr
+			}
+			if !at.IsZero() {
+				out := SellTaskOut{
+					Date:         in.Date,
+					Meal:         in.Meal,
+					State:        "scheduled",
+					Autopilot:    in.Autopilot,
+					MinPrice:     store.FormatPaise(int64(in.MinPrice) * 100),
+					MaxPrice:     store.FormatPaise(int64(in.MaxPrice) * 100),
+					Handoff:      "never",
+					Scheduled:    true,
+					ScheduleID:   id,
+					ScheduledFor: s.fmt(at),
+					Offers:       []SellOfferOut{},
+					Buyers:       []SellBuyerOut{},
+				}
+				s.auditLog(u.ID, tokID, "start_sell_task", start, nil)
+				return nil, out, nil
+			}
+			out, serr := s.sellTask(ctx, id)
+			if serr != nil {
+				serr = mapError(serr)
+			}
+			s.auditLog(u.ID, tokID, "start_sell_task", start, serr)
+			return nil, out, serr
+		}
+	}
+	var id int64
+	if opt, ok := s.sell.(SellStarterWithOptions); ok {
+		id, err = opt.StartWithOptions(ctx, u.ID, in.Date, in.Meal, in.MinPrice, in.MaxPrice, in.Handoff, in.Autopilot)
+	} else {
+		id, err = s.sell.Start(ctx, u.ID, in.Date, in.Meal, in.MinPrice, in.MaxPrice, in.Handoff)
+	}
 	if err != nil {
+		err = mapError(err)
+		s.auditLog(u.ID, tokID, "start_sell_task", start, err)
 		return nil, SellTaskOut{}, err
 	}
 	out, err := s.sellTask(ctx, id)
+	if err != nil {
+		err = mapError(err)
+	}
+	s.auditLog(u.ID, tokID, "start_sell_task", start, err)
 	return nil, out, err
 }
 
 func (s *Server) startExtraSellTask(ctx context.Context, req *mcp.CallToolRequest, in StartExtraSellIn) (*mcp.CallToolResult, StartExtraSellOut, error) {
-	uid, err := s.sellAdmin(ctx, req)
+	start := time.Now()
+	u, _, tokID, err := s.sellGate(ctx, req, true)
 	if err != nil {
 		return nil, StartExtraSellOut{}, err
+	}
+	if s.Scoped() && !config.PicksGroups(s.cfg.Live()) {
+		err = mcpErr(ErrCodeNeedsGroups, "pick the groups to post in first", false, "Call get_settings to list joined groups, then set sell.groups or sell.group_count via update_settings (requires account scope).", nil)
+		s.auditLog(u.ID, tokID, "start_extra_sell_task", start, err)
+		return nil, StartExtraSellOut{}, err
+	}
+	if in.StartNow && strings.TrimSpace(in.At) != "" {
+		err = mcpErr(ErrCodeInvalidInput, "pass either start_now or at, not both", false, "Omit at when start_now is true.", nil)
+		s.auditLog(u.ID, tokID, "start_extra_sell_task", start, err)
+		return nil, StartExtraSellOut{}, err
+	}
+	var at time.Time
+	if strings.TrimSpace(in.At) != "" {
+		at, err = s.parseWhen(in.At, s.now())
+		if err != nil {
+			err = mcpErr(ErrCodeInvalidInput, "at: "+err.Error(), false, "Use 'YYYY-MM-DD HH:MM', 'HH:MM', or RFC 3339.", nil)
+			s.auditLog(u.ID, tokID, "start_extra_sell_task", start, err)
+			return nil, StartExtraSellOut{}, err
+		}
 	}
 	es, err := s.ExtraSeller()
 	if err != nil {
+		err = mapError(err)
+		s.auditLog(u.ID, tokID, "start_extra_sell_task", start, err)
 		return nil, StartExtraSellOut{}, err
 	}
-	res, err := es.StartExtras(ctx, uid, in.Date, in.Meal, in.Extra, in.Count, in.MinPrice, in.MaxPrice, time.Time{}, in.StartNow, in.Autopilot)
+	res, err := es.StartExtras(ctx, u.ID, in.Date, in.Meal, in.Extra, in.Count, in.MinPrice, in.MaxPrice, at, in.StartNow, in.Autopilot)
 	if err != nil {
+		err = mapError(err)
+		s.auditLog(u.ID, tokID, "start_extra_sell_task", start, err)
 		return nil, StartExtraSellOut{}, err
 	}
 	out := StartExtraSellOut{
@@ -377,30 +460,34 @@ func (s *Server) startExtraSellTask(ctx context.Context, req *mcp.CallToolReques
 	} else {
 		out.ScheduleIDs = res.IDs
 	}
+	s.auditLog(u.ID, tokID, "start_extra_sell_task", start, nil)
 	return nil, out, nil
 }
 
 func (s *Server) sellTaskStatus(ctx context.Context, req *mcp.CallToolRequest, in SellTaskIn) (*mcp.CallToolResult, SellTasksOut, error) {
-	if _, err := s.sellAdmin(ctx, req); err != nil {
+	if _, _, _, err := s.readPrivate(ctx, req); err != nil {
 		return nil, SellTasksOut{}, err
 	}
 	out := SellTasksOut{Now: s.fmt(s.now()), Tasks: []SellTaskOut{}}
 	if in.ID != 0 {
 		t, err := s.sellTask(ctx, in.ID)
 		if err != nil {
-			return nil, SellTasksOut{}, err
+			return nil, SellTasksOut{}, mapError(err)
 		}
 		out.Tasks = append(out.Tasks, t)
 		return nil, out, nil
 	}
 	tasks, err := s.st.SellTasks(ctx, s.now().Add(-24*time.Hour))
 	if err != nil {
-		return nil, SellTasksOut{}, err
+		return nil, SellTasksOut{}, mapError(err)
 	}
 	for _, t := range tasks {
+		if s.boundUser != 0 && t.UserID != s.boundUser {
+			continue
+		}
 		o, err := s.sellTaskOut(ctx, t)
 		if err != nil {
-			return nil, SellTasksOut{}, err
+			return nil, SellTasksOut{}, mapError(err)
 		}
 		out.Tasks = append(out.Tasks, o)
 	}
@@ -408,24 +495,66 @@ func (s *Server) sellTaskStatus(ctx context.Context, req *mcp.CallToolRequest, i
 }
 
 func (s *Server) cancelSellTask(ctx context.Context, req *mcp.CallToolRequest, in CancelSellIn) (*mcp.CallToolResult, SellTaskOut, error) {
-	if _, err := s.sellAdmin(ctx, req); err != nil {
+	start := time.Now()
+	u, _, tokID, err := s.sellGate(ctx, req, true)
+	if err != nil {
 		return nil, SellTaskOut{}, err
 	}
+	if s.boundUser != 0 {
+		t, gerr := s.st.GetSellTask(ctx, in.ID)
+		if gerr != nil {
+			gerr = mapError(gerr)
+			s.auditLog(u.ID, tokID, "cancel_sell_task", start, gerr)
+			return nil, SellTaskOut{}, gerr
+		}
+		if t == nil || t.UserID != s.boundUser {
+			err = mapError(fmt.Errorf("no sell task %d", in.ID))
+			s.auditLog(u.ID, tokID, "cancel_sell_task", start, err)
+			return nil, SellTaskOut{}, err
+		}
+	}
 	if err := s.sell.Cancel(ctx, in.ID, !in.KeepPosts); err != nil {
+		err = mapError(err)
+		s.auditLog(u.ID, tokID, "cancel_sell_task", start, err)
 		return nil, SellTaskOut{}, err
 	}
 	out, err := s.sellTask(ctx, in.ID)
+	if err != nil {
+		err = mapError(err)
+	}
+	s.auditLog(u.ID, tokID, "cancel_sell_task", start, err)
 	return nil, out, err
 }
 
 func (s *Server) setSellTaskPrices(ctx context.Context, req *mcp.CallToolRequest, in SetSellPricesIn) (*mcp.CallToolResult, SellTaskOut, error) {
-	if _, err := s.sellAdmin(ctx, req); err != nil {
+	start := time.Now()
+	u, _, tokID, err := s.sellGate(ctx, req, true)
+	if err != nil {
 		return nil, SellTaskOut{}, err
 	}
+	if s.boundUser != 0 {
+		t, gerr := s.st.GetSellTask(ctx, in.ID)
+		if gerr != nil {
+			gerr = mapError(gerr)
+			s.auditLog(u.ID, tokID, "set_sell_task_prices", start, gerr)
+			return nil, SellTaskOut{}, gerr
+		}
+		if t == nil || t.UserID != s.boundUser {
+			err = mapError(fmt.Errorf("no sell task %d", in.ID))
+			s.auditLog(u.ID, tokID, "set_sell_task_prices", start, err)
+			return nil, SellTaskOut{}, err
+		}
+	}
 	if err := s.sell.SetPrices(ctx, in.ID, in.MinPrice, in.MaxPrice); err != nil {
+		err = mapError(err)
+		s.auditLog(u.ID, tokID, "set_sell_task_prices", start, err)
 		return nil, SellTaskOut{}, err
 	}
 	out, err := s.sellTask(ctx, in.ID)
+	if err != nil {
+		err = mapError(err)
+	}
+	s.auditLog(u.ID, tokID, "set_sell_task_prices", start, err)
 	return nil, out, err
 }
 
@@ -434,7 +563,7 @@ func (s *Server) sellTask(ctx context.Context, id int64) (SellTaskOut, error) {
 	if err != nil {
 		return SellTaskOut{}, err
 	}
-	if t == nil {
+	if t == nil || (s.boundUser != 0 && t.UserID != s.boundUser) {
 		return SellTaskOut{}, fmt.Errorf("no sell task %d", id)
 	}
 	return s.sellTaskOut(ctx, *t)
@@ -462,12 +591,20 @@ func (s *Server) nextRepost(ctx context.Context, rules repost.Rules, group strin
 
 func (s *Server) sellTaskOut(ctx context.Context, t store.SellTask) (SellTaskOut, error) {
 	out := SellTaskOut{
-		ID: t.ID, Date: t.Date, Meal: t.Meal, Extra: t.Extra, Mess: t.Mess, Diet: t.Diet, State: t.State, Detail: t.Detail,
+		ID: t.ID, Date: t.Date, Meal: t.Meal, Extra: t.Extra, Mess: t.Mess, Diet: t.Diet, State: t.State, Autopilot: t.Autopilot, Detail: t.Detail,
 		MinPrice: store.FormatPaise(t.MinPaise), MaxPrice: store.FormatPaise(t.MaxPaise), Handoff: t.Handoff,
 		Started: s.fmt(t.CreatedAt), Ends: s.fmt(t.EndsAt), Ended: s.fmt(t.EndedAt),
 		Offers: []SellOfferOut{}, Buyers: []SellBuyerOut{},
 	}
-	if t.TargetPaise > 0 && t.MaxPaise > t.MinPaise && s.cfg.Live().Sell.SmartHaggle {
+	if store.IsFriendSlot(t.Meal) {
+		out.ForFriend = true
+		if f, ferr := s.st.FriendMeal(ctx, t.Date, t.Meal); ferr == nil && f != nil {
+			out.Friend = f.Friend
+		}
+	}
+	smart := s.cfg.Live().Sell.SmartHaggle
+	out.SmartHaggle = smart
+	if t.TargetPaise > 0 && t.MaxPaise > t.MinPaise && smart {
 		out.Target = store.FormatPaise(t.TargetPaise)
 	}
 	if t.State == store.TaskActive {
@@ -509,7 +646,7 @@ func (s *Server) sellTaskOut(ctx context.Context, t store.SellTask) (SellTaskOut
 	}
 	for _, o := range offers {
 		out.Offers = append(out.Offers, SellOfferOut{Group: groupName(names, o.Group), Copy: o.Seq, Current: o.Seq == latest[o.Group],
-			State: o.State, PostedAt: s.fmt(o.PostedAt), Revoked: s.fmt(o.RevokedAt), RevokeError: o.RevokeError})
+			State: o.State, PostedAt: s.fmt(o.PostedAt), Error: o.Error, Revoked: s.fmt(o.RevokedAt), RevokeError: o.RevokeError})
 	}
 	if t.State == store.TaskActive {
 		rules := repost.FromConfig(s.cfg.Live().Sell)
@@ -527,12 +664,28 @@ func (s *Server) sellTaskOut(ctx context.Context, t store.SellTask) (SellTaskOut
 		}
 		return store.FormatPaise(paise)
 	}
+	activeBuyers := 0
 	for _, b := range buyers {
 		p := s.person(ctx, b.Peer, b.Alt, b.Name)
 		bo := SellBuyerOut{Person: p, State: b.State, Asked: b.Amount, PayUntil: s.fmt(b.PayUntil),
 			Rounds: b.Rounds, Agreed: b.Agreed, Note: b.Note, LastOffer: inr(b.LastOffer), Muted: b.Muted}
 		if b.BotMsgs > 0 {
 			bo.Ask = inr(b.Ask)
+		}
+		if b.State == store.BuyerNegotiating {
+			var bEvs []SaleEvent
+			for _, e := range events {
+				if e.Peer != "" && (e.Peer == b.Peer || e.Peer == b.Alt) {
+					bEvs = append(bEvs, SaleEvent{At: e.At.Unix(), Kind: e.Kind})
+				}
+			}
+			if q := quietUntil(bEvs, s.cfg.Live().Sell.NegotiationSilence.Duration); q > 0 {
+				bo.QuietUntil = s.fmt(time.Unix(q, 0))
+			}
+		}
+		switch b.State {
+		case store.BuyerNegotiating, store.BuyerAgreed, store.BuyerOffered:
+			activeBuyers++
 		}
 		out.Buyers = append(out.Buyers, bo)
 		if b.Note != "" || b.Refund != "" {
@@ -541,6 +694,22 @@ func (s *Server) sellTaskOut(ctx context.Context, t store.SellTask) (SellTaskOut
 				n.ChatLink = "https://wa.me/" + strings.TrimPrefix(p.Phone, "+")
 			}
 			out.NeedsYou = append(out.NeedsYou, n)
+		}
+	}
+	if t.MaxPaise > t.MinPaise && t.Handoff != "on_reply" {
+		maxR, minR := int(t.MaxPaise/100), int(t.MinPaise/100)
+		if !smart {
+			out.LowestPrice = store.FormatPaise(t.MinPaise)
+		} else {
+			target := maxR
+			if t.TargetPaise > 0 {
+				target = int(t.TargetPaise / 100)
+			}
+			unit := market.PriceUnit(maxR)
+			now := s.now()
+			lowest := market.Walk(minR, target, unit, t.EndsAt, now, market.Competing(activeBuyers))
+			out.LowestPrice = store.FormatPaise(int64(lowest) * 100)
+			out.Held = market.Competing(activeBuyers) && market.Walk(minR, target, unit, t.EndsAt, now, false) < target
 		}
 	}
 	d, state, err := s.st.TaskDelivery(ctx, t.ID)
@@ -556,7 +725,7 @@ func (s *Server) sellTaskOut(ctx context.Context, t store.SellTask) (SellTaskOut
 			return out, err
 		}
 		h := &SellHandoffOut{Asked: d.Amount, Others: []Person{},
-			Finish: fmt.Sprintf("Agree a price in the chat, stop run, then: messwa deliver-qr -date %s -meal %s -peer %s -amount PRICE -portal-qr (add -user NAME unless the meal is the first admin's). To drop the sale: messwa release-handoff -date %s -meal %s, which is safe while run is up.", d.Date, d.Meal, d.Peer, d.Date, d.Meal)}
+			Finish: fmt.Sprintf("Once the buyer pays, call mark_sell_task_sold (task id %d, buyer %s, price, optional send_qr=true) or from the CLI: messwa deliver-qr -date %s -meal %s -peer %s -amount PRICE -portal-qr. To drop the sale: cancel_sell_task or messwa release-handoff -date %s -meal %s.", t.ID, d.Peer, d.Date, d.Meal, d.Peer, d.Date, d.Meal)}
 		for _, b := range buyers {
 			switch {
 			case b.Peer == d.Peer:

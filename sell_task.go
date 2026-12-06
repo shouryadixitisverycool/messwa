@@ -297,6 +297,11 @@ func (m *sellManager) Start(ctx context.Context, userID int64, date, meal string
 	return m.start(ctx, userID, date, meal, minRupees, maxRupees, handoff, false)
 }
 
+// StartWithOptions starts a sell task with explicit handoff and autopilot flags.
+func (m *sellManager) StartWithOptions(ctx context.Context, userID int64, date, meal string, minRupees, maxRupees int, handoff string, autopilot bool) (int64, error) {
+	return m.start(ctx, userID, date, meal, minRupees, maxRupees, handoff, autopilot)
+}
+
 // start is Start, on autopilot or not (see store.SellTask.Autopilot). An
 // autopilot task never hands off.
 func (m *sellManager) start(ctx context.Context, userID int64, date, meal string, minRupees, maxRupees int, handoff string, autopilot bool) (int64, error) {

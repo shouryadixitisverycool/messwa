@@ -27,22 +27,43 @@ import (
 )
 
 type deviceAccounts struct {
-	readOnly bool
-	clock    func() time.Time
-	mu       sync.Mutex
-	closed   bool
-	ctx      context.Context
-	cfg      *config.Config
-	log      *slog.Logger
-	st       *store.Store
-	acc      *accounts.Accounts
-	hub      *dashboard.Hub
-	coord    *postCoordinator
-	users    map[int64]*deviceAccount
+	readOnly         bool
+	readsScreenshots bool
+	clock            func() time.Time
+	mu               sync.Mutex
+	closed           bool
+	ctx              context.Context
+	cfg              *config.Config
+	log              *slog.Logger
+	st               *store.Store
+	acc              *accounts.Accounts
+	hub              *dashboard.Hub
+	coord            *postCoordinator
+	root             *mcpserver.Server
+	users            map[int64]*deviceAccount
 	// extraChannels builds additional notify.Channel instances (such as Web Push)
 	// registered on every per-account Dispatcher.
 	extraChannels []func(userID int64, cfg *config.Config, st *store.Store) notify.Channel
 }
+
+// applySharedSettings propagates shared admin setting changes from the root
+// store to every open in-memory account server.
+func (m *deviceAccounts) applySharedSettings(shared config.Settings) {
+	m.mu.Lock()
+	open := make([]*deviceAccount, 0, len(m.users))
+	for _, a := range m.users {
+		open = append(open, a)
+	}
+	m.mu.Unlock()
+	for _, a := range open {
+		if a.st == m.st {
+			_ = a.srv.ReloadSettings(m.ctx)
+		} else {
+			a.srv.ApplyRootShared(m.ctx, shared)
+		}
+	}
+}
+
 type deviceAccount struct {
 	id int64
 	// started, notifierStarted, notifierDone and unlinking are guarded by deviceAccounts.mu.
@@ -81,14 +102,10 @@ func accountConfig(ctx context.Context, cfg *config.Config, st *store.Store, id 
 	if err != nil {
 		return nil, err
 	}
-	// The account in the main state directory shares cfg's database, so
-	// its settings are already in cfg.Live(). Start it from config.toml:
-	// starting from Live would make its saved settings the defaults, and
-	// the settings page would then drop them on the next save.
-	base := cfg.Live()
-	if dir == cfg.StateDir {
-		base = cfg.File()
-	}
+	// Start every account's base from config.toml so shared settings saved on
+	// the root store can be applied dynamically and reset cleanly back to file
+	// defaults without baking stale live values into File().
+	base := cfg.File()
 	// A fresh live pointer prevents one user's settings affecting another.
 	c, err := base.WithSettings(nil)
 	if err != nil {
@@ -151,8 +168,27 @@ func (m *deviceAccounts) server(ctx context.Context, id int64) (*mcpserver.Serve
 	if err != nil {
 		return nil, err
 	}
+	apply := config.Settings(saved)
+	if st != m.st {
+		// Non-owner accounts load shared keys from the root store and only
+		// per-user keys from their private DB.
+		merged := make(config.Settings, len(saved))
+		if rootSaved, _, rerr := m.st.Settings(ctx); rerr == nil {
+			for k, v := range rootSaved {
+				if config.IsSharedSetting(k) {
+					merged[k] = v
+				}
+			}
+		}
+		for k, v := range saved {
+			if config.IsPerUserSetting(k) {
+				merged[k] = v
+			}
+		}
+		apply = merged
+	}
 	accountLog := m.log.With("user_id", id)
-	for k, skipErr := range cfg.ApplySaved(config.Settings(saved)) {
+	for k, skipErr := range cfg.ApplySaved(apply) {
 		accountLog.Warn("ignoring saved account setting; it no longer fits config.toml", "key", k, "err", skipErr)
 	}
 	if err = st.AssignLegacyTasks(ctx, id); err != nil {
@@ -224,6 +260,9 @@ func (m *deviceAccounts) server(ctx context.Context, id int64) (*mcpserver.Serve
 	sell.coord = m.coord
 	a.sell = sell
 	a.srv = mcpserver.New(cfg, st, client)
+	a.srv.Root = m.root
+	a.srv.AccountServer = m.server
+	a.srv.ReadsScreenshots = m.readsScreenshots
 	a.srv.SetAccounts(m.acc)
 	if m.clock != nil {
 		a.srv.SetClock(m.clock)

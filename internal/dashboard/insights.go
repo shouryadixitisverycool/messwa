@@ -159,7 +159,7 @@ func insightsHandler(cfg *config.Config, srv *mcpserver.Server) http.HandlerFunc
 			return
 		}
 		for _, m := range cfg.Messes {
-			st.Messes = append(st.Messes, mess{m.Name, m.VegOnly})
+			st.Messes = append(st.Messes, mess{Name: m.Name, VegOnly: m.VegOnly})
 		}
 		for _, m := range meals.Times(cfg) {
 			if seasons.HiddenMeal(m.Name) {

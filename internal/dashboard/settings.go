@@ -67,7 +67,7 @@ func newWordingInfo() wordingInfo {
 	return wordingInfo{Slots: slots, Vars: wording.Vars, MaxVariants: wording.MaxVariants, MaxParts: wording.MaxParts, MaxLen: wording.MaxLen}
 }
 
-func sharedSetting(k string) bool { return !perUserSetting(k) }
+func sharedSetting(k string) bool { return config.IsSharedSetting(k) }
 
 // settingsRoutes adds the per-user and admin settings APIs. srv and cfg
 // belong to the signed-in user: /api/settings covers only their own
@@ -134,15 +134,17 @@ func settingsRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Serve
 	}
 
 	adminState := func(w http.ResponseWriter, r *http.Request) {
-		saved, err := srv.Settings(r.Context())
+		root := srv.RootServer()
+		rootCfg := root.Config()
+		saved, err := root.Settings(r.Context())
 		if err != nil {
 			jsonError(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		live := cfg.Live()
+		live := rootCfg.Live()
 		out := settingsState{
 			Values:   only(sharedSetting, live.Values()),
-			Defaults: only(sharedSetting, cfg.File().Values()),
+			Defaults: only(sharedSetting, rootCfg.File().Values()),
 			Saved:    []string{},
 			Restart:  []string{},
 			Groups:   []settingsGroup{},
@@ -156,19 +158,19 @@ func settingsRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Serve
 			if _, ok := saved[k]; ok {
 				out.Saved = append(out.Saved, k)
 			}
-			// cfg is what run started with; live has every save since.
-			if config.NeedsRestart(k) && !config.SameValue(k, cfg, live) {
+			// rootCfg is what run started with; live has every save since.
+			if config.NeedsRestart(k) && !config.SameValue(k, rootCfg, live) {
 				out.Restart = append(out.Restart, k)
 			}
 		}
-		for _, m := range cfg.Meals {
+		for _, m := range rootCfg.Meals {
 			out.Meals = append(out.Meals, m.Name)
 		}
-		for _, m := range cfg.Messes {
+		for _, m := range rootCfg.Messes {
 			out.Messes = append(out.Messes, m.Name)
 		}
-		out.Values[mealTimesKey] = mealTimes(meals.Times(cfg))
-		out.Defaults[mealTimesKey] = mealTimes(cfg.Meals)
+		out.Values[mealTimesKey] = mealTimes(meals.Times(rootCfg))
+		out.Defaults[mealTimesKey] = mealTimes(rootCfg.Meals)
 		if meals.Shared() != nil {
 			out.Saved = append(out.Saved, mealTimesKey)
 		}
@@ -220,6 +222,8 @@ func settingsRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Serve
 				return
 			}
 		}
+		root := srv.RootServer()
+		rootCfg := root.Config()
 		var times map[string]config.MealTime
 		if v, ok := in.Values[mealTimesKey]; ok {
 			d := json.NewDecoder(bytes.NewReader(v))
@@ -228,13 +232,13 @@ func settingsRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Serve
 				jsonError(w, "meal times: "+err.Error(), http.StatusBadRequest)
 				return
 			}
-			if err := meals.Check(cfg, times); err != nil {
+			if err := meals.Check(rootCfg, times); err != nil {
 				jsonError(w, err.Error(), http.StatusBadRequest)
 				return
 			}
 			delete(in.Values, mealTimesKey)
 		}
-		if err := srv.SaveSettingsOnly(r.Context(), config.Settings(in.Values), sharedSetting, accounts.UserFrom(r.Context()).ID); err != nil {
+		if err := root.SaveSettingsOnly(r.Context(), config.Settings(in.Values), sharedSetting, accounts.UserFrom(r.Context()).ID); err != nil {
 			jsonError(w, err.Error(), http.StatusBadRequest)
 			return
 		}

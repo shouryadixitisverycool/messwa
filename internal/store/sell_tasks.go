@@ -242,6 +242,28 @@ func (s *Store) SellTasks(ctx context.Context, since time.Time) ([]SellTask, err
 	return out, rows.Err()
 }
 
+// SellTasksForAttention returns active tasks, tasks created since since, and
+// any older task that still has a buyer with a recorded refund so unresolved
+// refunds are never dropped by a time window.
+func (s *Store) SellTasksForAttention(ctx context.Context, since time.Time) ([]SellTask, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+sellTaskCols+` FROM sell_tasks
+		WHERE state='active' OR created_at>=? OR id IN (SELECT DISTINCT task_id FROM sell_task_buyers WHERE refund != '')
+		ORDER BY id DESC`, since.Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []SellTask
+	for rows.Next() {
+		t, err := scanSellTask(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
 // SetSellTaskPrices changes an active task's floor and opening price and
 // returns the task as it was before. It fails when the task has ended or
 // the prices don't make sense; whether the task negotiates is the caller's

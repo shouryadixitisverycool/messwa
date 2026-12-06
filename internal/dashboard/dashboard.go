@@ -11,7 +11,6 @@ package dashboard
 
 import (
 	"bytes"
-	"cmp"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
@@ -20,7 +19,6 @@ import (
 	"encoding/json"
 	"io/fs"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -32,23 +30,15 @@ import (
 	"messwa/internal/config"
 	"messwa/internal/mcpserver"
 	"messwa/internal/meals"
-	"messwa/internal/store"
 )
 
 //go:embed static
 var static embed.FS
 
-type mess struct {
-	Name    string `json:"name"`
-	VegOnly bool   `json:"veg_only"`
-}
-
-type slot struct {
-	Meal  string `json:"meal"`
-	Date  string `json:"date"`
-	Start int64  `json:"start"`
-	End   int64  `json:"end"`
-}
+type (
+	mess = mcpserver.MessOut
+	slot = mcpserver.SlotOut
+)
 
 type state struct {
 	Now      int64                `json:"now"`
@@ -82,64 +72,10 @@ type state struct {
 	Meals []string `json:"meals"`
 }
 
-// scheduledSale is a waiting sell schedule as the board's sale cards draw
-// it. Prices are rupees, times unix seconds. Mess is known only for a
-// friend's meal; for your own the page takes it from the sales ledger.
-type scheduledSale struct {
-	ID        int64   `json:"id"`
-	Date      string  `json:"date"`
-	Meal      string  `json:"meal"`
-	BaseMeal  string  `json:"base_meal"`
-	Extra     string  `json:"extra,omitempty"`
-	ForFriend bool    `json:"for_friend,omitempty"`
-	Friend    string  `json:"friend,omitempty"`
-	Mess      string  `json:"mess,omitempty"`
-	At        int64   `json:"at"`
-	Ends      int64   `json:"ends"`
-	Min       float64 `json:"min"`
-	Max       float64 `json:"max"`
-	Autopilot bool    `json:"autopilot,omitempty"`
-	// Opens is the earliest the offer may go up, when OpensAfter, the
-	// meal before, ends: Start now waits for it.
-	Opens      int64  `json:"opens,omitempty"`
-	OpensAfter string `json:"opens_after,omitempty"`
-}
+type scheduledSale = mcpserver.ScheduledSale
 
 func scheduledSales(ctx context.Context, srv *mcpserver.Server) ([]scheduledSale, error) {
-	scs, err := srv.SellSchedules(ctx)
-	if err != nil {
-		return nil, err
-	}
-	var out []scheduledSale
-	var friends []store.FriendMeal
-	read := false
-	for _, sc := range scs {
-		if sc.State != store.ScheduleWaiting {
-			continue
-		}
-		v := scheduledSale{ID: sc.ID, Date: sc.Date, Meal: sc.Meal, Extra: sc.Extra, At: srv.ScheduledAt(sc).Unix(), Ends: sc.EndsAt.Unix(),
-			Min: float64(sc.MinPaise) / 100, Max: float64(sc.MaxPaise) / 100, Autopilot: sc.Autopilot}
-		v.Opens, v.OpensAfter = opensAt(srv, sc.Date, sc.Meal)
-		v.BaseMeal, _, _ = strings.Cut(sc.Meal, "#")
-		if store.IsFriendSlot(sc.Meal) {
-			v.ForFriend = true
-			if !read {
-				read = true
-				if friends, err = srv.FriendMeals(ctx, srv.Now().Add(-24*time.Hour).Format(time.DateOnly)); err != nil {
-					return nil, err
-				}
-			}
-			for _, f := range friends {
-				if f.Date == sc.Date && f.Slot == sc.Meal {
-					v.Friend, v.Mess = f.Friend, f.Mess
-				}
-			}
-		}
-		out = append(out, v)
-	}
-	// Soonest first.
-	slices.SortFunc(out, func(a, b scheduledSale) int { return cmp.Compare(a.At, b.At) })
-	return out, nil
+	return srv.ScheduledSales(ctx)
 }
 
 type mine struct {
@@ -187,7 +123,7 @@ func Handler(cfg *config.Config, srv *mcpserver.Server, hub *Hub, acc *accounts.
 	files, _ := fs.Sub(static, "static")
 	mux.Handle("GET /", pages(assets(files)))
 	member := func(h http.HandlerFunc) http.Handler { return requireRole(accounts.Member, h) }
-	regs := newRegCache(acc)
+	regs := wrapRegCache(srv.RegCache(), acc)
 	authRoutes(mux, acc, srv, regs, "http://"+cfg.MCP.Listen+"/mcp")
 	settingsRoutes(mux, cfg, srv, readsScreenshots)
 	upiQRRoutes(mux)
@@ -211,7 +147,7 @@ func Handler(cfg *config.Config, srv *mcpserver.Server, hub *Hub, acc *accounts.
 			return
 		}
 		for _, m := range cfg.Messes {
-			st.Messes = append(st.Messes, mess{m.Name, m.VegOnly})
+			st.Messes = append(st.Messes, mess{Name: m.Name, VegOnly: m.VegOnly})
 		}
 		// Meals armed with deliver-qr belong to the linked WhatsApp account.
 		st.Mine = []mine{}

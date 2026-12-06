@@ -258,6 +258,8 @@ func TestSellActionsAPI(t *testing.T) {
 
 func TestFriendSaleAPI(t *testing.T) {
 	cfg := config.Default()
+	cfg.Groups = []string{"a@g.us"}
+	cfg.Sell.GroupCount = 1
 	cfg.MCP.SellTasks = true
 	st := newTestStore(t)
 	srv := mcpserver.New(cfg, st, nil)

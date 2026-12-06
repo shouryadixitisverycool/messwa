@@ -82,9 +82,21 @@
       <span class="head-meta" id="tokMeta"></span>
     </div>
     <div class="form">
-      <form id="tokForm" class="row">
-        <label class="grow">Label<input id="label" maxlength="64" placeholder="laptop" autocomplete="off"></label>
-        <button class="btn primary" type="submit">Create token</button>
+      <form id="tokForm" class="tok-form">
+        <div class="row">
+          <label class="grow">Label<input id="label" maxlength="64" placeholder="laptop" autocomplete="off"></label>
+          <button class="btn primary" type="submit">Create token</button>
+        </div>
+        <fieldset class="scope-box">
+          <legend>Scopes</legend>
+          <div class="scope-grid" id="scopeGrid">
+            <label class="scope-opt"><input type="checkbox" name="scope" value="read" checked><span><b>read</b><small>Board, sales, attention, chats &amp; your QR</small></span></label>
+            <label class="scope-opt"><input type="checkbox" name="scope" value="sell" checked><span><b>sell</b><small>Sell, schedule, recurring rules &amp; friend meals</small></span></label>
+            <label class="scope-opt"><input type="checkbox" name="scope" value="settings"><span><b>settings</b><small>Change non-financial selling preferences</small></span></label>
+            <label class="scope-opt"><input type="checkbox" name="scope" value="account"><span><b>account</b><small>UPI ID, wording, alerts, WhatsApp &amp; mess key</small></span></label>
+            <label class="scope-opt" id="scopeAdminOpt" hidden><input type="checkbox" name="scope" value="admin"><span><b>admin</b><small>Shared settings, insights, usage &amp; sign-ups</small></span></label>
+          </div>
+        </fieldset>
       </form>
       <div class="fresh" id="fresh" hidden>
         <p><b>Copy this token now.</b> It won't be shown again.</p>
@@ -94,7 +106,7 @@
       </div>
       <p class="err" id="tokErr" role="alert" hidden></p>
       <table class="tokens" id="tokens" hidden>
-        <thead><tr><th>Label</th><th>Token</th><th>Created</th><th>Last used</th><th></th></tr></thead>
+        <thead><tr><th>Label</th><th>Scopes</th><th>Token</th><th>Created</th><th>Last used</th><th></th></tr></thead>
         <tbody id="tokBody"></tbody>
       </table>
     </div>

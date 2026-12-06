@@ -105,6 +105,10 @@ type MCP struct {
 	// NewUserSellTasks is the sell_tasks default for every other account.
 	// A user's own switch on the account page overrides it.
 	NewUserSellTasks bool `toml:"new_user_sell_tasks"`
+	// OwnerScopes sets the MCP scopes granted to the legacy shared token
+	// (MESSWA_MCP_TOKEN) and tokenless loopback requests. Empty defaults to
+	// ["read", "sell"].
+	OwnerScopes []string `toml:"owner_scopes"`
 }
 
 type Dash struct {
