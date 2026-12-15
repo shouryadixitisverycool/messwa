@@ -225,7 +225,11 @@ func TestScheduleResultKeepsManualStart(t *testing.T) {
 	if err := s.SetSellScheduleResult(ctx, id, ScheduleFailed, 0, "sell tasks are turned off in settings"); err != nil {
 		t.Fatal(err)
 	}
-	if sc, err := s.GetSellSchedule(ctx, id); err != nil || sc.State != ScheduleStarted || sc.TaskID != task || sc.Detail != "" {
+	sc, err = s.GetSellSchedule(ctx, id)
+	if err != nil || sc.State != ScheduleStarted || sc.TaskID != task {
 		t.Fatalf("late result overwrote the manual start: %+v %v", sc, err)
+	}
+	if sc.Detail != "" {
+		t.Fatalf("started schedule kept the old retry detail %q", sc.Detail)
 	}
 }
