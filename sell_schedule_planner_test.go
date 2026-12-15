@@ -414,3 +414,126 @@ func TestExtraScheduleIgnoreUnregisteredSkipsWithoutWarning(t *testing.T) {
 		synctest.Wait()
 	})
 }
+
+// A schedule that fails before it reaches the portal check, say because
+// sell tasks were turned off, is skipped quietly when the meal is no longer
+// registered (over a semester break, for example) and still alerts when it is.
+func TestScheduleEarlyFailureSkipsUnregisteredMeal(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		err    error
+		ignore bool
+		want   string
+	}{
+		{"unregistered", fmt.Errorf("%w: no active registration for this meal", portal.ErrMealUnregistered), true, store.ScheduleSkipped},
+		{"registered", nil, true, store.ScheduleFailed},
+		{"unregistered but alerts on", fmt.Errorf("%w: no active registration for this meal", portal.ErrMealUnregistered), false, store.ScheduleFailed},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "data.db")
+			synctest.Test(t, func(t *testing.T) {
+				f := newSellFixture(t, path)
+				f.cfg.MCP.SellTasks = true
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				m := f.manager(ctx)
+				fp := &firingPortal{}
+				m.portalFor = func(context.Context, int64) (mealPortal, error) { return fp, nil }
+				id, at, err := m.StartOrSchedule(ctx, 0, f.date, "lunch", 40, 60, false)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !tc.ignore {
+					if err := m.SetScheduleIgnoreUnregistered(ctx, id, false); err != nil {
+						t.Fatal(err)
+					}
+				}
+				fp.setErr(tc.err)
+				if _, err := f.cfg.Update(config.Settings{"mcp.sell_tasks": []byte("false")}); err != nil {
+					t.Fatal(err)
+				}
+				time.Sleep(time.Until(at) + time.Minute)
+				synctest.Wait()
+				if sc := f.schedule(id); sc.State != tc.want {
+					t.Fatalf("state = %q, want %q: %+v", sc.State, tc.want, sc)
+				}
+				items, err := mcpserver.New(f.cfg, f.st, nil).Attention(ctx, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if alerted := len(items) > 0; alerted != (tc.want == store.ScheduleFailed) {
+					t.Fatalf("attention items %+v for state %q", items, tc.want)
+				}
+				cancel()
+				synctest.Wait()
+			})
+		})
+	}
+}
+
+// Running out of WhatsApp retries on an unregistered meal is skipped too.
+func TestScheduleRetriesExhaustedSkipsUnregisteredMeal(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "data.db")
+	synctest.Test(t, func(t *testing.T) {
+		f := newSellFixture(t, path)
+		f.cfg.MCP.SellTasks = true
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		m := f.manager(ctx)
+		fp := &firingPortal{}
+		m.portalFor = func(context.Context, int64) (mealPortal, error) { return fp, nil }
+		m.connected = func(time.Duration) bool { return false }
+		id, at, err := m.StartOrSchedule(ctx, 0, f.date, "lunch", 40, 60, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fp.setErr(fmt.Errorf("%w: meal is cancelled", portal.ErrMealUnregistered))
+		time.Sleep(time.Until(at) + time.Hour)
+		synctest.Wait()
+		if sc := f.schedule(id); sc.State != store.ScheduleSkipped {
+			t.Fatalf("expected skipped schedule after retries, got %+v", sc)
+		}
+		items, err := mcpserver.New(f.cfg, f.st, nil).Attention(ctx, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(items) != 0 {
+			t.Fatalf("expected no attention items for a skipped schedule, got %+v", items)
+		}
+		cancel()
+		synctest.Wait()
+	})
+}
+
+// Running out of WhatsApp retries on a registered meal still fails and alerts.
+func TestScheduleRetriesExhaustedFailsRegisteredMeal(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "data.db")
+	synctest.Test(t, func(t *testing.T) {
+		f := newSellFixture(t, path)
+		f.cfg.MCP.SellTasks = true
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		m := f.manager(ctx)
+		fp := &firingPortal{}
+		m.portalFor = func(context.Context, int64) (mealPortal, error) { return fp, nil }
+		m.connected = func(time.Duration) bool { return false }
+		id, at, err := m.StartOrSchedule(ctx, 0, f.date, "lunch", 40, 60, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Until(at) + time.Hour)
+		synctest.Wait()
+		if sc := f.schedule(id); sc.State != store.ScheduleFailed {
+			t.Fatalf("expected failed schedule after retries, got %+v", sc)
+		}
+		items, err := mcpserver.New(f.cfg, f.st, nil).Attention(ctx, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(items) == 0 || items[0].Kind != "schedule" {
+			t.Fatalf("expected a schedule alert, got %+v", items)
+		}
+		cancel()
+		synctest.Wait()
+	})
+}

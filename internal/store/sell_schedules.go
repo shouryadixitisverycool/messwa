@@ -186,10 +186,11 @@ func (s *Store) EndSellSchedule(ctx context.Context, id int64, state string, tas
 	return n == 1, err
 }
 
-// SetSellScheduleResult records what came of a schedule that already left
-// waiting: the task it started, or why it couldn't start one.
+// SetSellScheduleResult records what came of a claimed schedule: the task it
+// started, or why it couldn't start one. It only changes a schedule still
+// starting, so a manual start that linked its task in the meantime wins.
 func (s *Store) SetSellScheduleResult(ctx context.Context, id int64, state string, taskID int64, detail string) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE sell_schedules SET state=?,task_id=?,detail=? WHERE id=? AND state!='waiting'`, state, taskID, detail, id)
+	_, err := s.db.ExecContext(ctx, `UPDATE sell_schedules SET state=?,task_id=?,detail=? WHERE id=? AND state='starting'`, state, taskID, detail, id)
 	return err
 }
 

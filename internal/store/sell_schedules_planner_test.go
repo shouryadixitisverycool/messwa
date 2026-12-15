@@ -189,3 +189,47 @@ func TestMigrateSellSchedulesIgnoreUnregisteredDefaultOn(t *testing.T) {
 		t.Fatalf("toggled non-waiting schedule: %v %v", ok, err)
 	}
 }
+
+// A fired schedule that records its failure late must not overwrite a manual
+// start that linked its task in the meantime.
+func TestScheduleResultKeepsManualStart(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "data.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ctx := t.Context()
+	now := time.Now()
+	id, err := s.CreateSellSchedule(ctx, SellSchedule{Date: "2026-11-16", Meal: "lunch", UserID: 7, MinPaise: 3000, MaxPaise: 6000, StartsAt: now, EndsAt: now.Add(time.Hour), CreatedAt: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.EndSellSchedule(ctx, id, ScheduleStarting, 0, "", now); err != nil || !ok {
+		t.Fatalf("claim %v %v", ok, err)
+	}
+	// An earlier attempt left a retry message; starting must clear it.
+	if err := s.RetrySellSchedule(ctx, id, now, "WhatsApp is disconnected"); err != nil {
+		t.Fatal(err)
+	}
+	sc, err := s.GetSellSchedule(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.ClaimSellSchedule(ctx, id, sc.Revision, now); err != nil || !ok {
+		t.Fatalf("reclaim %v %v", ok, err)
+	}
+	task, err := s.CreateSellTask(ctx, SellTask{Date: "2026-11-16", Meal: "lunch", UserID: 7, MinPaise: 3000, MaxPaise: 6000, CreatedAt: now, EndsAt: now.Add(time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetSellScheduleResult(ctx, id, ScheduleFailed, 0, "sell tasks are turned off in settings"); err != nil {
+		t.Fatal(err)
+	}
+	sc, err = s.GetSellSchedule(ctx, id)
+	if err != nil || sc.State != ScheduleStarted || sc.TaskID != task {
+		t.Fatalf("late result overwrote the manual start: %+v %v", sc, err)
+	}
+	if sc.Detail != "" {
+		t.Fatalf("started schedule kept the old retry detail %q", sc.Detail)
+	}
+}

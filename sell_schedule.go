@@ -380,6 +380,9 @@ func (m *sellManager) fire(id int64) {
 	}
 	defer m.changed()
 	fail := func(detail string) {
+		if m.skipUnregistered(ctx, *sc, detail) {
+			return
+		}
 		m.log.Warn("scheduled sell task did not start", "schedule", id, "date", sc.Date, "meal", sc.Meal, "why", detail)
 		if err := m.st.SetSellScheduleResult(ctx, id, store.ScheduleFailed, 0, detail); err != nil {
 			m.log.Error("record sell schedule", "schedule", id, "err", err)
@@ -432,6 +435,48 @@ func (m *sellManager) fire(id int64) {
 	m.log.Info("scheduled sell task started", "schedule", id, "task", task)
 }
 
+// skipUnregistered records sc as skipped instead of failed when it ignores
+// unregistered meals and the portal says the meal is not registered. A
+// schedule can fail before it reaches the portal check (meal over, sell
+// tasks off, WhatsApp down), and over a semester break that would alert for
+// every planned meal even though there was nothing to sell. If the run stops
+// during the portal check, it puts the schedule back to waiting and also
+// returns true. On false the caller records the failure.
+func (m *sellManager) skipUnregistered(ctx context.Context, sc store.SellSchedule, why string) bool {
+	if !sc.IgnoreUnregistered || m.portalFor == nil || (store.IsExtraSlot(sc.Meal) && sc.Extra == "") {
+		return false
+	}
+	checkCtx, cancel := context.WithTimeout(m.base, 20*time.Second)
+	defer cancel()
+	p, err := m.portalFor(checkCtx, sc.UserID)
+	if err == nil {
+		if sc.Extra != "" {
+			if ep, ok := p.(extraSalePortal); ok {
+				_, _, err = ep.RequireExtra(checkCtx, sc.Date, baseMeal(sc.Meal), sc.Extra, 1)
+			} else {
+				err = errors.New("portal does not support extra registrations")
+			}
+		} else {
+			_, err = p.RequireRegistration(checkCtx, sc.Date, sc.Meal)
+		}
+	}
+	if m.base.Err() != nil {
+		// The run is stopping; the next start resumes the schedule.
+		_ = m.st.RecoverSellSchedule(ctx, sc.ID)
+		return true
+	}
+	if !errors.Is(err, portal.ErrMealUnregistered) {
+		return false
+	}
+	detail := err.Error() + " (" + why + ")"
+	if err := m.st.SetSellScheduleResult(ctx, sc.ID, store.ScheduleSkipped, 0, detail); err != nil {
+		m.log.Error("record sell schedule", "schedule", sc.ID, "err", err)
+		return false
+	}
+	m.log.Info("scheduled sell task skipped; meal not registered", "schedule", sc.ID, "date", sc.Date, "meal", sc.Meal, "why", why)
+	return true
+}
+
 func (m *sellManager) changed() {
 	if m.notify != nil {
 		m.notify()
@@ -443,6 +488,9 @@ func (m *sellManager) retrySchedule(ctx context.Context, sc store.SellSchedule, 
 	delay := 15 * time.Second * time.Duration(1<<min(sc.Attempts, 4))
 	at := time.Now().Add(delay)
 	if sc.Attempts >= 5 || !at.Before(sc.EndsAt) {
+		if m.skipUnregistered(ctx, sc, "Retries exhausted: "+cause.Error()) {
+			return
+		}
 		_ = m.st.SetSellScheduleResult(ctx, sc.ID, store.ScheduleFailed, 0, "Retries exhausted: "+cause.Error())
 		return
 	}
