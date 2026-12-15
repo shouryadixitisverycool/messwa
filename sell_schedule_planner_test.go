@@ -449,7 +449,9 @@ func TestScheduleEarlyFailureSkipsUnregisteredMeal(t *testing.T) {
 					}
 				}
 				fp.setErr(tc.err)
-				f.cfg.MCP.SellTasks = false
+				if _, err := f.cfg.Update(config.Settings{"mcp.sell_tasks": []byte("false")}); err != nil {
+					t.Fatal(err)
+				}
 				time.Sleep(time.Until(at) + time.Minute)
 				synctest.Wait()
 				if sc := f.schedule(id); sc.State != tc.want {
