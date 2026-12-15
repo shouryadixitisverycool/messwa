@@ -441,31 +441,37 @@ func (m *sellManager) fire(id int64) {
 // tasks off, WhatsApp down), and over a semester break that would alert for
 // every planned meal even though there was nothing to sell.
 func (m *sellManager) skipUnregistered(ctx context.Context, sc store.SellSchedule, why string) bool {
-	if !sc.IgnoreUnregistered || m.portalFor == nil {
+	if !sc.IgnoreUnregistered || m.portalFor == nil || (store.IsExtraSlot(sc.Meal) && sc.Extra == "") {
 		return false
 	}
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	checkCtx, cancel := context.WithTimeout(m.base, 20*time.Second)
 	defer cancel()
-	p, err := m.portalFor(ctx, sc.UserID)
-	if err != nil {
-		return false
-	}
-	if sc.Extra != "" {
-		ep, ok := p.(extraSalePortal)
-		if !ok {
-			return false
+	p, err := m.portalFor(checkCtx, sc.UserID)
+	if err == nil {
+		if sc.Extra != "" {
+			ep, ok := p.(extraSalePortal)
+			if !ok {
+				return false
+			}
+			_, _, err = ep.RequireExtra(checkCtx, sc.Date, baseMeal(sc.Meal), sc.Extra, 1)
+		} else {
+			_, err = p.RequireRegistration(checkCtx, sc.Date, sc.Meal)
 		}
-		_, _, err = ep.RequireExtra(ctx, sc.Date, baseMeal(sc.Meal), sc.Extra, 1)
-	} else {
-		_, err = p.RequireRegistration(ctx, sc.Date, sc.Meal)
+	}
+	if m.base.Err() != nil {
+		// The run is stopping; the next start resumes the schedule.
+		_ = m.st.RecoverSellSchedule(ctx, sc.ID)
+		return true
 	}
 	if !errors.Is(err, portal.ErrMealUnregistered) {
 		return false
 	}
-	m.log.Info("scheduled sell task skipped; meal not registered", "schedule", sc.ID, "date", sc.Date, "meal", sc.Meal, "why", why, "portal", err.Error())
-	if err := m.st.SetSellScheduleResult(ctx, sc.ID, store.ScheduleSkipped, 0, err.Error()); err != nil {
+	detail := err.Error() + " (" + why + ")"
+	if err := m.st.SetSellScheduleResult(ctx, sc.ID, store.ScheduleSkipped, 0, detail); err != nil {
 		m.log.Error("record sell schedule", "schedule", sc.ID, "err", err)
+		return false
 	}
+	m.log.Info("scheduled sell task skipped; meal not registered", "schedule", sc.ID, "date", sc.Date, "meal", sc.Meal, "why", why)
 	return true
 }
 
