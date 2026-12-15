@@ -207,6 +207,17 @@ func TestScheduleResultKeepsManualStart(t *testing.T) {
 	if ok, err := s.EndSellSchedule(ctx, id, ScheduleStarting, 0, "", now); err != nil || !ok {
 		t.Fatalf("claim %v %v", ok, err)
 	}
+	// An earlier attempt left a retry message; starting must clear it.
+	if err := s.RetrySellSchedule(ctx, id, now, "WhatsApp is disconnected"); err != nil {
+		t.Fatal(err)
+	}
+	sc, err := s.GetSellSchedule(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.ClaimSellSchedule(ctx, id, sc.Revision, now); err != nil || !ok {
+		t.Fatalf("reclaim %v %v", ok, err)
+	}
 	task, err := s.CreateSellTask(ctx, SellTask{Date: "2026-11-16", Meal: "lunch", UserID: 7, MinPaise: 3000, MaxPaise: 6000, CreatedAt: now, EndsAt: now.Add(time.Hour)})
 	if err != nil {
 		t.Fatal(err)
@@ -214,7 +225,7 @@ func TestScheduleResultKeepsManualStart(t *testing.T) {
 	if err := s.SetSellScheduleResult(ctx, id, ScheduleFailed, 0, "sell tasks are turned off in settings"); err != nil {
 		t.Fatal(err)
 	}
-	if sc, err := s.GetSellSchedule(ctx, id); err != nil || sc.State != ScheduleStarted || sc.TaskID != task {
+	if sc, err := s.GetSellSchedule(ctx, id); err != nil || sc.State != ScheduleStarted || sc.TaskID != task || sc.Detail != "" {
 		t.Fatalf("late result overwrote the manual start: %+v %v", sc, err)
 	}
 }

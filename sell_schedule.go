@@ -439,7 +439,9 @@ func (m *sellManager) fire(id int64) {
 // unregistered meals and the portal says the meal is not registered. A
 // schedule can fail before it reaches the portal check (meal over, sell
 // tasks off, WhatsApp down), and over a semester break that would alert for
-// every planned meal even though there was nothing to sell.
+// every planned meal even though there was nothing to sell. It also returns
+// true when the run is stopping, after putting the schedule back to waiting.
+// On false the caller records the failure.
 func (m *sellManager) skipUnregistered(ctx context.Context, sc store.SellSchedule, why string) bool {
 	if !sc.IgnoreUnregistered || m.portalFor == nil || (store.IsExtraSlot(sc.Meal) && sc.Extra == "") {
 		return false
@@ -449,11 +451,11 @@ func (m *sellManager) skipUnregistered(ctx context.Context, sc store.SellSchedul
 	p, err := m.portalFor(checkCtx, sc.UserID)
 	if err == nil {
 		if sc.Extra != "" {
-			ep, ok := p.(extraSalePortal)
-			if !ok {
-				return false
+			if ep, ok := p.(extraSalePortal); ok {
+				_, _, err = ep.RequireExtra(checkCtx, sc.Date, baseMeal(sc.Meal), sc.Extra, 1)
+			} else {
+				err = errors.New("portal does not support extra registrations")
 			}
-			_, _, err = ep.RequireExtra(checkCtx, sc.Date, baseMeal(sc.Meal), sc.Extra, 1)
 		} else {
 			_, err = p.RequireRegistration(checkCtx, sc.Date, sc.Meal)
 		}
