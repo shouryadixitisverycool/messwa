@@ -77,7 +77,7 @@ docker compose run --rm messwa groups --user NAME
 docker compose up -d
 ```
 
-Open the dashboard at `http://127.0.0.1:8767` and sign in. Other students can sign up on the login page, link their own WhatsApp during the welcome chat, and wait for you to approve them on the Account page or with `messwa user approve NAME`. Admins can adjust meal times, messes, and sold rules later on App settings.
+Open the dashboard at `http://127.0.0.1:8767` and sign in. Other students can sign up on the login page, link their own WhatsApp during the welcome chat, and wait for you to approve them on the Account page or with `messwa user approve NAME`. If a member forgets their password, an admin can reset it on the Account page. Admins can adjust meal times, messes, and sold rules later on App settings.
 
 Environment variables you can put in `.env`:
 

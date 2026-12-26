@@ -5,6 +5,7 @@ package accounts
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"os"
@@ -103,7 +104,7 @@ type Session struct {
 
 const (
 	sessionTTL    = 30 * 24 * time.Hour
-	minPassword   = 1
+	minPassword   = 8
 	maxPassword   = 256
 	tokenPrefix   = "mwa_"
 	failLimit     = 5
@@ -116,7 +117,7 @@ var (
 	ErrBadLogin    = errors.New("wrong name or password")
 	ErrLocked      = errors.New("too many failed sign-ins; wait a minute")
 	ErrNoSecret    = errors.New("set " + SecretEnv + " (openssl rand -hex 32) to store mess API keys")
-	ErrBadPassword = fmt.Errorf("passwords can't be empty or longer than %d characters", maxPassword)
+	ErrBadPassword = fmt.Errorf("use a password of %d to %d characters", minPassword, maxPassword)
 	ErrSignUpLimit = errors.New("too many sign-ups from here; try again in an hour")
 	validName      = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._ -]{0,31}$`)
 )
@@ -248,14 +249,14 @@ func (a *Accounts) Add(ctx context.Context, name, password string, role Role) (*
 }
 
 const (
-	signUpLimit  = 5
+	signUpLimit  = 30 // a whole hostel can share one campus address
 	signUpWindow = time.Hour
 )
 
 // SignUp creates a pending member from the sign-up page. They can sign in
 // and set up their account, but use nothing else until an admin approves
-// them. from identifies the client (its IP), which gets five sign-ups an
-// hour.
+// them. from identifies the client (its IP), which gets signUpLimit
+// sign-ups an hour.
 func (a *Accounts) SignUp(ctx context.Context, name, password, from string) (*User, error) {
 	now := a.now()
 	a.mu.Lock()
@@ -546,6 +547,17 @@ func (a *Accounts) ChangePassword(ctx context.Context, id int64, old, new, keep 
 // every session of that user.
 func (a *Accounts) SetPassword(ctx context.Context, id int64, pw string) error {
 	return a.setPassword(ctx, id, pw, nil)
+}
+
+// ResetPassword gives a member who forgot theirs a random password and
+// returns it. It refuses admins, so one admin can't take over another;
+// they use the CLI on the server.
+func (a *Accounts) ResetPassword(ctx context.Context, u *User) (string, error) {
+	if u.Role != Member {
+		return "", errors.New("admin passwords can only be reset on the server")
+	}
+	pw := strings.ToLower(rand.Text()[:12])
+	return pw, a.SetPassword(ctx, u.ID, pw)
 }
 
 func (a *Accounts) setPassword(ctx context.Context, id int64, pw string, keep []byte) error {

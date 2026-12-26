@@ -13,6 +13,7 @@ function check() {
   if (!name) return ['name', 'Pick a name.'];
   if (!/^[A-Za-z0-9][A-Za-z0-9._ -]{0,31}$/.test(name)) return ['name', 'Names use letters, digits, spaces, dots, dashes or underscores, and start with a letter or digit.'];
   if (!$('password').value) return ['password', 'Pick a password.'];
+  if ([...$('password').value].length < 8) return ['password', 'Use at least 8 characters.'];
   if ($('password').value !== $('again').value) return ['again', "The passwords don't match."];
   return ['', ''];
 }

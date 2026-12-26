@@ -119,7 +119,7 @@ func TestPushAuthAndCSRF(t *testing.T) {
 	// Unapproved (pending) account gets 403.
 	jar, _ := cookiejar.New(nil)
 	pending := &testClient{Client: &http.Client{Jar: jar}, d: d}
-	res := pending.send(t, "POST", "/api/signup", map[string]string{"name": "pendinguser", "password": "pw"})
+	res := pending.send(t, "POST", "/api/signup", map[string]string{"name": "pendinguser", "password": "password"})
 	var me struct{ CSRF string }
 	json.NewDecoder(res.Body).Decode(&me)
 	res.Body.Close()

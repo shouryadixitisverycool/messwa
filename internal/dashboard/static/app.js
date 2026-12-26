@@ -1,6 +1,6 @@
 'use strict';
 
-// Mess Auction House. Everything people wrote in the groups is untrusted, so
+// messwa. Everything people wrote in the groups is untrusted, so
 // it only ever reaches the page through textContent.
 //
 // It runs on two pages. On buy.html it draws the market board (#chest),
@@ -631,7 +631,7 @@ function renderControls() {
     help.setAttribute('aria-expanded', String(!$('hint').hidden));
     help.addEventListener('click', () => toggleKeys());
     tip(help, () => [
-      [{ t: 'Mess Auction House', c: 'nm c6' }],
+      [{ t: 'messwa', c: 'nm c6' }],
       [{ t: 'Merged from your 4 mess groups.', c: 'c8' }],
       0,
       [{ t: '1-5 ', c: 'ce' }, { t: 'switch mess', c: 'c7' }],

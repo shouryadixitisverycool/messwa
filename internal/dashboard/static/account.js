@@ -6,6 +6,7 @@ $('keyIcon').append(svgEl(icon('ingot')));
 $('tokIcon').append(svgEl(icon('coin')));
 $('pwIcon').append(svgEl(icon('check')));
 $('suIcon').append(svgEl(icon('paper')));
+$('rsIcon').append(svgEl(icon('check')));
 
 const when = (iso) => {
   const t = new Date(iso);
@@ -27,6 +28,7 @@ async function paintMe() {
   $('key').placeholder = m.mess_key_set ? 'Paste a new key to replace it' : 'Paste your mess API key';
   $('keyClear').hidden = !m.mess_key_set;
   $('scopeAdminOpt').hidden = m.role !== 'admin';
+  $('resetBox').hidden = m.role !== 'admin';
 }
 
 async function refreshMe() {
@@ -161,6 +163,23 @@ async function loadSignups() {
     body.append(tr);
   }
 }
+
+$('rsForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  showErr('rsErr');
+  $('rsFresh').hidden = true;
+  const name = $('rsName').value.trim();
+  if (!name) return;
+  if (!confirm(`Reset the password for ${name}? Their old one stops working right away.`)) return;
+  $('rsGo').disabled = true;
+  try {
+    const d = await send('POST', `api/users/${encodeURIComponent(name)}/reset-password`);
+    $('rsMsg').textContent = `Send this to ${d.name}. It's shown once, and they can change it on their Account page.`;
+    $('rsPw').textContent = d.password;
+    $('rsFresh').hidden = false;
+    $('rsName').value = '';
+  } catch (x) { showErr('rsErr', x); } finally { $('rsGo').disabled = false; }
+});
 
 $('pwForm').addEventListener('submit', async (e) => {
   e.preventDefault();
