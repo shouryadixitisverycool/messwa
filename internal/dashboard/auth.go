@@ -476,6 +476,20 @@ func authRoutes(mux *http.ServeMux, acc *accounts.Accounts, srv *mcpserver.Serve
 		w.WriteHeader(http.StatusNoContent)
 	}))
 
+	mux.Handle("POST /api/users/{name}/reset-password", admin(func(w http.ResponseWriter, r *http.Request) {
+		u, err := acc.ByName(r.Context(), r.PathValue("name"))
+		if err != nil {
+			jsonError(w, err.Error(), http.StatusNotFound)
+			return
+		}
+		pw, err := acc.ResetPassword(r.Context(), u)
+		if err != nil {
+			jsonError(w, err.Error(), http.StatusConflict)
+			return
+		}
+		writeJSON(w, r, map[string]string{"name": u.Name, "password": pw})
+	}))
+
 	mux.Handle("GET /api/mcp-tokens", member(func(w http.ResponseWriter, r *http.Request) {
 		ts, err := acc.Tokens(r.Context(), accounts.UserFrom(r.Context()).ID)
 		if err != nil {

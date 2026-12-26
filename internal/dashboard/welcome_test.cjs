@@ -51,7 +51,7 @@ test('without a secret key the chat warns and moves on to WhatsApp', () => {
 
 test('the WhatsApp step asks for a number first, with a QR on request', () => {
   let p = chatPlan(state({ keySet: true }));
-  assert.deepEqual(keys(p).slice(-2), ['wa-q', 'wa-phone-q']);
+  assert.deepEqual(keys(p).slice(-3), ['wa-q', 'wa-risk', 'wa-phone-q']);
   assert.deepEqual(asks(p), ['phone', 'qr']);
 
   p = chatPlan(state({ keySet: true, phone: '+91 90000 00000', wa: { linked: false, pairing: true, code: 'ABCD1234' } }));
@@ -60,7 +60,7 @@ test('the WhatsApp step asks for a number first, with a QR on request', () => {
   assert.deepEqual(asks(p), ['phone', 'qr']);
 
   p = chatPlan(state({ keySet: true, qrMode: true }));
-  assert.deepEqual(keys(p).slice(-3), ['wa-q', 'wa-mode', 'wa-qr']);
+  assert.deepEqual(keys(p).slice(-4), ['wa-q', 'wa-risk', 'wa-mode', 'wa-qr']);
   assert.equal(p.items.at(-1).qr, 'data:x');
   assert.deepEqual(asks(p), ['phone']);
 });

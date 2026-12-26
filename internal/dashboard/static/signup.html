@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0b0d12">
-<title>Sign up · Mess Auction House</title>
+<title>Sign up · messwa</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -25,13 +25,13 @@
     <div class="brand">
       <span class="logo" id="logo"></span>
       <div>
-        <h1>Mess Auction House</h1>
+        <h1>messwa</h1>
         <p class="sub">Make a messwa account</p>
       </div>
     </div>
   </header>
 
-  <p class="notice">An admin has to approve new accounts before you can use the auction house.</p>
+  <p class="notice">An admin has to approve new accounts before you can use messwa.</p>
 
   <section class="chest" aria-label="Sign up">
     <div class="chest-head">
@@ -40,7 +40,7 @@
     </div>
     <form class="form" id="form" autocomplete="on" novalidate>
       <label>Name<input id="name" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32"></label>
-      <label>Password<input id="password" type="password" autocomplete="new-password"></label>
+      <label>Password<input id="password" type="password" autocomplete="new-password" placeholder="At least 8 characters"></label>
       <label>Password again<input id="again" type="password" autocomplete="new-password"></label>
       <p class="err" id="err" role="alert" hidden></p>
       <div class="actions"><button class="btn primary" type="submit" id="go">Create account</button><a class="btn" href="login.html">Sign in</a></div>

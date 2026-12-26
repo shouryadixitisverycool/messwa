@@ -530,7 +530,7 @@ func TestAccountEvents(t *testing.T) {
 	signUp := func(name string) *testClient {
 		jar, _ := cookiejar.New(nil)
 		c := &testClient{Client: &http.Client{Jar: jar}, d: d}
-		res := c.send(t, "POST", "/api/signup", map[string]string{"name": name, "password": "pw"})
+		res := c.send(t, "POST", "/api/signup", map[string]string{"name": name, "password": "password"})
 		var me struct{ CSRF string }
 		json.NewDecoder(res.Body).Decode(&me)
 		res.Body.Close()
@@ -576,6 +576,44 @@ func TestAccountEvents(t *testing.T) {
 	expect(ashaEvents, "asha, on approval")
 	expect(adminEvents, "admin, on approval")
 	quiet(raviEvents, "ravi")
+}
+
+func TestResetPassword(t *testing.T) {
+	cfg := config.Default()
+	st := newTestStore(t)
+	d := startDashboard(t, cfg, st, mcpserver.New(cfg, st, nil), NewHub())
+	admin, member := d.as(t, accounts.Admin), d.as(t, accounts.Member)
+	path := func(u *accounts.User) string { return "/api/users/" + url.PathEscape(u.Name) + "/reset-password" }
+	want := func(c *testClient, p string, code int) *http.Response {
+		t.Helper()
+		res := c.send(t, "POST", p, nil)
+		t.Cleanup(func() { res.Body.Close() })
+		if res.StatusCode != code {
+			t.Fatalf("POST %s = %d, want %d", p, res.StatusCode, code)
+		}
+		return res
+	}
+	want(member, path(member.user), http.StatusForbidden)
+	want(admin, path(admin.user), http.StatusConflict)
+	want(admin, "/api/users/nobody/reset-password", http.StatusNotFound)
+
+	var out struct{ Name, Password string }
+	json.NewDecoder(want(admin, path(member.user), http.StatusOK).Body).Decode(&out)
+	if out.Name != member.user.Name || len(out.Password) < 12 {
+		t.Fatalf("reset answered %+v", out)
+	}
+	res := member.send(t, "POST", "/api/password", map[string]string{"current": out.Password, "new": "a new password"})
+	res.Body.Close()
+	if res.StatusCode != http.StatusUnauthorized {
+		t.Errorf("old session after a reset: %d", res.StatusCode)
+	}
+	ctx := context.Background()
+	if _, _, err := d.acc.Login(ctx, out.Name, "test password", "x"); err == nil {
+		t.Error("old password still works")
+	}
+	if _, _, err := d.acc.Login(ctx, out.Name, out.Password, "x"); err != nil {
+		t.Errorf("temporary password: %v", err)
+	}
 }
 
 func TestTours(t *testing.T) {

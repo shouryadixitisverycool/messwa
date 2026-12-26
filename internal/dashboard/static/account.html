@@ -43,6 +43,25 @@
     </div>
   </section>
 
+  <section class="chest" id="resetBox" aria-label="Reset a password" hidden>
+    <div class="chest-head">
+      <span class="head-icon" id="rsIcon"></span>
+      <span class="head-name">Reset a password</span>
+    </div>
+    <div class="form">
+      <p class="note">For a member who forgot theirs. It signs them out everywhere and gives you a temporary password to send them.</p>
+      <form id="rsForm" class="row">
+        <label class="grow">Their name<input id="rsName" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32" required></label>
+        <button class="btn primary" type="submit" id="rsGo">Reset password</button>
+      </form>
+      <div class="fresh" id="rsFresh" role="status" hidden>
+        <p id="rsMsg"></p>
+        <code id="rsPw"></code>
+      </div>
+      <p class="err" id="rsErr" role="alert" hidden></p>
+    </div>
+  </section>
+
   <section class="chest" aria-label="WhatsApp">
     <div class="chest-head">
       <span class="head-icon" id="waIcon"></span>
@@ -64,7 +83,7 @@
       <span class="head-meta" id="keyMeta"></span>
     </div>
     <div class="form">
-      <p class="note">messwa uses it to read your own registrations and QR. It's stored encrypted and never shown again.</p>
+      <p class="note">messwa uses it to read your own registrations and QR. It's stored encrypted and never shown again. Make one in the mess portal under Settings › Auth Keys.</p>
       <p class="notice" id="noSecret" hidden>The server has no <code>MESSWA_SECRET_KEY</code>, so it can't store keys yet. Ask the admin to set it.</p>
       <form id="keyForm" class="row">
         <label class="grow">New key<input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your mess API key" required></label>

@@ -103,7 +103,7 @@ func TestNamesWithSpaces(t *testing.T) {
 func TestLoginAndSessions(t *testing.T) {
 	ctx := context.Background()
 	a := open(t, secret)
-	if _, err := a.Add(ctx, "asha", "", Member); err == nil {
+	if _, err := a.Add(ctx, "asha", "7 chars", Member); err == nil {
 		t.Error("short password accepted")
 	}
 	if _, err := a.Add(ctx, "bad name!", "long enough pw", Member); err == nil {
@@ -368,11 +368,15 @@ func TestSignUp(t *testing.T) {
 		t.Error("pending admin counts as admin")
 	}
 
-	for i := 0; i < 3; i++ {
-		a.SignUp(ctx, "x"+string(rune('a'+i)), "some password", "10.0.0.1")
+	// asha and ravi already used two. A refused password counts too, and
+	// skips the slow hash.
+	for i := 2; i < signUpLimit; i++ {
+		if _, err := a.SignUp(ctx, "x", "short", "10.0.0.1"); !errors.Is(err, ErrBadPassword) {
+			t.Fatalf("sign-up %d: %v", i+1, err)
+		}
 	}
 	if _, err := a.SignUp(ctx, "toomany", "some password", "10.0.0.1"); !errors.Is(err, ErrSignUpLimit) {
-		t.Errorf("sixth sign-up from one address: %v", err)
+		t.Errorf("sign-up past the limit: %v", err)
 	}
 	if _, err := a.SignUp(ctx, "elsewhere", "some password", "10.0.0.2"); err != nil {
 		t.Errorf("other address: %v", err)

@@ -67,7 +67,7 @@ function chatPlan(s) {
   if (!s.canStoreKeys && !s.keySet) {
     bot('key-nosecret', 'The server has no `MESSWA_SECRET_KEY`, so I can\'t store keys yet. Ask an admin to set it.', { tone: 'warn' });
   } else if (!s.keySet || s.edit === 'key') {
-    bot('key-net', 'I check it with the mess portal, so be on the IIIT network.', { tone: 'dim' });
+    bot('key-net', 'Make one in the mess portal under Settings › Auth Keys. I check it there, so be on the IIIT network.', { tone: 'dim' });
     err('key');
     return done('key', { input: 'key', chips: s.keySet ? [KEEP] : [] });
   } else {
@@ -84,6 +84,7 @@ function chatPlan(s) {
     return done('wa', null);
   }
   if (!s.wa.linked) {
+    bot('wa-risk', 'WhatsApp\'s terms don\'t allow automated messages, so it could restrict or ban your number. Link it only if you\'re OK with that.', { tone: 'warn' });
     // A code is the default: it works when the phone with WhatsApp is the
     // one reading this page, where a QR can't be scanned.
     if (s.qrMode) {
@@ -182,7 +183,7 @@ function chatPlan(s) {
   if (asked) {
     me('ask-a', 'Ask the admins');
     if (s.status === 'active') {
-      bot('in', 'You\'re in. Opening the auction house…', { tone: 'ok' });
+      bot('in', 'You\'re in. Opening messwa…', { tone: 'ok' });
       return done('in', null);
     }
     bot('ask-wait', 'Sent. I\'ll take you in as soon as one says yes.', { waiting: true });
