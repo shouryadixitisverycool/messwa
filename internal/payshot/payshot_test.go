@@ -26,18 +26,18 @@ func TestParsePaise(t *testing.T) {
 }
 
 func TestPayeeMatches(t *testing.T) {
-	const upi = "9599119322@upi"
+	const upi = "9876543210@upi"
 	for shown, want := range map[string]bool{
-		"••••••9322@upi":  true, // PhonePe "Paid to"
-		"XXXXXX9322@upi":  true, // PhonePe "Sent to"
-		"9599119322@UPI":  true,
+		"••••••3210@upi":  true, // PhonePe "Paid to"
+		"XXXXXX3210@upi":  true, // PhonePe "Sent to"
+		"9876543210@UPI":  true,
 		"••••••1234@upi":  false,
-		"••••••9322@ybl":  false, // same digits, other handle
-		"••••••322@upi":   false, // too few visible to trust
-		"9322":            false,
+		"••••••3210@ybl":  false, // same digits, other handle
+		"••••••210@upi":   false, // too few visible to trust
+		"3210":            false,
 		"":                false,
-		"someone9322@upi": false,
-		"19322@upi":       false, // unmasked, so it must be the whole ID
+		"someone3210@upi": false,
+		"13210@upi":       false, // unmasked, so it must be the whole ID
 	} {
 		if got := PayeeMatches(shown, upi); got != want {
 			t.Errorf("PayeeMatches(%q) = %v, want %v", shown, got, want)
@@ -71,7 +71,7 @@ func fakeGemini(t *testing.T, answers map[string]any) (*httptest.Server, *[]stri
 	return srv, &calls
 }
 
-const rs3 = `{"is_payment_receipt":true,"status":"success","amount":"3","payee_name":"S","payee_upi":"••••••9322@upi","utr":"2772 9858 1603","transaction_id":"T1","paid_at":"07:39 pm","app":"PhonePe"}`
+const rs3 = `{"is_payment_receipt":true,"status":"success","amount":"3","payee_name":"S","payee_upi":"••••••3210@upi","utr":"2772 9858 1603","transaction_id":"T1","paid_at":"07:39 pm","app":"PhonePe"}`
 
 func TestReadFallsBackWhenBusy(t *testing.T) {
 	srv, calls := fakeGemini(t, map[string]any{"busy": http.StatusServiceUnavailable, "limited": http.StatusTooManyRequests, "good": rs3})
@@ -126,20 +126,20 @@ func TestNameMatches(t *testing.T) {
 // TestPaidTo covers the eval set's payees: the name decides, the UPI ID
 // alone also passes, and no name set skips the check.
 func TestPaidTo(t *testing.T) {
-	const upi, name = "9599119322@upi", "Shourya Dixit"
+	const upi, name = "9876543210@upi", "Shourya Dixit"
 	for _, c := range []struct {
 		rc        Receipt
 		name      string
 		want      bool
 		situation string
 	}{
-		{Receipt{PayeeName: "SHOURYA DIXIT", PayeeUPI: "shouryadixitisverycool@okhdfcbank"}, name, true, "other UPI ID, right name"},
+		{Receipt{PayeeName: "SHOURYA DIXIT", PayeeUPI: "otherid@okhdfcbank"}, name, true, "other UPI ID, right name"},
 		{Receipt{PayeeName: "SHOURYA DIXIT"}, name, true, "name only"},
-		{Receipt{PayeeName: "SHOURYA DIXIT", PayeeUPI: "959919322@upi"}, name, true, "misread UPI ID, right name"},
-		{Receipt{PayeeUPI: "XXXXXX9322@upi"}, name, true, "your UPI ID, no name"},
+		{Receipt{PayeeName: "SHOURYA DIXIT", PayeeUPI: "987643210@upi"}, name, true, "misread UPI ID, right name"},
+		{Receipt{PayeeUPI: "XXXXXX3210@upi"}, name, true, "your UPI ID, no name"},
 		{Receipt{PayeeName: "Someone Else", PayeeUPI: "someone@ybl"}, name, false, "someone else"},
-		{Receipt{PayeeName: "Someone Else", PayeeUPI: "XXXXXX9322@upi"}, name, false, "someone else, masked ID ending like yours"},
-		{Receipt{PayeeName: "S Dixit", PayeeUPI: "9599119322@upi"}, name, true, "shortened name, your whole UPI ID"},
+		{Receipt{PayeeName: "Someone Else", PayeeUPI: "XXXXXX3210@upi"}, name, false, "someone else, masked ID ending like yours"},
+		{Receipt{PayeeName: "S Dixit", PayeeUPI: "9876543210@upi"}, name, true, "shortened name, your whole UPI ID"},
 		{Receipt{PayeeName: "Someone Else"}, "", true, "no name set"},
 	} {
 		if got := PaidTo(c.rc, upi, c.name); got != c.want {
