@@ -263,7 +263,7 @@ func TestScreenshotNotAPayment(t *testing.T) {
 func TestScreenshotNameOrOtherUPI(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		other := paidShot(35, "SHOURYA DIXIT", "4")
-		other.PayeeUPI = "••••cool@okhdfcbank"
+		other.PayeeUPI = "••••erid@okhdfcbank"
 		f, _ := screenshotFixture(t, map[string]payshot.Receipt{"other": other}, nil)
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()

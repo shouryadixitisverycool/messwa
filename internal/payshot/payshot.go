@@ -48,7 +48,7 @@ type Receipt struct {
 	AmountPaise int64  `json:"-"`
 	PayeeName   string `json:"payee_name"`
 	// PayeeUPI is the payee's UPI ID as shown, often masked
-	// ("••••••9322@upi").
+	// ("••••••3210@upi").
 	PayeeUPI string `json:"payee_upi"`
 	// UTR is the 12-digit bank reference (UPI Ref No / UTR).
 	UTR string `json:"utr"`
@@ -265,7 +265,7 @@ func digitsOnly(s string) string {
 }
 
 // PayeeMatches reports whether shown, a UPI ID as a payment app prints it,
-// can be upi. Apps mask the front ("••••••9322@upi", "XXXXXX9322@upi"),
+// can be upi. Apps mask the front ("••••••3210@upi", "XXXXXX3210@upi"),
 // so the handle after @ must match and the visible characters before it
 // must end upi's name. At least 4 must be visible.
 func PayeeMatches(shown, upi string) bool {
