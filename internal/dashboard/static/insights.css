@@ -12,7 +12,7 @@
 #collectBar .earned { background: linear-gradient(180deg, #ffe08a 0, var(--gold) 35%, #c98a00 100%); }
 #collectBar::after { background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--days, 28) - 2px), rgba(0, 0, 0, .75) calc(100% / var(--days, 28) - 2px) calc(100% / var(--days, 28))); }
 .kpis.six { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 4px; }
-.kpis.six .kpi { padding: 10px 12px; border-radius: 12px; background: var(--slot); border: 1px solid #1e2431; container-type: inline-size; }
+.kpis.six .kpi { padding: 10px 12px; border-radius: var(--r-sm); background: var(--slot); border: 1px solid #1e2431; container-type: inline-size; }
 .kpis.six .kpi b { font-size: 16px; }
 .kpis.six .kpi em { display: block; margin-top: 4px; font-size: 11px; font-style: normal; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 

@@ -122,12 +122,12 @@
 
 .live-chat {
   display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain;
-  padding: var(--sp-3); border-radius: var(--r-md); background: var(--calm-bg); border: 1px solid var(--calm-line);
+  padding: var(--sp-3); border-radius: var(--r-sm); background: var(--calm-bg); border: 1px solid var(--calm-line);
 }
 .live-chat-note { margin: 0; font-size: var(--t-sm); color: var(--calm-dim); text-align: center; }
 .live-chat-note.bad { color: var(--calm-bad); }
 .live-msg {
-  max-width: 80%; display: flex; flex-direction: column; gap: 2px; padding: 7px 10px; border-radius: 12px;
+  max-width: 80%; display: flex; flex-direction: column; gap: 2px; padding: 7px 10px; border-radius: var(--r-sm);
   font-size: 14px; line-height: 1.35; color: var(--calm-text); overflow-wrap: anywhere;
 }
 .live-msg.them { align-self: flex-start; background: var(--calm-2); border-bottom-left-radius: 4px; }
@@ -139,7 +139,7 @@
 .live-msg small { font-size: var(--t-xs); color: var(--calm-muted); }
 .live-text { white-space: pre-wrap; }
 .live-text.dim { color: var(--calm-dim); font-style: italic; }
-.live-msg img { max-width: 220px; width: 100%; border-radius: var(--r-sm); }
+.live-msg img { max-width: 220px; width: 100%; border-radius: 6px; }
 .live-file { font-size: var(--t-sm); color: var(--calm-accent); }
 .live-msg time { align-self: flex-end; font-size: 11px; color: var(--calm-dim); font-variant-numeric: tabular-nums; }
 

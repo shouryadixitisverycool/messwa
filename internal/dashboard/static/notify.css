@@ -23,14 +23,14 @@
   35%, 75% { transform: translateX(3px) rotate(1.2deg); }
 }
 .ntf-screen {
-  position: relative; height: 100%; padding: 30px 7px 0; border-radius: 19px 19px 0 0; overflow: hidden;
+  position: relative; height: 100%; padding: 30px 7px 0; border-radius: 17px 17px 0 0; overflow: hidden;
   display: flex; flex-direction: column; gap: 6px;
   background: radial-gradient(120% 80% at 20% 0%, #2a2140 0%, transparent 60%), radial-gradient(120% 90% at 100% 30%, #13324a 0%, transparent 60%), #0e1118;
 }
 .ntf-clock { text-align: center; font: 600 30px/1 var(--sans); letter-spacing: -1px; color: #f3f5fa; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
 
 .ntf-n {
-  display: flex; gap: 7px; padding: 7px 8px; border-radius: 11px;
+  display: flex; gap: 7px; padding: 7px 8px; border-radius: 10px;
   background: rgba(36, 42, 56, .78); backdrop-filter: blur(6px);
   box-shadow: 0 4px 10px -6px #000; transition: opacity .25s, filter .25s, transform .25s;
 }
@@ -51,10 +51,10 @@ img.ntf-app { padding: 2px; background: #1b1405; }
 
 /* The channels. */
 .ntf-chans { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.ntf-chan { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 12px; background: var(--slot); border: 1px solid var(--line); }
+.ntf-chan { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: var(--r-sm); background: var(--slot); border: 1px solid var(--line); }
 .ntf-chan .lbl { flex: 1; min-width: 0; font-weight: 600; }
 .ntf-chan .lbl small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 400; color: var(--muted); }
-.ntf-ic { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: #10141c; color: var(--gold); }
+.ntf-ic { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 6px; background: #10141c; color: var(--gold); }
 .ntf-ic svg { width: 17px; height: 17px; }
 .ntf-ic.wa { color: var(--wa); }
 .ntf-chan[data-state="blocked"] small { color: #ff8b7d; }
