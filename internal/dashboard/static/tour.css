@@ -38,7 +38,9 @@
   display: grid; place-items: center; width: 28px; height: 28px; margin: -4px -4px -4px 0; padding: 0;
   border: 0; border-radius: 50%; background: none; color: var(--calm-muted); cursor: pointer; font-size: 14px;
 }
-.tour-x:hover { background: var(--calm-2); color: var(--calm-text); }
+@media (hover: hover) {
+  .tour-x:hover { background: var(--calm-2); color: var(--calm-text); }
+}
 .tour-title { margin: 0 0 var(--sp-1); font: var(--w-bold) var(--t-md)/var(--lh-tight) var(--sans); color: var(--calm-text); }
 .tour-body { margin: 0; color: var(--calm-muted); }
 
@@ -53,7 +55,9 @@
   content: ""; position: absolute; left: 8px; top: 11px; width: 6px; height: 6px; border-radius: 3px;
   background: var(--calm-line-2); transition: width var(--dur-2) var(--ease-out), background var(--dur-2) var(--ease-out);
 }
-.tour-dot:hover::after { background: var(--calm-muted); }
+@media (hover: hover) {
+  .tour-dot:hover::after { background: var(--calm-muted); }
+}
 .tour-dot.on { width: 28px; }
 .tour-dot.on::after { width: 12px; background: var(--calm-accent); }
 .tour-foot[hidden], .tour-back[hidden] { display: none; }

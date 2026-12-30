@@ -259,6 +259,7 @@ function fixCardClick(e, c, go, action, opts = {}) {
   }
   if (typeof e.button === 'number' && e.button !== 0) return false;
   if (c.classList && c.classList.contains('leaving')) return false;
+  if (c._panel) return false;
   if (e.target && typeof e.target.closest === 'function' && e.target.closest(FIX_INTERACTIVE)) return false;
   const getSelection = opts.getSelection || (typeof window !== 'undefined' && window.getSelection ? () => window.getSelection() : null);
   const sel = getSelection ? getSelection() : null;

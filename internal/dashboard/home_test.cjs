@@ -243,8 +243,17 @@ test('fixCardClick opens primary action and respects inner controls, selection, 
   assert.equal(H.fixCardClick({ button: 0, target: makeTarget(null) }, c1, gHref, hrefAct, { getSelection: () => '' }), true);
   assert.equal(gHref.clicks, 1);
 
-  // Leaving card or disabled primary button is ignored.
+  // Leaving card, open relink panel, or disabled primary button is ignored.
   assert.equal(H.fixCardClick({ button: 0, target: makeTarget(null) }, makeCard(true), g1, saleAct, { getSelection: () => '' }), false);
+  const cRelink = makeCard();
+  const gRelink = makeGo();
+  const relinkAct = { kind: 'relink', label: 'Relink' };
+  cRelink._panel = {};
+  assert.equal(H.fixCardClick({ button: 0, target: makeTarget(null) }, cRelink, gRelink, relinkAct, { getSelection: () => '' }), false);
+  assert.equal(gRelink.clicks, 0);
+  cRelink._panel = null;
+  assert.equal(H.fixCardClick({ button: 0, target: makeTarget(null) }, cRelink, gRelink, relinkAct, { getSelection: () => '' }), true);
+  assert.equal(gRelink.clicks, 1);
   g1.disabled = true;
   assert.equal(H.fixCardClick({ button: 0, target: makeTarget(null) }, c1, g1, saleAct, { getSelection: () => '' }), false);
   assert.equal(g1.clicks, 2);

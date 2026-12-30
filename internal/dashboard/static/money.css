@@ -47,7 +47,9 @@
 }
 .jar-spark i.zero { background: var(--calm-line-2); opacity: 1; height: 3px; }
 .jar-spark i.mon { box-shadow: -2px 0 0 -1px var(--calm-line); }
-.jar-spark i:hover { opacity: 1; }
+@media (hover: hover) {
+  .jar-spark i:hover { opacity: 1; }
+}
 @keyframes spark-in { from { transform: scaleY(0); } }
 
 /* ---------- the Sunday recap ---------- */
@@ -60,7 +62,9 @@
   border: 1px solid var(--calm-line); background: transparent; color: var(--calm-muted);
   font-size: 18px; line-height: 1; cursor: pointer; transition: background var(--dur-1), color var(--dur-1);
 }
-.mnav:hover:not(:disabled) { background: var(--calm-2); color: var(--calm-text); }
+@media (hover: hover) {
+  .mnav:hover:not(:disabled) { background: var(--calm-2); color: var(--calm-text); }
+}
 .mnav:disabled { opacity: .35; cursor: default; }
 .mnav:focus-visible, .mpill:focus-visible, .rdot:focus-visible, .rhead:focus-visible, .lfilter button:focus-visible { outline: 2px solid var(--calm-accent); outline-offset: 2px; }
 
@@ -156,7 +160,9 @@ button.rhead { border: 0; padding: 0; cursor: pointer; font: inherit; color: inh
 .mpill > span:first-of-type { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .mpill svg { width: 15px; height: 15px; flex: none; color: var(--calm-muted); }
 button.mpill { cursor: pointer; }
-button.mpill:hover:not(:disabled) { background: var(--calm-2); border-color: var(--calm-line-2); }
+@media (hover: hover) {
+  button.mpill:hover:not(:disabled) { background: var(--calm-2); border-color: var(--calm-line-2); }
+}
 button.mpill:active:not(:disabled) { transform: scale(.97); }
 .mpill .dotsep { color: var(--calm-dim); }
 .mpill .st { font-size: var(--t-xs); }
@@ -167,7 +173,9 @@ button.mpill:active:not(:disabled) { transform: scale(.97); }
 .mpill.live .st { color: var(--calm-warn); }
 .mpill.mp-friend svg { color: var(--m); }
 .mpill.add { border-style: dashed; color: var(--calm-muted); background: transparent; }
-.mpill.add:hover { color: var(--calm-text); }
+@media (hover: hover) {
+  .mpill.add:hover { color: var(--calm-text); }
+}
 
 /* ---------- the week grid ---------- */
 
@@ -189,13 +197,20 @@ button.mpill:active:not(:disabled) { transform: scale(.97); }
 .money .lgrid .dh { align-self: start; }
 .money .dh span { font: var(--w-med) 11px var(--sans); color: var(--calm-warn); margin-top: 2px; }
 .money button.dh, .money button.mh { background: none; border: 0; padding: 0; cursor: pointer; border-radius: var(--r-sm); }
-.money button.dh:hover, .money button.mh:hover { background: var(--calm-2); }
+@media (hover: hover) {
+  .money button.dh:hover, .money button.mh:hover { background: var(--calm-2); }
+}
 
 .money .lgrid .slot { border-radius: var(--r-md); background: var(--calm-2); border-color: var(--calm-line); box-shadow: none; }
 .money .lgrid .slot.out { background: transparent; border-color: transparent; }
 .money .lgrid .slot:not(.cell):not(.out) { background: transparent; border: 1px solid var(--calm-line); opacity: .5; }
-.money .lgrid .item:hover, .money .lgrid .item:focus-visible, .money .lgrid .item.active {
+.money .lgrid .item:focus-visible, .money .lgrid .item.active {
   transform: translateY(-1px); background: var(--calm-2); box-shadow: 0 6px 16px rgba(0, 0, 0, .35); border-color: var(--calm-line-2);
+}
+@media (hover: hover) {
+  .money .lgrid .item:hover {
+    transform: translateY(-1px); background: var(--calm-2); box-shadow: 0 6px 16px rgba(0, 0, 0, .35); border-color: var(--calm-line-2);
+  }
 }
 .money .lgrid .item.active { box-shadow: 0 0 0 2px var(--calm-accent); }
 .money .lgrid .price { font: var(--w-bold) 17px var(--sans); text-shadow: none; color: var(--calm-warn); letter-spacing: -.01em; }
@@ -224,7 +239,9 @@ button.mpill:active:not(:disabled) { transform: scale(.97); }
 .money .lgrid .cell.picked { border: 2px solid var(--calm-warn); background: color-mix(in srgb, var(--calm-warn) 9%, var(--calm-2)); }
 .money .lgrid .cell.issue { border: 1px solid var(--calm-bad); box-shadow: 0 0 8px color-mix(in srgb, var(--calm-bad) 35%, transparent); }
 .money .cell.faded { opacity: .18; }
-.money .cell.faded:hover { opacity: .6; }
+@media (hover: hover) {
+  .money .cell.faded:hover { opacity: .6; }
+}
 
 .money .side-k { font: var(--w-med) var(--t-xs) var(--sans); color: var(--calm-dim); letter-spacing: 0; text-transform: none; }
 .money .panel {
@@ -242,7 +259,9 @@ button.mpill:active:not(:disabled) { transform: scale(.97); }
   color: var(--calm-muted); font: var(--w-reg) var(--t-xs) var(--sans); cursor: pointer;
   transition: background var(--dur-1), color var(--dur-1), border-color var(--dur-1);
 }
-.lf:hover { background: var(--calm-2); color: var(--calm-text); }
+@media (hover: hover) {
+  .lf:hover { background: var(--calm-2); color: var(--calm-text); }
+}
 .lf[aria-pressed="true"] { border-color: var(--calm-line-2); background: var(--calm-2); color: var(--calm-text); }
 .lf i { width: 12px; height: 12px; border-radius: 4px; border: 1px solid var(--calm-line-2); background: var(--calm-2); }
 .lf-sold i { background: color-mix(in srgb, var(--calm-warn) 35%, var(--calm-2)); border-color: color-mix(in srgb, var(--calm-warn) 50%, transparent); }

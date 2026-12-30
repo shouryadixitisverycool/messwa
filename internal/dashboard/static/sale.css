@@ -78,11 +78,13 @@
 
 .sb-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .sb-act { flex: 1 1 110px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px; border-radius: 9px; background: var(--slot); border: 1px solid var(--line); color: var(--text); text-decoration: none; cursor: pointer; font: inherit; }
+@media (hover: hover) {
+  .sb-act:hover { background: var(--slot-hi); }
+}
 .sb-act b { font: 700 12px/1 Pixel; }
 .sb-act span { font: 700 9px Pixel; letter-spacing: .3px; }
 .sb-act.chat { flex-basis: 100%; padding: 12px; background: var(--veg); border-color: var(--veg); color: #0b0d12; }
 @media (hover: hover) {
-  .sb-act:hover { background: var(--slot-hi); }
   .sb-act.chat:hover { background: color-mix(in srgb, var(--veg) 85%, #fff); }
 }
 .sb-act.grn { border-color: var(--veg); } .sb-act.grn b { color: var(--veg); }

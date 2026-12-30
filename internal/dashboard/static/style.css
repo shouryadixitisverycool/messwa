@@ -570,9 +570,11 @@ a.copy.linked { display: block; text-decoration: none; color: inherit; cursor: p
   background: var(--slot-hi); border: 1px solid var(--line);
   font-weight: 600; text-decoration: none; color: var(--text);
 }
-.btn.primary { background: linear-gradient(180deg, #ffd25e, #f2a91f); color: #241703; border-color: #ffd25e; box-shadow: 0 6px 20px rgba(255, 180, 40, .25); }
 @media (hover: hover) {
   .btn:hover { border-color: #3d4860; }
+}
+.btn.primary { background: linear-gradient(180deg, #ffd25e, #f2a91f); color: #241703; border-color: #ffd25e; box-shadow: 0 6px 20px rgba(255, 180, 40, .25); }
+@media (hover: hover) {
   .btn.primary:hover { filter: brightness(1.06); }
 }
 .btn.primary[aria-disabled="true"] { filter: grayscale(1); opacity: .5; pointer-events: none; }
@@ -839,12 +841,14 @@ a.copy.linked { display: block; text-decoration: none; color: inherit; cursor: p
   padding: 10px 14px; border-radius: 10px; background: var(--slot); border: 1px solid var(--line);
   color: var(--text); font: 700 9px Pixel; letter-spacing: .4px; cursor: pointer; text-decoration: none;
 }
-.sell-btn.gold { color: #141923; background: var(--gold); border-color: var(--gold); }
-.sell-btn.red { color: #ff6b5b; border-color: color-mix(in srgb, #ff6b5b 55%, transparent); }
 @media (hover: hover) {
   .sell-btn:hover { background: var(--slot-hi); }
+}
+.sell-btn.gold { color: #141923; background: var(--gold); border-color: var(--gold); }
+@media (hover: hover) {
   .sell-btn.gold:hover { filter: brightness(1.08); }
 }
+.sell-btn.red { color: #ff6b5b; border-color: color-mix(in srgb, #ff6b5b 55%, transparent); }
 .sell-btn:disabled { opacity: .45; cursor: default; filter: none; }
 
 .sell-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
