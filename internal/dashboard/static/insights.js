@@ -558,7 +558,9 @@ function renderBoards() {
     nm.style.setProperty('color', messColor(m));
     const mine = cells.filter((c) => c.mess === m);
     const n = sum(mine.map((c) => c.n)), s = sum(mine.map((c) => c.sold));
-    head.append(nm, el('span', '', `${n.toLocaleString('en-IN')} listed · ${pcs(s, n)} sold`));
+    const stats = el('span', 'board-stats');
+    stats.append(el('span', '', `${n.toLocaleString('en-IN')} listed`), el('span', '', `${pcs(s, n)} sold`));
+    head.append(nm, stats);
     const g = el('div', 'wgrid');
     g.append(el('div'));
     WD.forEach((d, i) => {
@@ -916,7 +918,7 @@ function renderGala() {
     return { n: off.length, sold: sold.length, ask: median(asks), wanted: rs.filter(isWanted).length };
   };
   const hr = el('tr');
-  for (const [h, n] of [['DINNER', 0], ['LISTED', 1], ['SOLD', 1], ['MEDIAN ASK', 1], ['VS NORMAL', 1], ['WANTED', 1]]) hr.append(el('th', n ? 'n' : '', h));
+  for (const [h, n] of [['DINNER', 0], ['LISTED', 1], ['SOLD', 1], ['RATE', 1], ['MEDIAN ASK', 1], ['VS NORMAL', 1], ['WANTED', 1]]) hr.append(el('th', n ? 'n' : '', h));
   t.append(hr);
   const line = (label, sub, st, cls) => {
     const tr = el('tr', cls);
@@ -925,10 +927,10 @@ function renderGala() {
     const rate = el('span', 'rate'), fill = el('i');
     fill.style.setProperty('width', `${pc(st.sold, st.n) || 0}%`);
     rate.append(fill);
-    const tdS = el('td', 'n');
-    tdS.append(rate, `${st.sold} · ${pcs(st.sold, st.n)}`);
+    const tdR = el('td', 'n');
+    tdR.append(rate, pcs(st.sold, st.n));
     const vs = st.ask != null && normalAsk ? `${(st.ask / normalAsk).toFixed(1)}×` : '-';
-    tr.append(td0, el('td', 'n', String(st.n)), tdS, el('td', 'n', st.ask == null ? '-' : rupees(st.ask)),
+    tr.append(td0, el('td', 'n', String(st.n)), el('td', 'n', String(st.sold)), tdR, el('td', 'n', st.ask == null ? '-' : rupees(st.ask)),
       el('td', 'n', cls ? '' : vs), el('td', 'n', String(st.wanted)));
     return tr;
   };
@@ -1063,7 +1065,7 @@ function renderSellers() {
   const t = $('sellers');
   t.replaceChildren();
   const hr = el('tr');
-  for (const [h, n] of [['SELLER', 0], ['LISTED', 1], ['SOLD', 1], ['USUAL SLOT', 0], ['ASK', 1], ['DAYS', 1]]) hr.append(el('th', n ? 'n' : '', h));
+  for (const [h, n] of [['SELLER', 0], ['LISTED', 1], ['SOLD', 1], ['RATE', 1], ['USUAL SLOT', 0], ['ASK', 1], ['DAYS', 1]]) hr.append(el('th', n ? 'n' : '', h));
   t.append(hr);
   for (const p of list.slice(0, 15)) {
     const who = D.sellers[p.i] || {};
@@ -1074,12 +1076,12 @@ function renderSellers() {
     const rate = el('span', 'rate'), fill = el('i');
     fill.style.setProperty('width', `${pc(p.s, p.n)}%`);
     rate.append(fill);
-    const tdS = el('td', 'n');
-    tdS.append(rate, `${p.s} · ${pcs(p.s, p.n)}`);
+    const tdR = el('td', 'n');
+    tdR.append(rate, pcs(p.s, p.n));
     const tdSlot = el('td'), sc = el('span', 'slot-cell');
     sc.append(svgEl(messIcon(p.slot.mess)), `${cap(p.slot.mess)} · ${WD[p.slot.wd]} ${p.slot.meal} ×${p.slot.n}`);
     tdSlot.append(sc);
-    tr.append(td0, el('td', 'n', String(p.n)), tdS, tdSlot, el('td', 'n', p.ask == null ? '-' : rupees(p.ask)), el('td', 'n', String(p.days)));
+    tr.append(td0, el('td', 'n', String(p.n)), el('td', 'n', String(p.s)), tdR, tdSlot, el('td', 'n', p.ask == null ? '-' : rupees(p.ask)), el('td', 'n', String(p.days)));
     tip(tr, () => {
       const by = new Map();
       for (const r of p.rows) by.set(r.mess, (by.get(r.mess) || 0) + 1);

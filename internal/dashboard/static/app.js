@@ -769,8 +769,14 @@ function renderStats() {
   const win = WINS.includes(S.win) ? S.win : 30;
   const all = stats(null, win);
   const meta = to.meta;
-  meta.textContent = `All messes: ${rate(all.msgs / win)} msgs/min · ${rate(all.sales / win)} sales/min · ${pctText(all.demand)} demand`;
-  meta.title = meta.textContent;
+  const items = [
+    'All messes:',
+    `${rate(all.msgs / win)} msgs/min`,
+    `${rate(all.sales / win)} sales/min`,
+    `${pctText(all.demand)} demand`,
+  ];
+  meta.replaceChildren(...items.map((t) => el('span', 'pulse-stat', t)));
+  meta.title = items.join(' ');
 
   to.wins.replaceChildren(...WINS.map((m) => {
     const b = el('button', 'win' + (m === win ? ' on' : ''), winLabel(m));
@@ -1000,12 +1006,12 @@ function openListing(l) {
   const h = el('h2', '', title(l));
   h.style.setProperty('color', messColor(l.mess));
   const w = window_(l.meal);
-  info.append(h, el('div', 'sub', `${cap(dayWord(l.meal_date))}${w ? `, ${hm(w.start)}-${hm(w.end)}` : ''} · ${priceText(l)}`));
+  info.append(h, el('div', 'sub', `${cap(dayWord(l.meal_date))}${w ? `, ${hm(w.start)}-${hm(w.end)}` : ''}`));
   const r = rarity(l);
   const pill = el('span', 'pill ' + (l.status === 'available' ? r.c : l.status === 'sold' ? doneColor(l) : 'c8'),
     l.status === 'available' ? r.rar : l.status === 'sold' ? doneWord(l).toUpperCase() : 'WITHDRAWN');
   info.append(pill);
-  head.append(info);
+  head.append(info, el('div', 'sheet-price' + (l.price == null ? ' text' : ''), priceText(l)));
   sheet.append(head);
 
   const facts = el('dl', 'facts');

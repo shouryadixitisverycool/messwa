@@ -123,6 +123,9 @@
 .lv-l1 .mn { font-size: 12px; white-space: nowrap; }
 .lv-l1 .ago { margin-left: auto; font-size: 11px; color: var(--dim); white-space: nowrap; }
 .lv-l2 { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lv-l2.lv-prices { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; white-space: normal; font-variant-numeric: tabular-nums; }
+.lv-l2.lv-prices .lv-mkt { text-align: right; white-space: nowrap; }
+.lv-l2.lv-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; white-space: normal; }
 .lv-l2 .pos { color: #ff9a8f; }
 .lv-l2 .neg { color: #80ff20; }
 .lv-l2 .eq { color: var(--dim); }

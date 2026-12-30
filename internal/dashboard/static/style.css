@@ -223,6 +223,8 @@ button.nav-link { cursor: pointer; }
 .head-icon { width: 20px; height: 20px; }
 .head-name { font: 700 14px Pixel, var(--sans); color: var(--accent); letter-spacing: .3px; transition: color .2s; }
 .head-meta { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#pulseMeta { display: flex; flex-wrap: wrap; gap: 4px 12px; white-space: normal; overflow: visible; }
+.pulse-stat { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pager { display: flex; align-items: center; gap: 6px; font: 700 11px Pixel; color: var(--muted); }
 .pg {
   width: 24px; height: 24px; border-radius: 7px; cursor: pointer;
@@ -524,9 +526,12 @@ button.slot { padding: 0; margin: 0; cursor: pointer; outline: none; -webkit-tap
 }
 @keyframes rise { from { transform: translateY(14px) scale(.98); opacity: 0; } }
 .sheet-head { display: flex; gap: 16px; align-items: center; }
+.sheet-head > div:not(.sheet-price) { min-width: 0; }
 .sheet-head .slot { --s: 92px; flex: none; cursor: default; transform: none; }
 .sheet-head h2 { margin: 0; font: 700 16px Pixel, var(--sans); letter-spacing: .3px; }
 .sheet-head .sub { margin-top: 3px; color: var(--muted); font-size: 13px; }
+.sheet-head .sheet-price { margin-left: auto; flex: none; font: 700 18px Pixel, var(--sans); color: var(--gold); font-variant-numeric: tabular-nums; text-align: right; }
+.sheet-head .sheet-price.text { flex: 0 1 132px; font: 600 12.5px/1.3 var(--sans); color: var(--muted); }
 .pill { display: inline-block; margin-top: 8px; padding: 2px 8px 3px; border-radius: 99px; font: 700 10px Pixel; letter-spacing: .5px; border: 1px solid currentColor; }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 18px 0 4px; font-size: 13.5px; }
 .facts dt { color: var(--muted); }
@@ -674,7 +679,7 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
   .logo { width: 32px; height: 32px; }
   .chest { padding: 10px 10px 12px; border-radius: 16px; }
   .live { display: none; }
-  .head-meta { display: none; }
+  .head-meta, #pulseMeta { display: none; }
   .head-name { flex: 1; }
   .ctl .lbl { font-size: 7px; bottom: 5px; }
   .ctl .lbl.tight { font-size: 6px; }
