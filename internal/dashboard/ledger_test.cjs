@@ -247,7 +247,7 @@ test('selling extras sends sell-extras with the count, prices and the meal\'s po
   assert.deepEqual(body, { action: 'sell-extras', date: '2026-11-17', meal: 'lunch', extra: 'Egg', count: 1, min: 40, max: 80, autopilot: true, ignore_unregistered: true, at: c.start - 900 });
   assert.match(p.run('calXNote.text'), /Scheduled 1 egg/);
   assert.equal(p.run("calXForms.get('2026-11-17|lunch|Egg').count"), 2, 'the form starts over at every egg still free');
-  // NOW posts straight away instead.
+  // SELL NOW posts straight away instead.
   const now = p.run('calXBody("2026-11-17", D.upcoming[1].cells[0], D.upcoming[1].cells[0].extras[0], { count: 5, min: 10, max: 15 }, true)');
   assert.equal(now.now, true);
   assert.equal(now.at, undefined);
@@ -314,4 +314,26 @@ test('ignore unregistered meals defaults on and round-trips through plan bodies'
   p.run('calForm.ignoreUnregistered = true');
   assert.equal(p.run('calUnchanged(D.upcoming[1].cells[0], calForm)'), false);
   assert.equal(p.run("calPlanBody('2026-11-17', D.upcoming[1].cells[0], calForm).ignore_unregistered"), true);
+});
+
+test('unschedule confirm and extras sell-now buttons name their actions', () => {
+  const p = ledger();
+  const c1 = p.run('D.upcoming[1].cells[0]');
+  const c2 = p.run('D.upcoming[2].cells[0]');
+  c1.state = 'scheduled';
+  c1.schedule = { id: 12, revision: 1, state: 'waiting', min: 40, max: 80, at: c1.start - 900 };
+  c2.state = 'scheduled';
+  c2.schedule = { id: 13, revision: 1, state: 'waiting', min: 40, max: 80, at: c2.start - 900 };
+  c1.extras = [egg({ available: 2 })];
+
+  p.run("calPicked = ['2026-11-17|lunch']; calForm = null; renderCalendar()");
+  const un1 = all(p.ctx.$('calActs')).find((e) => e.tag === 'button' && e.textContent === 'UNSCHEDULE');
+  un1.onclick();
+  assert.equal(un1.textContent, 'SURE? UNSCHEDULE');
+  assert.ok(find(p, (e) => e.tag === 'button' && e.textContent === 'SELL NOW'));
+
+  p.run("calPicked = ['2026-11-17|lunch', '2026-11-18|lunch']; calForm = null; renderCalendar()");
+  const un2 = all(p.ctx.$('calActs')).find((e) => e.tag === 'button' && e.textContent === 'UNSCHEDULE 2');
+  un2.onclick();
+  assert.equal(un2.textContent, 'SURE? UNSCHEDULE 2');
 });

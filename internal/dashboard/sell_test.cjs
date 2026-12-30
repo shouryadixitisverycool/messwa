@@ -66,6 +66,8 @@ function makeSellFixture() {
     rupees: (n) => `₹${Math.round(n)}`,
     hideTip: () => {},
     messColor: () => '#ffc53d',
+    Option: function Option(text, value) { return { text, value }; },
+    priceRange: ({ lo, hi }) => ({ nodes: [], focus: new Element('input', ''), get: () => [lo, hi] }),
     send: async (method, url, body) => {
       calls.push({ method, url, body });
       return {};
@@ -143,4 +145,34 @@ test('scheduleView shows ignore-unregistered toggle for scheduled extras and bum
   assert.equal(f.reloaded(), 1);
   const swAfter = f.sheet.querySelector('.sell-sw');
   assert.equal(swAfter.attrs['aria-checked'], 'false');
+});
+
+test('sell sheet uses specific action labels across schedule, price and sold views', () => {
+  const f = makeSellFixture();
+  const all = (n) => [n, ...(n.children || []).flatMap((c) => (c && typeof c === 'object' ? all(c) : []))];
+  const btnTexts = () => all(f.sheet).filter((n) => n.tag === 'button').map((n) => n.textContent || n.querySelector('span')?.textContent);
+
+  const scheduled = {
+    meal: 'dinner', mess: 'kadamba', diet: 'veg', start: 1794835200, end: 1794842400, state: 'scheduled',
+    schedule: { id: 44, revision: 1, at: 1794834300, min: 45, max: 70, autopilot: false, ignore_unregistered: true },
+  };
+  f.sell.open('2026-11-16', scheduled);
+  const drop = all(f.sheet).find((n) => n.tag === 'button' && n.querySelector('span')?.textContent === 'UNSCHEDULE');
+  drop.listeners.click();
+  assert.equal(drop.querySelector('span').textContent, 'SURE? UNSCHEDULE');
+
+  f.sell.open('2026-11-16', scheduled, 'prices');
+  assert.ok(btnTexts().includes('SAVE PRICES'));
+
+  const live = { meal: 'lunch', mess: 'kadamba', diet: 'veg', start: 1794799000, end: 1794806200, state: 'open' };
+  f.sell.open('2026-11-16', live);
+  assert.ok(btnTexts().includes('START SELLING'));
+
+  const running = {
+    ...live, state: 'selling',
+    task: { id: 99, min: 45, max: 70, buyers: [{ key: 'b1', name: 'Rohan', state: 'agreed', price: 60 }] },
+  };
+  f.sell.open('2026-11-16', running, 'sold');
+  assert.ok(btnTexts().includes('MARK SOLD + SEND QR'));
+  assert.ok(all(f.sheet).some((n) => typeof n.textContent === 'string' && n.textContent.startsWith('Only mark sold once the meal')));
 });

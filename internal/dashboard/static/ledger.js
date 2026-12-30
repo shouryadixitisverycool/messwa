@@ -564,7 +564,7 @@ function calUnscheduleBtn(scheduled) {
   const b = calBtn(n > 1 ? `UNSCHEDULE ${n}` : 'UNSCHEDULE', 'red', () => {
     if (!b.dataset.sure) {
       b.dataset.sure = '1';
-      b.textContent = 'SURE? CLICK AGAIN';
+      b.textContent = n > 1 ? `SURE? UNSCHEDULE ${n}` : 'SURE? UNSCHEDULE';
       const ruled = scheduled.some(([, c]) => c.schedule.rule_id);
       if (ruled) $('calErr').textContent = 'Recurring rules will skip these meals until you allow them again.';
       return;
@@ -890,7 +890,7 @@ function calXForm(date, c, x) {
   box.disabled = calBusy || !!D.sell_off;
   const acts = el('div', 'sell-acts cal-acts');
   const go = calBtn('', 'gold cal-xgo', () => calXSell(date, c, x, f, false));
-  const now_ = calBtn('NOW', '', () => calXSell(date, c, x, f, true));
+  const now_ = calBtn('SELL NOW', '', () => calXSell(date, c, x, f, true));
   now_.title = 'Post it now instead of with the meal';
   const draw = () => {
     const w = calXWhen(date, c);

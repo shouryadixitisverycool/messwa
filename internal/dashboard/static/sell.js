@@ -303,7 +303,7 @@ function sellSheet(ctx) {
     const drop = tool('✕', 'UNSCHEDULE', c.extra ? `Keep the ${c.extra.toLowerCase()}` : 'Keep the meal', 'red', () => {
       if (drop.dataset.sure) return run({ action: 'unschedule', id: sc.id }, `Unscheduled. Your ${what(c)} won't go up.`);
       drop.dataset.sure = '1';
-      drop.querySelector('span').textContent = 'SURE?';
+      drop.querySelector('span').textContent = 'SURE? UNSCHEDULE';
       drop.querySelector('small').textContent = 'Click again to drop it';
     });
     tools.classList.add('pairs');
@@ -390,7 +390,7 @@ function sellSheet(ctx) {
       // Edit the waiting schedule in place, keeping its saved posting time.
       // Unscheduling it would also keep the meal out of recurring rules.
       acts.append(btn('BACK', '', () => openSell(date, c)),
-        btn('SAVE', 'gold', () => {
+        btn('SAVE PRICES', 'gold', () => {
           const [min, max] = slider.get();
           run({ action: 'plan', id: c.schedule.id, revision: c.schedule.revision, at: c.schedule.at, date, meal: slot(c), min, max, autopilot: !!c.schedule.autopilot, ignore_unregistered: c.schedule.ignore_unregistered !== false },
             (res) => startedToast(what(c), res));
@@ -413,7 +413,7 @@ function sellSheet(ctx) {
       }
     } else {
       acts.append(btn('CANCEL', '', closeModal),
-        btn('CONFIRM SALE', 'gold', () => { const [min, max] = slider.get(); run({ action: 'start', date, meal: c.meal, min, max }, (res) => startedToast(c.meal, res)); }));
+        btn('START SELLING', 'gold', () => { const [min, max] = slider.get(); run({ action: 'start', date, meal: c.meal, min, max }, (res) => startedToast(c.meal, res)); }));
     }
     sheet.append(...slider.nodes, error, acts);
   }
@@ -452,9 +452,9 @@ function sellSheet(ctx) {
     sync();
 
     form.append(el('p', 'sell-note', c.extra
-      ? `Only confirm once the ${c.extra.toLowerCase()} is sold and paid for. The bot stops selling, records the sale, sends your buyer the QR, ticks the offer posts and tells other buyers it's sold.`
-      : 'Only confirm once the meal is sold and paid for. The bot stops selling, records the sale, sends your buyer the meal QR, ticks the offer posts and tells other buyers it\'s sold.'));
-    const submit = btn('CONFIRM + SEND QR', 'gold', () => {});
+      ? `Only mark sold once the ${c.extra.toLowerCase()} is sold and paid for. The bot stops selling, records the sale, sends your buyer the QR, ticks the offer posts and tells other buyers it's sold.`
+      : 'Only mark sold once the meal is sold and paid for. The bot stops selling, records the sale, sends your buyer the meal QR, ticks the offer posts and tells other buyers it\'s sold.'));
+    const submit = btn('MARK SOLD + SEND QR', 'gold', () => {});
     submit.type = 'submit';
     acts.append(btn('BACK', '', () => openSell(date, c)), submit);
     form.append(error, acts);

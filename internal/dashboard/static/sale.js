@@ -451,8 +451,8 @@ function saleActionForm(v, action, buyer) {
     price.min = '1'; price.max = '10000'; price.step = '1'; price.required = true;
     field('note', 'Note (optional)');
     form.append(el('p', 'sb-note', v.extra
-      ? `Confirm only after you sold the ${saleWord(v)}. This stops negotiation, records it as paid and sends the buyer the QR. Other buyers get the usual sold notice.`
-      : 'Confirm only after you sold the meal. This stops negotiation, records it as paid and sends the buyer the meal QR. Other buyers get the usual sold notice.'));
+      ? `Only mark sold after you sold the ${saleWord(v)}. This stops negotiation, records it as paid and sends the buyer the QR. Other buyers get the usual sold notice.`
+      : 'Only mark sold after you sold the meal. This stops negotiation, records it as paid and sends the buyer the meal QR. Other buyers get the usual sold notice.'));
   } else if (action === 'add') {
     form.append(el('p', 'sb-note', 'The bot will send this buyer its opening quote.'));
   } else if (action === 'stop') {
@@ -463,7 +463,7 @@ function saleActionForm(v, action, buyer) {
   const error = el('p', 'sb-note');
   error.setAttribute('role', 'alert');
   const acts = el('div', 'sb-acts');
-  const submit = saleActionButton(action === 'stop' ? '✕' : '✓', action === 'sold' || action === 'mute' ? 'CONFIRM' : titles[action], () => {});
+  const submit = saleActionButton(action === 'stop' ? '✕' : '✓', action === 'sold' ? 'MARK SOLD + SEND QR' : titles[action], () => {});
   submit.type = 'submit';
   if (action === 'stop') submit.classList.add('red');
   acts.append(submit, saleActionButton('✕', 'CANCEL', () => (buyer ? openBuyerSheet(v, buyer.key) : closeModal())));
