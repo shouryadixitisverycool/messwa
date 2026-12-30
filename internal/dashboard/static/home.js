@@ -560,6 +560,7 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
           await send('POST', 'api/whatsapp', {});
         }
       } catch (err) {
+        if (err && err.message === 'signed out') { clearInterval(c._timer); return; }
         if (p.isConnected) stop(plainError(err, 'WhatsApp status is unavailable.').message);
       } finally { busy = false; }
     };

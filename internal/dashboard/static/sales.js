@@ -498,7 +498,7 @@ function openFriendForm() {
       if (r.status === 401) return toLogin();
       if (!r.ok) {
         const data = await r.json().catch(() => ({}));
-        throw new Error((data && data.error) || httpError(r.status, "Couldn't start the sale. Try again."));
+        throw new Error((data && data.error) || (r.status >= 500 ? confirmMsg : httpError(r.status, "Couldn't start the sale. Try again.")));
       }
       const data = await parseJSON(r, confirmMsg);
       closeModal();

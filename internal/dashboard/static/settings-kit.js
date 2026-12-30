@@ -86,13 +86,14 @@ async function startSettings(url) {
       onReset(true);
       showErr();
     } catch (e) {
-      if (e && e.message === 'signed out') return;
-      const msg = plainError(e).message.trim();
-      const ended = /[.!?]$/.test(msg) ? msg : `${msg}.`;
-      const uncertain = /Couldn't reach the server|Couldn't read the server's reply/i.test(msg);
-      const prefix = uncertain ? "Couldn't confirm the save." : 'Not saved.';
-      const tail = /\breload\b/i.test(msg) ? '' : ' Your changes are still here.';
-      showErr(new Error(`${prefix} ${ended}${tail}`));
+      if (!(e && e.message === 'signed out')) {
+        const msg = plainError(e).message.trim();
+        const ended = /[.!?]$/.test(msg) ? msg : `${msg}.`;
+        const uncertain = /Couldn't reach the server|Couldn't read the server's reply/i.test(msg);
+        const prefix = uncertain ? "Couldn't confirm the save." : 'Not saved.';
+        const tail = /\breload\b/i.test(msg) ? '' : ' Your changes are still here.';
+        showErr(new Error(`${prefix} ${ended}${tail}`));
+      }
     } finally {
       saving = false;
     }
