@@ -297,7 +297,7 @@ function renderUsers(users) {
   const t = $('users');
   t.replaceChildren();
   const hr = el('tr');
-  for (const [h, n] of [['USER', 0], ['STATUS', 0], ['ACTIVE', 1], ['SOLD / SPARE', 0], ['EARNED', 1], ['VS MARKET', 1], ['LAST 28 DAYS', 0]]) hr.append(el('th', n ? 'n' : '', h));
+  for (const [h, n] of [['USER', 0], ['STATUS', 0], ['ACTIVE', 1], ['SOLD / SPARE', 1], ['EARNED', 1], ['VS MARKET', 1], ['LAST 28 DAYS', 0]]) hr.append(el('th', n ? 'n' : '', h));
   t.append(hr);
   const rows = users.map((u) => ({ u, st: stats(u) }))
     .sort((a, b) => (live(b.u) - live(a.u)) || (b.st.earned - a.st.earned) || a.u.name.localeCompare(b.u.name));
@@ -310,7 +310,7 @@ function renderUsers(users) {
     const stc = el('td'), sp = el('span', 'st ' + cls);
     sp.append(el('i'), label);
     stc.append(sp);
-    const thru = el('td');
+    const thru = el('td', 'n');
     if (st.spare) {
       const r = el('span', 'rate'), f = el('i');
       f.style.setProperty('width', `${pc(st.sold, st.spare)}%`);

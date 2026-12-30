@@ -615,7 +615,7 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
 .kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .kpi b, .x b { display: block; white-space: nowrap; }
 /* 16px or 24px: whole multiples of the font's 8px grid keep pixels square */
-.kpi b { font: 400 16px/24px Pixel, var(--sans); color: var(--text); text-shadow: 2px 2px 0 rgba(0, 0, 0, .5); }
+.kpi b { font: 400 16px/24px Pixel, var(--sans); color: var(--text); text-shadow: 2px 2px 0 rgba(0, 0, 0, .5); font-variant-numeric: tabular-nums; }
 @container (min-width: 290px) { .kpi b { font-size: 24px; } }
 .kpi span, .x em { display: block; font: 700 8px Pixel; font-style: normal; letter-spacing: .3px; white-space: nowrap; }
 .kpi span { margin-top: 5px; color: var(--muted); }
@@ -640,7 +640,7 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
 
 .extras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .x em { color: var(--muted); margin-bottom: 3px; }
-.x b { font-size: 13px; font-weight: 600; color: var(--text); }
+.x b { font-size: 13px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
 
 @media (max-width: 1100px) {
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -818,14 +818,14 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
 .sell-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
 .sell-sum .st { display: grid; gap: 4px; padding: 9px 10px; border-radius: 10px; background: var(--slot); border: 1px solid var(--line); }
 .sell-sum span { font: 700 7px Pixel; letter-spacing: .5px; color: var(--muted); }
-.sell-sum b { font: 600 14px var(--sans); }
+.sell-sum b { font: 600 14px var(--sans); font-variant-numeric: tabular-nums; }
 .sell-sum b.gold { color: var(--gold); }
 .sell-buyers { list-style: none; margin: 12px 0 0; padding: 0; max-height: 150px; overflow: auto; font-size: 12.5px; }
 .sell-buyers li { display: grid; grid-template-columns: minmax(0, 1fr) auto 52px; gap: 10px; padding: 5px 2px; border-bottom: 1px dashed var(--line); }
 .sell-buyers li.none { display: block; color: var(--dim); border: 0; }
 .sell-buyers .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sell-buyers .what { color: var(--muted); }
-.sell-buyers .amt { color: var(--gold); text-align: right; }
+.sell-buyers .amt { color: var(--gold); text-align: right; font-variant-numeric: tabular-nums; }
 .sell-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
 .sell-btn.sell-tool { display: grid; gap: 5px; justify-items: center; padding: 14px 6px 12px; text-align: center; }
 .sell-tool b { font: 700 16px/1 Pixel; }

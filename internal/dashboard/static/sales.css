@@ -101,7 +101,7 @@
 .rbody { display: flex; gap: 16px; margin-top: 14px; align-items: flex-start; }
 .rbody .panel { flex: 1; min-width: 0; }
 .tiers { width: 240px; display: flex; flex-direction: column; gap: 7px; padding-top: 4px; }
-.tier { display: flex; justify-content: space-between; font: 700 9px Pixel; letter-spacing: .4px; }
+.tier { display: flex; justify-content: space-between; font: 700 9px Pixel; letter-spacing: .4px; font-variant-numeric: tabular-nums; }
 .tier span { color: var(--dim); }
 .tiers p { margin: 6px 0 0; font-size: 11.5px; color: var(--dim); }
 .empty-note { padding: 18px 4px 6px; color: var(--dim); font-size: 13px; }
@@ -184,7 +184,7 @@ button.friend { cursor: pointer; }
 .fr-what span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fr-right { display: grid; justify-items: end; gap: 3px; }
 .fr-right .pill { margin: 0; font-size: 8px; }
-.fr-amt { color: var(--gold); font-size: 13px; font-weight: 600; }
+.fr-amt { color: var(--gold); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .fr-buyer { color: var(--dim); font-size: 11px; }
 
 .sell-form fieldset.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; }
@@ -368,7 +368,7 @@ button.friend { cursor: pointer; }
 .cal-xname b { color: var(--text); font-weight: 600; }
 .cal-xic { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; background: #1a1608; border: 1px solid color-mix(in srgb, var(--egg) 45%, transparent); }
 .cal-xic svg { width: 10px; height: 11px; }
-.cal-xrate { margin-left: auto; font: 400 8px Pixel; color: var(--gold); }
+.cal-xrate { margin-left: auto; font: 400 8px Pixel; color: var(--gold); font-variant-numeric: tabular-nums; }
 .cal-xpills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
 .xpill { padding: 2px 6px 3px; border-radius: 99px; border: 1px solid currentColor; font: 700 7px Pixel; letter-spacing: .3px; white-space: nowrap; }
 .xpill.left { color: var(--egg); background: color-mix(in srgb, var(--egg) 10%, transparent); }
@@ -388,7 +388,7 @@ button.cal-xslot:hover:not(:disabled) { background: var(--slot-hi); border-color
 button.cal-xslot:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .cal-xslot .n { color: var(--text); font-weight: 600; white-space: nowrap; }
 .cal-xslot b { font: 700 7px Pixel; letter-spacing: .3px; white-space: nowrap; }
-.cal-xslot .p { justify-self: end; font: 400 8px Pixel; color: var(--gold); white-space: nowrap; }
+.cal-xslot .p { justify-self: end; font: 400 8px Pixel; color: var(--gold); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cal-xslot .who { grid-column: 1 / -1; min-width: 0; font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cal-xslot.sel { border-color: color-mix(in srgb, var(--gold) 45%, transparent); } .cal-xslot.sel b { color: var(--gold); }
 .cal-xslot.sch { border-style: dashed; border-color: color-mix(in srgb, var(--gold) 55%, transparent); } .cal-xslot.sch b { color: #5aa9ff; }

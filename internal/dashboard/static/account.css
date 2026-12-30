@@ -47,7 +47,7 @@ code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--t
 .tokens tr.revoked td:last-child { opacity: 1; }
 
 .tok-name { display: flex; flex-direction: column; gap: 5px; }
-.tokens td.when { white-space: nowrap; }
+.tokens td.when { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* A phone keeps the label, its scopes, when it was last used and Revoke. */
 @media (max-width: 560px) {
