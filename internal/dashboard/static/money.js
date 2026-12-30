@@ -300,7 +300,6 @@ async function loadRecap() {
     if (seq !== recapSeq) return;
     recapLoaded = 0;
     recapSales = '';
-    recapWeeks = recapWeeks || [];
   }
   renderRecap();
 }
@@ -400,7 +399,7 @@ function renderRecap() {
   const ws = recapWeeks || [];
   card.hidden = !D.owner || !ws.length;
   if (card.hidden) {
-    if (recapStart) {
+    if (recapStart && (!D.owner || (Array.isArray(recapWeeks) && !recapWeeks.length))) {
       recapStart = null;
       syncRecapUrl(true);
     }

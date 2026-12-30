@@ -1050,8 +1050,8 @@ function toggleKeys(show) {
 }
 
 if (BOARD) {
-  $('pgPrev').addEventListener('click', () => turn(-1));
-  $('pgNext').addEventListener('click', () => turn(1));
+  $('pgPrev').addEventListener('click', () => { if (D) turn(-1); });
+  $('pgNext').addEventListener('click', () => { if (D) turn(1); });
   if (typeof addEventListener === 'function') {
     addEventListener('popstate', () => {
       const search = typeof location !== 'undefined' ? location.search : '';
@@ -1076,7 +1076,8 @@ addEventListener('keydown', (e) => {
   if (!BOARD || document.body.classList.contains('shell-menu-open')) return;
   if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
   if (k === '?') { toggleKeys(); return; }
-  const names = D ? [...D.messes.map((m) => m.name), 'all'] : [];
+  if (!D) return;
+  const names = [...D.messes.map((m) => m.name), 'all'];
   if (/^[1-9]$/.test(k) && names[+k - 1]) setTab(names[+k - 1]);
   else if (k === 'arrowleft') turn(-1);
   else if (k === 'arrowright') turn(1);

@@ -151,10 +151,11 @@ function makeDom(existingIds = null) {
 
 // ---------- Buy (app.js) ----------
 
-function makeBuyFixture({ url = '/buy.html', storage = {}, board = true, stateData } = {}) {
+function makeBuyFixture({ url = '/buy.html', storage = {}, board = true, stateData, fetchImpl } = {}) {
   const b = makeBrowser(url, storage);
   const existing = board ? null : new Set(['modal', 'sheet', 'toast', 'nudge', 'live', 'liveText', 'track', 'tip']);
   const dom = makeDom(existing);
+  dom.$('modal').hidden = true;
   const defaultState = {
     now: 1794816000,
     tz: 'Asia/Kolkata',
@@ -233,10 +234,12 @@ function makeBuyFixture({ url = '/buy.html', storage = {}, board = true, stateDa
     ledgerCell: () => null,
     sellSheet: () => ({ open() {}, isSold: () => false, friendCell: (f) => f }),
     toLogin() {},
-    fetch: async (u) => {
-      if (u === 'api/state') return { status: 200, ok: true, json: async () => payload };
-      return { status: 200, ok: false, json: async () => ({}) };
-    },
+    fetch: fetchImpl
+      ? (u) => fetchImpl(u, payload)
+      : async (u) => {
+        if (u === 'api/state') return { status: 200, ok: true, json: async () => payload };
+        return { status: 200, ok: false, json: async () => ({}) };
+      },
   });
   vm.runInContext(readStatic('app.js'), ctx);
   return {
@@ -418,6 +421,49 @@ test('buy.html omits custom first mess as default tab and clamps out-of-range pa
   assert.equal(f2.run('S.diet'), 'veg');
   assert.equal(f2.location.href, '/buy.html?diet=veg');
   assert.equal(f2.calls.length, 0);
+});
+
+test('buy.html ignores board keyboard shortcuts until /api/state resolves', async () => {
+  let resolveState;
+  const f = makeBuyFixture({
+    url: '/buy.html?diet=veg',
+    storage: { mah: JSON.stringify({ tab: 'bakul', win: 60, via: 'beeper' }) },
+    stateData: {
+      now: 1794816000, tz: 'Asia/Kolkata',
+      messes: [{ name: 'palash', veg_only: true }, { name: 'kadamba', veg_only: false }],
+      meals: ['breakfast', 'lunch', 'snacks', 'dinner'],
+      today: [], listings: [], market: { posts: [], sales: [] }, sales: [], mine: [],
+    },
+    fetchImpl: (u, payload) => {
+      if (u === 'api/state') return new Promise((resolve) => { resolveState = () => resolve({ status: 200, ok: true, json: async () => payload }); });
+      return Promise.resolve({ status: 200, ok: false, json: async () => ({}) });
+    },
+  });
+  const keydown = f.listeners.get('keydown') || [];
+  assert.ok(keydown.length > 0);
+  // Press filter/sort/mode/page shortcuts before /api/state resolves.
+  for (const key of ['p', 'r', 's', 'w', 'm', 'ArrowRight']) {
+    for (const fn of keydown) fn({ key, target: {} });
+  }
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.run('S.sort'), 'recent');
+  assert.equal(f.run('S.mode'), 'sell');
+  assert.equal(f.run('S.sold'), false);
+  assert.equal(f.run('buyPendingDefaultTab'), true);
+  assert.equal(JSON.parse(f.store.get('mah')).tab, 'bakul');
+
+  // Once /api/state resolves, omitted tab resolves to custom first mess palash cleanly.
+  resolveState();
+  await f.flush();
+  assert.equal(f.run('S.tab'), 'palash');
+  assert.equal(f.location.href, '/buy.html?diet=veg');
+  assert.equal(f.calls.length, 0);
+
+  // After load, keyboard shortcuts work and push history entries.
+  for (const fn of keydown) fn({ key: 'p', target: {} });
+  assert.equal(f.run('S.sort'), 'price');
+  assert.equal(f.location.href, '/buy.html?diet=veg&sort=price');
+  assert.equal(f.calls.at(-1).op, 'push');
 });
 
 test('index.html (BOARD=false) never reads or writes buy URL params', async () => {
@@ -746,7 +792,7 @@ test('usage-live.js drops unavailable meal filters via replaceState and bare usa
 
 // ---------- Sell (ledger.js + money.js) ----------
 
-function makeSellFixture({ url = '/sales.html', owner = true } = {}) {
+function makeSellFixture({ url = '/sales.html', owner = true, fetchRecap, initRecap = true } = {}) {
   const b = makeBrowser(url);
   const dom = makeDom();
   const addDays = (date, n) => { const d = new Date(date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -838,13 +884,14 @@ function makeSellFixture({ url = '/sales.html', owner = true } = {}) {
     openFriendForm() {},
     friendCell: (f) => f,
     dayWord: (d) => d,
-    fetch: async () => ({ status: 200, ok: true, json: async () => ({ owner: true, weeks: recapWeeks }) }),
+    fetch: fetchRecap || (async () => ({ status: 200, ok: true, json: async () => ({ owner: true, weeks: recapWeeks }) })),
   });
   vm.runInContext(readStatic('ledger.js'), ctx);
   vm.runInContext(readStatic('money.js'), ctx);
-  vm.runInContext('recapWeeks = ' + JSON.stringify(recapWeeks) + '; renderCalendar(); renderRecap();', ctx);
+  if (initRecap) vm.runInContext('recapWeeks = ' + JSON.stringify(recapWeeks) + '; renderCalendar(); renderRecap();', ctx);
+  else vm.runInContext('renderCalendar();', ctx);
   return {
-    ...b, dom, ctx,
+    ...b, dom, ctx, recapWeeks,
     run: (code) => vm.runInContext(code, ctx),
   };
 }
@@ -929,4 +976,39 @@ test('ledger.js clamps out-of-range week, rejects bad dates/filters, and keeps q
   memberFresh.run('renderMoney()');
   assert.equal(memberFresh.run('recapStart'), null);
   assert.equal(memberFresh.location.href, '/sales.html?week=2026-11-09');
+});
+
+test('money.js keeps ?recap= across a transient api/recap 503 failure and restores it on retry', async () => {
+  let attempt = 0;
+  const weeks = [
+    { start: '2026-11-09', end: '2026-11-15', sold: 2, spare: 3, earned: 100, by_meal: [] },
+    { start: '2026-11-02', end: '2026-11-08', sold: 1, spare: 2, earned: 50, by_meal: [] },
+  ];
+  const f = makeSellFixture({
+    url: '/sales.html?recap=2026-11-02#top',
+    owner: true,
+    initRecap: false,
+    fetchRecap: async () => {
+      attempt++;
+      if (attempt === 1) return { status: 503, ok: false, json: async () => ({}) };
+      return { status: 200, ok: true, json: async () => ({ owner: true, weeks }) };
+    },
+  });
+
+  // First load fails with 503: card stays hidden, ?recap= is NOT stripped.
+  await f.run('loadRecap()');
+  assert.equal(attempt, 1);
+  assert.equal(f.dom.$('recap').hidden, true);
+  assert.equal(f.run('recapWeeks'), null);
+  assert.equal(f.run('recapStart'), '2026-11-02');
+  assert.equal(f.location.href, '/sales.html?recap=2026-11-02#top');
+  assert.equal(f.calls.length, 0);
+
+  // Subsequent successful retry restores the linked 2026-11-02 week.
+  await f.run('loadRecap()');
+  assert.equal(attempt, 2);
+  assert.equal(f.dom.$('recap').hidden, false);
+  assert.equal(f.run('recapStart'), '2026-11-02');
+  assert.equal(f.run('recapIndex(recapWeeks)'), 1);
+  assert.equal(f.location.href, '/sales.html?recap=2026-11-02#top');
 });
