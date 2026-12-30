@@ -52,7 +52,6 @@
 }
 .attn-btn:hover { background: var(--slot-hi); color: var(--text); }
 .attn-btn.go { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 55%, transparent); }
-.attn-btn.go::after { content: "\203A"; margin-left: 5px; }
 .attn-btn.go:hover { color: var(--gold); }
 .attn-btn:disabled { opacity: .45; cursor: wait; }
 
