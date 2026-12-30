@@ -298,15 +298,22 @@ function sellSheet(ctx) {
       row.type = 'button';
       row.dataset.setting = setting;
       row.setAttribute('role', 'switch');
+      row.setAttribute('aria-label', title);
       row.setAttribute('aria-checked', String(on));
       const txt = el('span', 'sell-sw-t');
-      txt.append(el('b', '', title), el('small', '', sub));
+      const subEl = el('small', '', sub);
+      subEl.id = `sell-sw-sub-${setting}`;
+      row.setAttribute('aria-describedby', subEl.id);
+      txt.append(el('b', '', title), subEl);
       const knob = el('i');
       knob.setAttribute('aria-hidden', 'true');
       row.append(txt, knob);
       if (D().sell_off) row.disabled = true;
       row.addEventListener('click', onClick);
       return row;
+    };
+    const restoreSwitchFocus = (setting) => {
+      sheet.querySelector(`[data-setting="${setting}"]`)?.focus();
     };
     // Autopilot is a switch: it saves at once and keeps the sheet open.
     const autoRow = swRow(
@@ -322,6 +329,7 @@ function sellSheet(ctx) {
           sc.autopilot = !sc.autopilot;
           sc.revision = (sc.revision || 0) + 1;
           openSell(date, c);
+          restoreSwitchFocus('autopilot');
           load();
         } catch (err) {
           error.textContent = err.message;
@@ -349,6 +357,7 @@ function sellSheet(ctx) {
             sc.ignore_unregistered = next;
             sc.revision = (sc.revision || 0) + 1;
             openSell(date, c);
+            restoreSwitchFocus('ignore-unregistered');
             load();
           } catch (err) {
             error.textContent = err.message;

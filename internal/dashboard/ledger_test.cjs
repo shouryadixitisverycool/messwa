@@ -327,10 +327,12 @@ test('calPlanPanel renders autopilot and ignore-unregistered as unified sell-sw 
   assert.equal(autoSw.className, 'sell-sw');
   assert.equal(autoSw.attrs.role, 'switch');
   assert.equal(autoSw.attrs['aria-label'], 'Autopilot');
+  assert.equal(autoSw.attrs['aria-describedby'], 'cal-sw-sub-autopilot');
   assert.equal(autoSw.attrs['aria-checked'], 'false');
   assert.equal(ignSw.className, 'sell-sw');
   assert.equal(ignSw.attrs.role, 'switch');
   assert.equal(ignSw.attrs['aria-label'], 'Ignore unregistered meals');
+  assert.equal(ignSw.attrs['aria-describedby'], 'cal-sw-sub-ignore-unregistered');
   assert.equal(ignSw.attrs['aria-checked'], 'true');
 
   autoSw.onclick();

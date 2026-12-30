@@ -464,6 +464,8 @@ function calPlanPanel(panel, picks) {
     const txt = el('span', 'sell-sw-t');
     const title = el('b', '', label);
     const sub = el('small');
+    sub.id = `cal-sw-sub-${setting}`;
+    sw.setAttribute('aria-describedby', sub.id);
     txt.append(title, sub);
     const knob = el('i');
     knob.setAttribute('aria-hidden', 'true');

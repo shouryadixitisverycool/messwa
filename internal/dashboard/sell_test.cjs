@@ -139,6 +139,8 @@ test('scheduleView renders autopilot as a switch row and saves action autopilot'
   assert.ok(sw);
   assert.ok(sw.className.split(/\s+/).includes('sell-sw'));
   assert.equal(sw.attrs.role, 'switch');
+  assert.equal(sw.attrs['aria-label'], 'Autopilot');
+  assert.equal(sw.attrs['aria-describedby'], 'sell-sw-sub-autopilot');
   assert.equal(sw.attrs['aria-checked'], 'false');
 
   await sw.listeners.click();
