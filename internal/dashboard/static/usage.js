@@ -7,12 +7,50 @@
 let D = null; // last /api/usage
 
 const PREFS = 'messwa.usage';
-const F = { range: '28d', who: 'all' };
-try { Object.assign(F, JSON.parse(localStorage.getItem(PREFS) || '{}')); } catch { /* private mode */ }
-const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(F)); } catch { /* ignore */ } };
-
 const RANGES = [['7d', '7 DAYS'], ['28d', '28 DAYS'], ['month', 'THIS MONTH']];
 const WHO = [['all', 'ALL USERS'], ['active', 'SELLING'], ['stuck', 'NEED HELP']];
+const FDEF = { range: '28d', who: 'all' };
+const USAGE_URL_KEYS = ['range', 'who'];
+
+function hasUsageUrlParams(search) {
+  if (typeof URLSearchParams !== 'function') return false;
+  const p = new URLSearchParams(search || '');
+  return USAGE_URL_KEYS.some((k) => p.has(k));
+}
+function parseUsageUrl(search) {
+  const out = { ...FDEF };
+  if (typeof URLSearchParams !== 'function') return out;
+  const p = new URLSearchParams(search || '');
+  const range = p.get('range');
+  if (range && RANGES.some(([v]) => v === range)) out.range = range;
+  const who = p.get('who');
+  if (who && WHO.some(([v]) => v === who)) out.who = who;
+  return out;
+}
+function syncUsageUrl(replace) {
+  if (typeof location === 'undefined' || typeof history === 'undefined' || typeof URLSearchParams !== 'function') return;
+  const cur = location.search || '';
+  const p = new URLSearchParams(cur);
+  if (F.range && F.range !== FDEF.range) p.set('range', F.range); else p.delete('range');
+  if (F.who && F.who !== FDEF.who) p.set('who', F.who); else p.delete('who');
+  const qs = p.toString();
+  const next = qs ? '?' + qs : '';
+  if (next === cur) return;
+  const url = (location.pathname || '') + next + (location.hash || '');
+  if (replace) history.replaceState?.(null, '', url);
+  else history.pushState?.(null, '', url);
+}
+
+const F = { ...FDEF };
+try { Object.assign(F, JSON.parse(localStorage.getItem(PREFS) || '{}')); } catch { /* private mode */ }
+if (!RANGES.some(([v]) => v === F.range)) F.range = FDEF.range;
+if (!WHO.some(([v]) => v === F.who)) F.who = FDEF.who;
+if (typeof location !== 'undefined' && hasUsageUrlParams(location.search)) {
+  Object.assign(F, parseUsageUrl(location.search));
+  syncUsageUrl(true);
+}
+const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(F)); } catch { /* ignore */ } };
+
 const COL = { sold: '#35a848', hand: '#4a8fe8', lapse: '#c99322', waste: '#d9503f', man: '#c94fd0' };
 const STACK = [['sold', 'Sold', COL.sold], ['handoff', 'Handed off', COL.hand], ['lapsed', 'Lapsed', COL.lapse], ['wasted', 'Wasted', COL.waste]];
 
@@ -170,7 +208,7 @@ function renderFilters() {
     for (const [v, label] of items) {
       const b = el('button', 'win' + (on(v) ? ' on' : ''), label);
       b.type = 'button';
-      b.addEventListener('click', () => { set(v); savePrefs(); renderFilters(); render(); });
+      b.addEventListener('click', () => { set(v); savePrefs(); syncUsageUrl(false); renderFilters(); render(); });
       box.append(b);
     }
   };
@@ -506,6 +544,14 @@ $('mxIcon').append(svgEl(icon('check')));
 $('pvIcon').append(svgEl(icon('ingot')));
 
 load();
+if (typeof addEventListener === 'function') {
+  addEventListener('popstate', () => {
+    Object.assign(F, parseUsageUrl(typeof location !== 'undefined' ? location.search : ''));
+    savePrefs();
+    renderFilters();
+    render();
+  });
+}
 let resizeT = 0;
 addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(render, 150); });
 // The server rebuilds at most every two minutes.

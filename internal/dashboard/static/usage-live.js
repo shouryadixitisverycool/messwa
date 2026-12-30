@@ -6,6 +6,35 @@
 // Buyers arrive as counts only.
 
 const LV = { data: null, at: 0, filter: 'all', streaming: false, busy: false, again: false, last: 0 };
+const LV_MEALS = typeof MEALS !== 'undefined' ? MEALS : ['breakfast', 'lunch', 'snacks', 'dinner'];
+
+function parseLiveUrl(search) {
+  if (typeof URLSearchParams !== 'function') return 'all';
+  const v = new URLSearchParams(search || '').get('live');
+  if (!v || v === 'all') return 'all';
+  if (v === 'problems') return 'problems';
+  if (LV.data) {
+    const meals = new Set((LV.data.tasks || []).map((t) => lvBase(t.meal)));
+    return meals.has(v) ? v : 'all';
+  }
+  return LV_MEALS.includes(v) ? v : 'all';
+}
+function syncLiveUrl(replace) {
+  if (typeof location === 'undefined' || typeof history === 'undefined' || typeof URLSearchParams !== 'function') return;
+  const cur = location.search || '';
+  const p = new URLSearchParams(cur);
+  if (LV.filter && LV.filter !== 'all') p.set('live', LV.filter); else p.delete('live');
+  const qs = p.toString();
+  const next = qs ? '?' + qs : '';
+  if (next === cur) return;
+  const url = (location.pathname || '') + next + (location.hash || '');
+  if (replace) history.replaceState?.(null, '', url);
+  else history.pushState?.(null, '', url);
+}
+if (typeof location !== 'undefined' && typeof URLSearchParams === 'function') {
+  LV.filter = parseLiveUrl(location.search);
+  if (new URLSearchParams(location.search || '').has('live')) syncLiveUrl(true);
+}
 
 // Server time now, moved on by the time since the last fetch.
 const lvNow = () => LV.data.now + Math.round((Date.now() - LV.at) / 1000);
@@ -169,11 +198,14 @@ function lvRender() {
     g.rows.sort((a, b) => ((a.queue && a.queue.bucket) || '').localeCompare((b.queue && b.queue.bucket) || '') || lvRank(a) - lvRank(b));
   }
   const opts = [['all', 'ALL'], ...[...new Set(groups.map((g) => g.meal))].map((m) => [m, m.toUpperCase()]), ['problems', 'PROBLEMS']];
-  if (!opts.some(([v]) => v === LV.filter)) LV.filter = 'all';
+  if (!opts.some(([v]) => v === LV.filter)) {
+    LV.filter = 'all';
+    syncLiveUrl(true);
+  }
   $('lvWins').replaceChildren(...opts.map(([v, label]) => {
     const b = el('button', 'win' + (LV.filter === v ? ' on' : ''), label);
     b.type = 'button';
-    b.addEventListener('click', () => { LV.filter = v; lvRender(); });
+    b.addEventListener('click', () => { LV.filter = v; syncLiveUrl(false); lvRender(); });
     return b;
   }));
 
@@ -275,6 +307,12 @@ $('lvIcon').append(svgEl(icon('clock')));
 lvHead();
 lvLoad();
 lvConnect();
+if (typeof addEventListener === 'function') {
+  addEventListener('popstate', () => {
+    LV.filter = parseLiveUrl(typeof location !== 'undefined' ? location.search : '');
+    lvRender();
+  });
+}
 // Countdowns move without a fetch; without the stream, poll once a minute.
 setInterval(() => {
   if (document.visibilityState !== 'visible') return;
