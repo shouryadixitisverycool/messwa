@@ -52,7 +52,7 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 			return
 		}
 		if !picksGroups(cfg.Live()) {
-			jsonError(w, "pick the groups to post in first, under Settings, Offer", http.StatusBadRequest)
+			jsonError(w, "pick the groups to post in first in Settings", http.StatusBadRequest)
 			return
 		}
 		m, min, max, err := readFriendSale(w, r, cfg)
@@ -120,7 +120,7 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 				return
 			}
 			if !picksGroups(cfg.Live()) {
-				jsonError(w, "pick the groups to post in first, under Settings, Offer", http.StatusBadRequest)
+				jsonError(w, "pick the groups to post in first in Settings", http.StatusBadRequest)
 				return
 			}
 			var at time.Time
@@ -149,7 +149,7 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 			return
 		case "sell-extras":
 			if !picksGroups(cfg.Live()) {
-				jsonError(w, "pick the groups to post in first, under Settings, Offer", http.StatusBadRequest)
+				jsonError(w, "pick the groups to post in first in Settings", http.StatusBadRequest)
 				return
 			}
 			es, err := srv.ExtraSeller()
@@ -180,7 +180,7 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 			return
 		case "start":
 			if !picksGroups(cfg.Live()) {
-				jsonError(w, "pick the groups to post in first, under Settings, Offer", http.StatusBadRequest)
+				jsonError(w, "pick the groups to post in first in Settings", http.StatusBadRequest)
 				return
 			}
 			var id int64

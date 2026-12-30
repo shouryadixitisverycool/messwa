@@ -158,7 +158,7 @@ function savedTip() {
     D.owner ? [{ t: 'Earned ', c: 'c7' }, { t: rupees(M.earned), c: 'ca' }, { t: ` from ${M.sold} sold`, c: 'c8' }] : null,
     D.owner && M.extras_sold ? [{ t: 'Extras ', c: 'c7' }, { t: rupees(M.extras_earned || 0), c: 'ca' }, { t: ` from ${M.extras_sold} sold, included above`, c: 'c8' }] : null,
     M.wasted ? [{ t: 'Left on the table ', c: 'c7' }, { t: rupees(Math.round(M.potential)), c: 'c6' }, { t: ` from ${M.wasted} wasted`, c: 'c8' }] : null,
-    M.fee > 0 ? [{ t: 'Mess bill ', c: 'c7' }, { t: rupees(M.fee), c: 'cf' }, { t: M.bill ? '' : ' from config.toml', c: 'c8' }] : null,
+    M.fee > 0 ? [{ t: 'Mess bill ', c: 'c7' }, { t: rupees(M.fee), c: 'cf' }, { t: M.bill ? '' : ' from settings', c: 'c8' }] : null,
     ...(M.bill ? [[{ t: 'Availed ', c: 'c7' }, { t: rupees(M.bill.availed), c: 'cf' }, { t: ' + projected ', c: 'c7' }, { t: rupees(M.bill.projected), c: 'cf' }]] : []),
   ];
 }
@@ -279,17 +279,17 @@ function cellLines(date, c, opts = {}) {
       lines.push({ rar: 'SOLD' + (['image', 'unreadable'].includes(s.paid_by) ? ' · UNVERIFIED' : ''), c: 'ca' });
     }
   } else if (c.state === 'armed') {
-    lines.push([{ t: 'Armed for ', c: 'c7' }, who(s)]);
+    lines.push([{ t: 'Waiting on ', c: 'c7' }, who(s)]);
     lines.push([{ t: 'Waiting for ', c: 'c7' }, { t: rupees(s.amount), c: 'c6' }, { t: ' on WhatsApp Pay', c: 'c8' }]);
     if (s.offer_at) lines.push([{ t: 'Offer sent ', c: 'c7' }, { t: hm(s.offer_at), c: 'c8' }]);
     lines.push([{ t: 'Window closes ', c: 'c7' }, { t: hm(c.end), c: 'ce' }, { t: ` (in ${dur(c.end - now())})`, c: 'c8' }]);
     if (c.task) lines.push(null, [{ t: 'Click to mark it sold, edit the prices or stop selling.', c: 'lore' }]);
-    lines.push({ rar: 'ARMED', c: 'ce' });
+    lines.push({ rar: 'WAITING TO PAY', c: 'ce' });
   } else if (c.state === 'handoff') {
     lines.push([{ t: 'Handed to you ', c: 'c7' }, { t: hm(s.armed_at), c: 'c8' }, { t: ' when ', c: 'c7' }, who(s), { t: ' replied', c: 'c7' }]);
     if (s.phone && s.name) lines.push([{ t: 'Phone ', c: 'c7' }, { t: fmtPhone(s.phone), c: 'c8' }]);
     lines.push([{ t: 'Offer asked ', c: 'c7' }, { t: rupees(s.amount), c: 'c6' }]);
-    lines.push(null, [{ t: 'The bot sent this buyer nothing. Finish with deliver-qr -peer, or free the meal with release-handoff.', c: 'c8' }]);
+    lines.push(null, [{ t: 'The bot sent this buyer nothing. Handle the payment and QR with them in WhatsApp.', c: 'c8' }]);
     lines.push({ rar: 'HANDED OFF', c: 'c6' });
   } else if (c.state === 'ate') {
     lines.push([{ t: 'You ate this one.', c: 'c7' }], { rar: 'EATEN', c: 'c7' });

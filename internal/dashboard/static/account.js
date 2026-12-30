@@ -233,7 +233,7 @@ $('waLink').onclick = async () => {
 };
 
 $('waUnlink').onclick = async () => {
-  if (!confirm('Unlink your WhatsApp? Your active sell tasks stop.')) return;
+  if (!confirm('Unlink your WhatsApp? Your running sales will stop.')) return;
   try {
     await send('DELETE', 'api/whatsapp');
     await whatsappStatus();

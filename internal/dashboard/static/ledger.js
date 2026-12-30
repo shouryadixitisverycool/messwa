@@ -817,7 +817,7 @@ function calXDirty() {
 }
 
 const XSLOT = {
-  selling: ['SELLING', 'sel'], scheduled: ['SCHEDULED', 'sch'], armed: ['ARMED', 'arm'], sending: ['PAID', 'arm'],
+  selling: ['SELLING', 'sel'], scheduled: ['SCHEDULED', 'sch'], armed: ['PAYING', 'arm'], sending: ['PAID', 'arm'],
   sold: ['SOLD', 'sold'], handoff: ['HANDED OFF', 'arm'],
 };
 
