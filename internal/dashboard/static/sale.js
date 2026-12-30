@@ -377,7 +377,7 @@ function haggleRounds(b, v) {
   return box;
 }
 
-// payPips: armed, paid, read, QR, ✅ for one buyer's turn.
+// payPips: asked, paid, read, QR, ✅ for one buyer's turn.
 function payPips(b, v) {
   const mine = v.pay && v.pay.buyer === b.key;
   const paid = has(b, 'payment') || (mine && v.pay.paid);

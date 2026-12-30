@@ -248,7 +248,7 @@ function sellSheet(ctx) {
     const s = c.sale != null ? D().sales[c.sale] : null;
     const sum = el('div', 'sell-sum');
     const stat = (k, v, cls) => { const d = el('div', 'st'); d.append(el('span', '', k), el('b', cls || '', v)); return d; };
-    const word = { armed: 'WAITING TO PAY', handoff: 'HANDED OFF', sending: 'PAID · SENDING' }[c.state] || String(c.state || '').toUpperCase();
+    const word = { armed: 'WAITING FOR PAYMENT', handoff: 'HANDED OFF', sending: 'PAID · SENDING' }[c.state] || String(c.state || '').toUpperCase();
     sum.append(stat('STATE', word, 'gold'), stat('AMOUNT', s ? rupees(s.amount) : '-'), stat('BUYER', s ? s.name || fmtPhone(s.phone) || 'Unknown' : '-'));
     const note = el('p', 'sell-note', c.state === 'armed' ? `Waiting for the buyer to pay for the ${what(c)}. The bot sends the QR once they do.`
       : c.state === 'handoff' ? 'The bot handed this buyer to you and sent them nothing.' : `The ${what(c)} is on its way to the buyer.`);

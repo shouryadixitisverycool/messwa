@@ -63,14 +63,14 @@ func deviceRoutes(mux *http.ServeMux, srv *mcpserver.Server) {
 	member := signedIn
 	mux.Handle("GET /api/whatsapp", member(func(w http.ResponseWriter, r *http.Request) {
 		if srv.Device == nil {
-			jsonError(w, "WhatsApp linking isn't available on this server right now", 503)
+			jsonError(w, "WhatsApp linking isn't enabled on this server", 503)
 			return
 		}
 		writeJSON(w, r, srv.Device.Status())
 	}))
 	mux.Handle("POST /api/whatsapp", member(func(w http.ResponseWriter, r *http.Request) {
 		if srv.Device == nil {
-			jsonError(w, "WhatsApp linking isn't available on this server right now", 503)
+			jsonError(w, "WhatsApp linking isn't enabled on this server", 503)
 			return
 		}
 		if err := srv.Device.Link(r.Context()); err != nil {
@@ -81,7 +81,7 @@ func deviceRoutes(mux *http.ServeMux, srv *mcpserver.Server) {
 	}))
 	mux.Handle("POST /api/whatsapp/code", member(func(w http.ResponseWriter, r *http.Request) {
 		if srv.Device == nil {
-			jsonError(w, "WhatsApp linking isn't available on this server right now", 503)
+			jsonError(w, "WhatsApp linking isn't enabled on this server", 503)
 			return
 		}
 		var in struct{ Phone string }
@@ -97,7 +97,7 @@ func deviceRoutes(mux *http.ServeMux, srv *mcpserver.Server) {
 	}))
 	mux.Handle("DELETE /api/whatsapp", member(func(w http.ResponseWriter, r *http.Request) {
 		if srv.Device == nil {
-			jsonError(w, "WhatsApp linking isn't available on this server right now", 503)
+			jsonError(w, "WhatsApp linking isn't enabled on this server", 503)
 			return
 		}
 		if err := srv.Device.Unlink(r.Context()); err != nil {
