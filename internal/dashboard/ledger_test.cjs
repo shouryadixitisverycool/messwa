@@ -315,3 +315,24 @@ test('ignore unregistered meals defaults on and round-trips through plan bodies'
   assert.equal(p.run('calUnchanged(D.upcoming[1].cells[0], calForm)'), false);
   assert.equal(p.run("calPlanBody('2026-11-17', D.upcoming[1].cells[0], calForm).ignore_unregistered"), true);
 });
+
+test('unschedule confirmation and extra sell-now button name the action', () => {
+  const p = ledger();
+  const c1 = p.run('D.upcoming[1].cells[0]');
+  const c2 = p.run('D.upcoming[2].cells[0]');
+  c1.state = 'scheduled';
+  c1.schedule = { id: 12, revision: 1, state: 'waiting', min: 40, max: 80, at: c1.start - 900 };
+  c2.state = 'scheduled';
+  c2.schedule = { id: 13, revision: 1, state: 'waiting', min: 40, max: 80, at: c2.start - 900 };
+
+  const b1 = p.run("calUnscheduleBtn([['2026-11-17', D.upcoming[1].cells[0]]])");
+  b1.onclick();
+  assert.equal(b1.textContent, 'SURE? UNSCHEDULE');
+
+  const b2 = p.run("calUnscheduleBtn([['2026-11-17', D.upcoming[1].cells[0]], ['2026-11-18', D.upcoming[2].cells[0]]])");
+  b2.onclick();
+  assert.equal(b2.textContent, 'SURE? UNSCHEDULE 2');
+
+  p.run("D.upcoming[1].cells[0].extras = [" + JSON.stringify(egg()) + "]; calPicked = ['2026-11-17|lunch']; calForm = null; renderCalendar()");
+  assert.ok(texts(p.ctx.$('insp')).includes('SELL NOW'));
+});

@@ -74,3 +74,45 @@ test('a payment draws as a card with its amount and note', () => {
 test('a payment with no readable amount stays plain text', () => {
   assert.equal(payCtx.payCard({ text: 'Amount unavailable.\nNote: lunch', at: 1 }), null);
 });
+
+test('saleActionForm uses specific verb-object submit labels instead of CONFIRM', () => {
+  const mkNode = (tag, cls = '', text) => ({
+    tag, className: cls, textContent: text ?? '', children: [], attrs: {},
+    classList: { add(c) { this.className = `${this.className} ${c}`.trim(); } },
+    append(...c) { this.children.push(...c); },
+    replaceChildren(...c) { this.children = c; },
+    setAttribute(k, v) { this.attrs[k] = v; },
+    addEventListener() {},
+    querySelectorAll() { return []; },
+  });
+  const sheet = mkNode('div', 'sheet');
+  const modal = { hidden: true };
+  const formCtx = vm.createContext({
+    setInterval() {},
+    el: mkNode,
+    hideTip() {},
+    closeModal() {},
+    sheet,
+    modal,
+    Option: function Option(text, value) { return { text, value }; },
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'static/sale.js'), 'utf8') + '\nthis.saleActionForm = saleActionForm;', formCtx);
+  const all = (n) => [n, ...(n.children || []).flatMap((c) => (c && typeof c === 'object' ? all(c) : []))];
+  const v = { id: 1, meal: 'lunch', base_meal: 'lunch', state: 'active', buyers: [{ key: 'b1', name: 'Rohan', agreed: 55, events: [] }] };
+  const b = v.buyers[0];
+
+  const submitLabel = (action) => {
+    formCtx.saleActionForm(v, action, b);
+    const btn = all(sheet).find((n) => n.tag === 'button' && n.type === 'submit');
+    return btn.children.find((c) => c.tag === 'span').textContent;
+  };
+  assert.equal(submitLabel('sold'), 'MARK SOLD + SEND QR');
+  assert.equal(submitLabel('mute'), 'MUTE BUYER');
+  assert.equal(submitLabel('unmute'), 'UNMUTE BUYER');
+  assert.equal(submitLabel('add'), 'ADD BUYER');
+  assert.equal(submitLabel('stop'), 'STOP SELLING');
+
+  formCtx.saleActionForm(v, 'sold', b);
+  const note = all(sheet).find((n) => n.tag === 'p' && n.className === 'sb-note' && n.textContent.includes('mark sold'));
+  assert.ok(note && note.textContent.startsWith('Only mark sold after you sold the meal.'));
+});

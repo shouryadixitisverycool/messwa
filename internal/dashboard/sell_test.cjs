@@ -66,6 +66,8 @@ function makeSellFixture() {
     rupees: (n) => `₹${Math.round(n)}`,
     hideTip: () => {},
     messColor: () => '#ffc53d',
+    Option: function Option(text, value) { return { text, value }; },
+    priceRange: ({ lo, hi }) => ({ nodes: [], focus: new Element('input', ''), get: () => [lo, hi] }),
     send: async (method, url, body) => {
       calls.push({ method, url, body });
       return {};
@@ -143,4 +145,36 @@ test('scheduleView shows ignore-unregistered toggle for scheduled extras and bum
   assert.equal(f.reloaded(), 1);
   const swAfter = f.sheet.querySelector('.sell-sw');
   assert.equal(swAfter.attrs['aria-checked'], 'false');
+});
+
+test('sell sheet uses specific action button labels', () => {
+  const f = makeSellFixture();
+  const all = (n) => [n, ...(n.children || []).flatMap((c) => (c && typeof c === 'object' ? all(c) : []))];
+  const texts = (n) => all(n).map((c) => c.textContent).filter(Boolean);
+
+  // scheduleView unschedule confirmation
+  const sched = {
+    meal: 'lunch', mess: 'kadamba', diet: 'veg', start: 1794810000, end: 1794817200, state: 'scheduled',
+    schedule: { id: 42, revision: 2, at: 1794809100, min: 45, max: 70, autopilot: false, ignore_unregistered: true },
+  };
+  f.sell.open('2026-11-16', sched);
+  const drop = all(f.sheet).find((n) => n.tag === 'button' && texts(n).includes('UNSCHEDULE'));
+  drop.listeners.click();
+  assert.equal(drop.querySelector('span').textContent, 'SURE? UNSCHEDULE');
+
+  // priceView for editing a schedule
+  f.sell.open('2026-11-16', sched, 'prices');
+  assert.ok(texts(f.sheet).includes('SAVE PRICES'));
+
+  // priceView for starting a sale immediately (already serving)
+  f.sell.open('2026-11-16', { meal: 'lunch', mess: 'kadamba', diet: 'veg', start: 1794799000, end: 1794807200, state: 'open' });
+  assert.ok(texts(f.sheet).includes('START SELLING'));
+
+  // soldView submit label and note
+  f.sell.open('2026-11-16', {
+    meal: 'lunch', mess: 'kadamba', diet: 'veg', start: 1794799000, end: 1794807200, state: 'selling',
+    task: { id: 7, min: 45, max: 65, buyers: [{ key: 'b1', name: 'Rohan', state: 'agreed', price: 55 }] },
+  }, 'sold');
+  assert.ok(texts(f.sheet).includes('MARK SOLD + SEND QR'));
+  assert.ok(texts(f.sheet).some((t) => t.startsWith('Only mark sold once the meal is sold and paid for.')));
 });
