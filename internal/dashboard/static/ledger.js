@@ -135,6 +135,9 @@ function renderCalendar() {
   const dates = weekDates();
 
   const g = $('lgrid');
+  g.classList.remove('is-loading');
+  $('insp').classList.remove('is-loading');
+  $('lfilter').classList.remove('is-loading');
   g.replaceChildren(el('div'));
   for (const date of dates) {
     const day = cells.get(date);
@@ -986,6 +989,50 @@ function calGoto(date, meal) {
   $('insp').scrollIntoView({ block: 'center' });
 }
 
+function renderCalendarLoading() {
+  const mk = (tag, cls) => {
+    const n = el(tag, cls);
+    n.setAttribute('aria-hidden', 'true');
+    return n;
+  };
+  $('ledMeta').replaceChildren(mk('span', 'skel skel-bar skel-week-meta'));
+  const g = $('lgrid');
+  g.classList.add('is-loading');
+  const nodes = [el('div')];
+  for (let d = 0; d < 7; d++) {
+    const h = mk('div', 'dh skel-dh');
+    h.append(mk('span', 'skel skel-bar skel-dh-d'), mk('span', 'skel skel-bar skel-dh-v'));
+    nodes.push(h);
+  }
+  for (let m = 0; m < 4; m++) {
+    const mh = mk('div', 'mh');
+    mh.append(mk('span', 'skel skel-mh'));
+    nodes.push(mh);
+    for (let d = 0; d < 7; d++) nodes.push(mk('div', 'slot skel'));
+  }
+  g.replaceChildren(...nodes);
+
+  const insp = $('insp');
+  insp.classList.add('is-loading');
+  const lines = mk('div', 'skel-insp');
+  lines.append(mk('span', 'skel skel-bar w55'), mk('span', 'skel skel-bar w80'), mk('span', 'skel skel-bar w65'));
+  insp.replaceChildren(lines);
+
+  const flt = $('lfilter');
+  flt.classList.add('is-loading');
+  flt.replaceChildren(...Array.from({ length: 5 }, () => mk('span', 'lf skel skel-pill')));
+}
+
+function clearCalendarLoading() {
+  $('ledMeta').replaceChildren();
+  $('lgrid').classList.remove('is-loading');
+  $('lgrid').replaceChildren();
+  $('insp').classList.remove('is-loading');
+  $('insp').replaceChildren();
+  $('lfilter').classList.remove('is-loading');
+  $('lfilter').replaceChildren();
+}
+
 // ---------- events ----------
 
 $('lgrid').addEventListener('click', (e) => {
@@ -1014,3 +1061,4 @@ $('pgToday').addEventListener('click', () => { if (!D) return; calWeek = mondayO
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && calPicked.length && $('modal').hidden && !e.target.closest('.modal')) calClear();
 });
+if (typeof D === 'undefined' || !D) renderCalendarLoading();

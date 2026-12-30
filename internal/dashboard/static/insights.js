@@ -129,6 +129,7 @@ async function load() {
   } catch (e) {
     failed = true;
     if (!D) {
+      clearLoading();
       $('notice').hidden = false;
       $('notice').textContent = `Couldn't load insights: ${e.message}`;
       return;
@@ -1097,6 +1098,66 @@ function addDaysISO(date, n) {
   return d.toISOString().slice(0, 10);
 }
 
+function renderLoading() {
+  const mk = (tag, cls) => {
+    const n = el(tag, cls);
+    n.setAttribute('aria-hidden', 'true');
+    return n;
+  };
+  $('collectV').replaceChildren(mk('span', 'skel skel-bar skel-collect-v'));
+  $('collectRow').replaceChildren(mk('span', 'skel skel-bar skel-collect-r'));
+  $('kpis').replaceChildren(...Array.from({ length: 6 }, () => {
+    const k = mk('div', 'kpi skel');
+    k.append(mk('span', 'skel-bar skel-kpi-v'), mk('span', 'skel-bar skel-kpi-l'), mk('span', 'skel-bar skel-kpi-s'));
+    return k;
+  }));
+  $('seasons').replaceChildren(...Array.from({ length: 4 }, () => {
+    const m = mk('div', 'mini');
+    m.append(mk('span', 'skel skel-bar skel-board-h'), mk('div', 'skel skel-block skel-chart-sm'));
+    return m;
+  }));
+  $('boards').replaceChildren(...Array.from({ length: 2 }, () => {
+    const b = mk('div', 'board');
+    b.append(mk('span', 'skel skel-bar skel-board-h'), mk('div', 'skel skel-block skel-board-g'));
+    return b;
+  }));
+  for (const id of ['best', 'worst']) {
+    $(id).replaceChildren(...Array.from({ length: 3 }, () => {
+      const r = mk('div', 'rank skel');
+      r.append(mk('span', 'skel-bar'));
+      return r;
+    }));
+  }
+  $('slotK').replaceChildren(mk('span', 'skel skel-bar skel-slot-k'));
+  const sl = mk('div', 'skel-slot-lines');
+  sl.append(mk('span', 'skel skel-bar w60'), mk('span', 'skel skel-bar w85'), mk('span', 'skel skel-bar w45'));
+  $('slot').replaceChildren(sl);
+  $('diet').replaceChildren(mk('div', 'skel skel-block skel-chart-md'));
+  $('hours').replaceChildren(mk('div', 'skel skel-block skel-chart-lg'));
+  $('tts').replaceChildren(mk('div', 'skel skel-block skel-chart-md'));
+  $('odds').replaceChildren(...Array.from({ length: 4 }, () => {
+    const m = mk('div', 'mini');
+    m.append(mk('span', 'skel skel-bar skel-board-h'), mk('div', 'skel skel-block skel-odds-c'));
+    return m;
+  }));
+  $('newret').replaceChildren(mk('div', 'skel skel-block skel-chart-md'));
+  $('freq').replaceChildren(mk('div', 'skel skel-block skel-chart-md'));
+  $('sellers').replaceChildren(...Array.from({ length: 5 }, () => {
+    const tr = mk('tr', 'skel-tbl-row');
+    const td = mk('td');
+    td.colSpan = 6;
+    td.append(mk('span', 'skel skel-bar'));
+    tr.append(td);
+    return tr;
+  }));
+}
+
+function clearLoading() {
+  for (const id of ['collectV', 'collectRow', 'kpis', 'seasons', 'boards', 'best', 'worst', 'slotK', 'slot', 'diet', 'hours', 'tts', 'odds', 'newret', 'freq', 'sellers']) {
+    $(id).replaceChildren();
+  }
+}
+
 // ---------- boot ----------
 
 $('ovIcon').append(svgEl(icon('paper')));
@@ -1108,6 +1169,7 @@ $('hrIcon').append(svgEl(icon('clock')));
 $('pbIcon').append(svgEl(icon('check')));
 $('slIcon').append(svgEl(icon('coin')));
 
+renderLoading();
 (async () => {
   await load();
   if (D) renderFilters();

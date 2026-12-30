@@ -349,7 +349,9 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
   // ---------- today rail ----------
 
   function drawRail() {
+    if (!N && !D) return;
     const nodes = railNodes(N, D);
+    railBox.classList.remove('is-loading');
     railBox.hidden = !nodes.length;
     if (!nodes.length) return;
     const t = now();

@@ -34,8 +34,12 @@ async function lvLoad() {
       LV.data = await r.json();
       LV.at = Date.now();
       keepScroll(lvRender);
+    } else if (!LV.data) {
+      lvClearLoading();
     }
-  } catch { /* the stream's error handler shows it */ }
+  } catch {
+    if (!LV.data) lvClearLoading();
+  }
   LV.busy = false;
   if (LV.again) lvLoad();
 }
@@ -271,8 +275,28 @@ function lvCard(t, frac) {
   return c;
 }
 
+function lvRenderLoading() {
+  const mk = (tag, cls) => {
+    const n = el(tag, cls);
+    n.setAttribute('aria-hidden', 'true');
+    return n;
+  };
+  $('lvKpis').replaceChildren(...Array.from({ length: 5 }, () => {
+    const k = mk('div', 'kpi skel');
+    k.append(mk('span', 'skel-bar skel-kpi-v'), mk('span', 'skel-bar skel-kpi-l'), mk('span', 'skel-bar skel-kpi-s'));
+    return k;
+  }));
+  $('lvMeals').replaceChildren(mk('div', 'skel skel-block skel-lv-meals'));
+}
+
+function lvClearLoading() {
+  $('lvKpis').replaceChildren();
+  $('lvMeals').replaceChildren();
+}
+
 $('lvIcon').append(svgEl(icon('clock')));
 lvHead();
+lvRenderLoading();
 lvLoad();
 lvConnect();
 // Countdowns move without a fetch; without the stream, poll once a minute.
