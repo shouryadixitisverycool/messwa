@@ -8,7 +8,7 @@
 .h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font: var(--w-med) var(--t-xs) var(--sans); color: var(--calm-muted); }
 .h:not(:first-child) { margin-top: 14px; }
 .sp { flex: 1; }
-.grp-h { margin: 8px 2px -4px; font: var(--w-med) var(--t-xs) var(--sans); color: var(--calm-dim); }
+.grp-h { margin: 8px 0 -4px; font: var(--w-med) var(--t-xs) var(--sans); color: var(--calm-dim); }
 .dimmed { opacity: .4; pointer-events: none; filter: grayscale(.6); transition: opacity .2s, filter .2s; }
 
 /* One setting per row inside a box. */
@@ -205,7 +205,7 @@ button.chip { font: inherit; font-size: 13px; cursor: pointer; }
 /* ---------- advanced ---------- */
 
 .adv > summary {
-  list-style: none; display: flex; align-items: center; gap: 8px; padding: 10px 4px; cursor: pointer;
+  list-style: none; display: flex; align-items: center; gap: 8px; padding: 10px 0; cursor: pointer;
   font: var(--w-med) var(--t-xs) var(--sans); color: var(--calm-muted);
 }
 .adv > summary::-webkit-details-marker { display: none; }

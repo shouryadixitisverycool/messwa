@@ -112,11 +112,13 @@ table.gala tr.base td { color: var(--muted); border-bottom: 0; }
 
 /* ---------- sellers ---------- */
 
-.tophead { margin: 18px 2px 8px; }
+.tophead { margin: 18px 0 8px; }
 .tablewrap { overflow-x: auto; }
 table.sellers { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 table.sellers th { text-align: left; font: 700 8px Pixel; letter-spacing: .3px; color: var(--dim); padding: 0 8px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 table.sellers td { padding: 6px 8px; border-bottom: 1px solid #1b202b; white-space: nowrap; }
+table.sellers th:first-child, table.sellers td:first-child { padding-left: 0; }
+table.sellers th:last-child, table.sellers td:last-child { padding-right: 0; }
 table.sellers td.n, table.sellers th.n { text-align: right; }
 table.sellers tr:hover td { background: var(--slot); }
 table.sellers .ph { color: var(--dim); margin-left: 6px; }

@@ -2,7 +2,7 @@
    calm shell. Only page layout lives here. */
 
 .app.buy { padding-top: 16px; gap: 14px; }
-.app.buy .day { padding: 0 2px 14px; }
+.app.buy .day { padding: 0 0 14px; }
 
 /* The key legend, opened with ? or the KEYS button. */
 .app.buy .hint {

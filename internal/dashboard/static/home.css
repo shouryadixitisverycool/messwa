@@ -6,7 +6,7 @@
 body[data-page="home"] { background: var(--calm-bg); color: var(--calm-text); }
 .app.home {
   width: min(100%, 720px);
-  padding: var(--sp-5) var(--sp-4) var(--sp-8);
+  padding: var(--sp-5) 20px var(--sp-8);
   gap: var(--sp-6);
   /* A card flung sideways mustn't widen the page. */
   overflow-x: clip;
@@ -207,7 +207,7 @@ button.rail-node:focus-visible .rail-dot { outline: 2px solid var(--calm-accent)
 .fix.flash { box-shadow: 0 0 0 2px var(--calm-accent); }
 @keyframes fix-in { from { opacity: 0; transform: translateY(6px); } }
 
-.fix-row { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4); }
+.fix-row { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); }
 .fix-ic {
   flex: none; display: grid; place-items: center;
   width: 40px; height: 40px; border-radius: var(--r-md);
@@ -262,7 +262,7 @@ button.rail-node:focus-visible .rail-dot { outline: 2px solid var(--calm-accent)
 /* app.js's nudge to sell your next meal, in Home's calm dress. */
 .home .sell-nudge {
   background: var(--calm-1); border: 1px solid var(--calm-line);
-  border-radius: var(--r-lg); padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4);
+  border-radius: var(--r-lg); padding: var(--sp-3) var(--sp-4);
 }
 .home .nudge-icon { width: 40px; height: 40px; border-radius: var(--r-md); background: var(--calm-2); border: 0; }
 .home .nudge-line { font: var(--w-med) var(--t-md) / var(--lh-tight) var(--sans); color: var(--calm-text); letter-spacing: 0; }
