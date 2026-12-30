@@ -827,7 +827,7 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
 .sell-buyers .what { color: var(--muted); }
 .sell-buyers .amt { color: var(--gold); text-align: right; }
 .sell-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
-.sell-btn.sell-tool { display: grid; gap: 5px; justify-items: center; padding: 14px 6px 12px; text-align: center; }
+.sell-btn.sell-tool { display: grid; gap: 5px; justify-items: center; align-content: center; padding: 14px 6px 12px; text-align: center; }
 .sell-tool b { font: 700 16px/1 Pixel; }
 .sell-tool small { font: 400 11px var(--sans); color: var(--dim); letter-spacing: 0; }
 .sell-tool.grn { border-color: color-mix(in srgb, var(--veg) 60%, transparent); } .sell-tool.grn b { color: var(--veg); }

@@ -189,10 +189,11 @@ function sellSheet(ctx) {
     const tools = el('div', 'sell-tools');
     const tool = (glyph, label, hint, cls, fn) => {
       const x = btn('', 'sell-tool ' + cls, fn);
-      x.append(el('b', '', glyph), el('span', '', label), el('small', '', hint));
+      x.append(el('b', '', glyph), el('span', '', label));
+      if (hint) x.append(el('small', '', hint));
       return x;
     };
-    const sold = tool('✓', 'SOLD + SEND QR', 'Sends them the QR', 'grn', () => openSell(date, c, 'sold'));
+    const sold = tool('✓', 'SOLD + SEND QR', '', 'grn', () => openSell(date, c, 'sold'));
     sold.dataset.focus = '1';
     const stop = tool('✕', 'STOP SELLING', 'Deletes the offer posts', 'red', () => {
       if (stop.dataset.sure) return run({ action: 'cancel', id: t.id }, 'Stopped. The offer posts are being deleted.');
