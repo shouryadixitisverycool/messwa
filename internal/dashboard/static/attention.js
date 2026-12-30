@@ -84,7 +84,7 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
   async function openSale(id, buyer) {
     const r = await fetch('api/attention-sale?id=' + id, { cache: 'no-store' });
     if (!r.ok) throw new Error('Could not open that sale.');
-    const v = await r.json();
+    const v = await parseJSON(r, 'Could not open that sale.');
     if (openSaleBuyer(v, buyer)) return;
     if (v.state === 'active') {
       // The ledger may be missing or stale (Buy never refreshes it), so
@@ -124,7 +124,7 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
       go.onclick = async (e) => {
         e.preventDefault();
         note.textContent = '';
-        try { await openSale(item.task, item.buyer); } catch (err) { note.textContent = err.message; }
+        try { await openSale(item.task, item.buyer); } catch (err) { note.textContent = plainError(err).message; }
       };
     }
     acts.append(go);
@@ -134,7 +134,7 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
       done.title = 'Hide this until it changes';
       done.onclick = async () => {
         done.disabled = true;
-        try { await resolve(item.id); } catch (err) { note.textContent = err.message; done.disabled = false; }
+        try { await resolve(item.id); } catch (err) { note.textContent = plainError(err).message; done.disabled = false; }
       };
       acts.append(done);
     }
@@ -181,8 +181,8 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
       const asked = Date.now();
       const r = await fetch('api/attention', { cache: 'no-store' });
       if (r.status === 401 || r.status === 403) { items = []; draw(); return; }
-      if (!r.ok) throw new Error('Couldn\'t refresh this list.');
-      items = (await r.json()).filter((x) => !(resolvedAt.get(x.id) >= asked));
+      if (!r.ok) throw new Error("Couldn't refresh this list.");
+      items = (await parseJSON(r, "Couldn't refresh this list.")).filter((x) => !(resolvedAt.get(x.id) >= asked));
       for (const [id, at] of resolvedAt) if (at < asked) resolvedAt.delete(id);
       note.textContent = '';
       keepScroll(draw);
@@ -191,10 +191,12 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
         history.replaceState(null, '', location.pathname + location.search);
         // Its own catch, so a sale with nothing to open doesn't read as a
         // failed refresh.
-        try { await openSale(Number(m[1]), m[2] && decodeURIComponent(m[2])); } catch (err) { note.textContent = err.message; }
+        try { await openSale(Number(m[1]), m[2] && decodeURIComponent(m[2])); } catch (err) { note.textContent = plainError(err).message; }
       }
     } catch (e) {
-      note.textContent = e.message + ' Showing what loaded last.';
+      const msg = plainError(e, "Couldn't refresh this list.").message.trim();
+      const ended = /[.!?]$/.test(msg) ? msg : `${msg}.`;
+      note.textContent = `${ended} Showing what loaded last.`;
     } finally { busy = false; }
   }
 

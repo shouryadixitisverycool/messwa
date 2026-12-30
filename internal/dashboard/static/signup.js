@@ -32,6 +32,7 @@ $('form').addEventListener('submit', async (e) => {
   const go = $('go');
   go.disabled = true;
   go.textContent = 'Creating…';
+  const fallback = "Couldn't create your account right now. Your details are still here. Try again.";
   try {
     const r = await fetch('api/signup', {
       method: 'POST',
@@ -39,17 +40,14 @@ $('form').addEventListener('submit', async (e) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: $('name').value.trim(), password: $('password').value }),
     });
-    const d = await r.json().catch(() => ({}));
     if (!r.ok) {
-      const fallback = "Couldn't create your account right now. Your details are still here, try again.";
-      throw new Error(d.error || (r.status === 429 && typeof httpError === 'function' ? httpError(r.status) : fallback));
+      const d = await r.json().catch(() => ({}));
+      throw new Error((d && d.error) || (r.status === 429 ? httpError(r.status) : fallback));
     }
     go.textContent = 'Account created';
     location.href = 'welcome.html';
   } catch (x) {
-    const err = typeof plainError === 'function'
-      ? plainError(x, "Couldn't create your account right now. Your details are still here, try again.")
-      : x;
+    const err = plainError(x, fallback);
     fail(/name/i.test(err.message) ? 'name' : '', err.message);
     go.disabled = false;
     go.textContent = 'Create account';

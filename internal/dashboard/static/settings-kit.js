@@ -86,9 +86,12 @@ async function startSettings(url) {
       onReset(true);
       showErr();
     } catch (e) {
-      const msg = (typeof plainError === 'function' ? plainError(e) : e).message || String(e);
+      const msg = plainError(e).message.trim();
       const ended = /[.!?]$/.test(msg) ? msg : `${msg}.`;
-      showErr(new Error(`Not saved: ${ended} Your changes are still here.`));
+      const uncertain = /Couldn't reach the server|Couldn't read the server's reply/i.test(msg);
+      const prefix = uncertain ? "Couldn't confirm the save." : 'Not saved.';
+      const tail = /\breload\b/i.test(msg) ? '' : ' Your changes are still here.';
+      showErr(new Error(`${prefix} ${ended}${tail}`));
     } finally {
       saving = false;
     }
@@ -110,11 +113,11 @@ async function startSettings(url) {
     if (r.status === 401) { toLogin(); return false; }
     if (!r.ok) {
       const d = await r.json().catch(() => ({}));
-      throw new Error(d.error || (typeof httpError === 'function' ? httpError(r.status, "Couldn't load settings.") : "Couldn't load settings."));
+      throw new Error((d && d.error) || httpError(r.status, "Couldn't load settings."));
     }
-    D = await r.json();
+    D = await parseJSON(r, "Couldn't load settings.");
   } catch (e) {
-    showErr(typeof plainError === 'function' ? plainError(e, "Couldn't load settings.") : e);
+    showErr(plainError(e, "Couldn't load settings."));
     return false;
   }
   if (early) {

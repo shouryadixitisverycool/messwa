@@ -372,13 +372,16 @@ $('upiFile').addEventListener('change', async () => {
     const m = await me();
     const r = await fetch('api/upi-qr', { method: 'POST', cache: 'no-store', headers: { 'X-CSRF-Token': m.csrf }, body });
     if (r.status === 401) return toLogin();
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.error || (typeof httpError === 'function' ? httpError(r.status, "Couldn't read that QR image.") : "Couldn't read that QR image."));
+    if (!r.ok) {
+      const data = await r.json().catch(() => ({}));
+      throw new Error((data && data.error) || httpError(r.status, "Couldn't read that QR image."));
+    }
+    const data = await parseJSON(r, "Couldn't read that QR image.");
     set('sell.upi', data.upi);
     $('upiCap').textContent = '';
   } catch (e) {
     // Shown next to the field: #err sits behind the open picker.
-    $('upiCap').textContent = (typeof plainError === 'function' ? plainError(e, "Couldn't read that QR image.") : e).message || String(e);
+    $('upiCap').textContent = plainError(e, "Couldn't read that QR image.").message;
   } finally {
     $('upiPick').disabled = false;
   }

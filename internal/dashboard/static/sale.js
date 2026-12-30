@@ -484,13 +484,14 @@ function saleActionForm(v, action, buyer) {
     try {
       await send('POST', 'api/sell-action', data);
       closeModal();
-      toast(
-        action === 'stop' ? 'Stopped. The offer posts are being deleted.'
-          : action === 'sold' ? 'Sold. The QR is on its way.'
-            : action === 'add' ? 'Buyer added. Opening quote sent.'
-              : action === 'mute' ? 'Buyer muted for this sale.'
-                : 'Buyer unmuted.'
-      );
+      const doneMsg = {
+        stop: 'Stopped. The offer posts are being deleted.',
+        sold: 'Sold. The QR is on its way.',
+        add: 'Buyer added. The bot will send the opening quote.',
+        mute: 'Buyer muted for this sale.',
+        unmute: 'Buyer unmuted.',
+      };
+      toast(doneMsg[action] || 'Buyer updated.');
       await load();
     } catch (err) { error.textContent = err.message; submit.disabled = false; }
   });

@@ -640,6 +640,8 @@ function toLogin() {
 // ---------- errors ----------
 
 // ERRHELPERS-START
+const FETCH_ERR_RE = /^(Failed to fetch|Load failed|fetch failed|NetworkError\b|The Internet connection appears to be offline)/i;
+
 // httpError turns an HTTP status with no server error message into plain words.
 function httpError(status, fallback) {
   if (status === 429) return 'Too many requests. Wait a moment and try again.';
@@ -648,14 +650,29 @@ function httpError(status, fallback) {
 }
 
 // plainError turns browser-raw fetch failures (Chrome's "Failed to fetch",
-// Safari's "Load failed", Firefox's "NetworkError...") into plain words.
+// Safari's "Load failed", Firefox's "NetworkError...") into plain words while
+// leaving programming errors, AbortErrors and server messages intact.
 function plainError(err, fallback) {
+  if (err && err.name === 'AbortError') return err;
   const msg = err && typeof err === 'object' && 'message' in err ? String(err.message || '') : String(err || '');
-  if (err instanceof TypeError || (err && err.name === 'TypeError') || /Failed to fetch|Load failed|NetworkError|network error/i.test(msg)) {
+  if (FETCH_ERR_RE.test(msg)) {
     return new Error("Couldn't reach the server. Check your connection and try again.");
   }
   if (!msg) return new Error(fallback || "Couldn't complete that request. Try again.");
   return err instanceof Error ? err : new Error(msg);
+}
+
+// parseJSON reads a successful JSON response body or throws a plain error if
+// the reply is truncated or not valid JSON.
+async function parseJSON(r, fallback) {
+  try {
+    return await r.json();
+  } catch (err) {
+    if (err instanceof SyntaxError || (err && err.name === 'SyntaxError')) {
+      throw new Error(fallback || "Couldn't read the server's reply. Try again.");
+    }
+    throw plainError(err, fallback || "Couldn't read the server's reply. Try again.");
+  }
 }
 // ERRHELPERS-END
 
@@ -663,10 +680,13 @@ let mePromise = null;
 // me is the signed-in user: {name, role, mess_key_set, can_store_keys, csrf}.
 function me() {
   if (!mePromise) {
-    mePromise = fetch('api/me', { cache: 'no-store' }).then((r) => {
+    mePromise = fetch('api/me', { cache: 'no-store' }).then(async (r) => {
       if (r.status === 401) { toLogin(); throw new Error('signed out'); }
-      if (!r.ok) throw new Error(httpError(r.status, "Couldn't load your account."));
-      return r.json();
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}));
+        throw new Error((d && d.error) || httpError(r.status, "Couldn't load your account."));
+      }
+      return parseJSON(r, "Couldn't load your account.");
     }, (err) => {
       throw plainError(err);
     });
@@ -679,7 +699,7 @@ function me() {
 // It resolves to the parsed body ({} when empty) or throws Error(message).
 async function send(method, path, body, opts) {
   const m = await me();
-  let r;
+  let r, text;
   try {
     r = await fetch(path, {
       method,
@@ -688,12 +708,12 @@ async function send(method, path, body, opts) {
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: opts && opts.signal,
     });
+    if (r.status === 401) { toLogin(); throw new Error('signed out'); }
+    text = await r.text();
   } catch (err) {
-    if (err && err.name === 'AbortError') throw err;
+    if (err && (err.name === 'AbortError' || err.message === 'signed out')) throw err;
     throw plainError(err);
   }
-  if (r.status === 401) { toLogin(); throw new Error('signed out'); }
-  const text = await r.text();
   let data = {};
   if (text) {
     try {
@@ -702,7 +722,7 @@ async function send(method, path, body, opts) {
       if (r.ok) throw new Error("Couldn't read the server's reply. Try again.");
     }
   }
-  if (!r.ok) throw new Error(data.error || httpError(r.status));
+  if (!r.ok) throw new Error((data && data.error) || httpError(r.status));
   return data;
 }
 

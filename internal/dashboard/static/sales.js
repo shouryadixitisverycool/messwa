@@ -493,14 +493,17 @@ function openFriendForm() {
       const m = await me();
       const r = await fetch('api/friend-sale', { method: 'POST', cache: 'no-store', headers: { 'X-CSRF-Token': m.csrf }, body });
       if (r.status === 401) return toLogin();
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(data.error || (typeof httpError === 'function' ? httpError(r.status, "Couldn't start the sale. Try again.") : "Couldn't start the sale. Try again."));
+      if (!r.ok) {
+        const data = await r.json().catch(() => ({}));
+        throw new Error((data && data.error) || httpError(r.status, "Couldn't start the sale. Try again."));
+      }
+      const data = await parseJSON(r, "Couldn't start the sale. Try again.");
       closeModal();
       const whose = friend.value.trim() ? `${friend.value.trim()}'s` : "your friend's";
       toast(data.at ? `Scheduled. ${cap(whose)} ${w.meal} goes up at ${hm(data.at)}` : `Selling ${whose} ${w.meal}`);
       load();
     } catch (err) {
-      error.textContent = (typeof plainError === 'function' ? plainError(err, "Couldn't start the sale. Try again.") : err).message;
+      error.textContent = plainError(err, "Couldn't start the sale. Try again.").message;
       submit.disabled = cancel.disabled = false;
     }
   });

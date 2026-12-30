@@ -325,13 +325,15 @@ async function loadRecurringRules() {
     const response = await fetch('api/recurring-rules', { cache: 'no-store' });
     if (response.status === 401 || response.status === 403) return;
     if (!response.ok) throw new Error('Could not refresh recurring rules.');
-    recurringRules = await response.json();
+    recurringRules = typeof parseJSON === 'function'
+      ? await parseJSON(response, 'Could not refresh recurring rules.')
+      : await response.json();
     recurringLoadedAt = Date.now();
     $('ruleListError').textContent = '';
     keepScroll(renderRecurringRules);
     if (!recurringInitialized && D) editRecurringRule(undefined, false);
     openRecurringHash();
-  } catch (e) { $('ruleListError').textContent = e.message; }
+  } catch (e) { $('ruleListError').textContent = (typeof plainError === 'function' ? plainError(e, 'Could not refresh recurring rules.') : e).message; }
   finally { recurringLoading = false; }
 }
 
@@ -402,7 +404,7 @@ $('rulePreview').onclick = async () => {
     $('rulePreview').hidden = true;
     $('ruleSave').hidden = false;
     ok = true;
-  } catch (e) { $('ruleError').textContent = e.message; invalidateRulePreview(); }
+  } catch (e) { $('ruleError').textContent = (typeof plainError === 'function' ? plainError(e) : e).message; invalidateRulePreview(); }
   finally { setRuleBusy(false); $('ruleSave').disabled = !ok; }
 };
 
@@ -418,7 +420,7 @@ $('ruleForm').addEventListener('submit', async (e) => {
     editRecurringRule(saved, false);
     if (typeof toast === 'function') toast(saved.last_error ? `Rule saved. Scheduling will retry: ${saved.last_error}` : `Saved ${saved.name}. Its meals show in the ledger.`);
     await loadRecurringRules(); await load();
-  } catch (error) { $('ruleError').textContent = error.message; }
+  } catch (error) { $('ruleError').textContent = (typeof plainError === 'function' ? plainError(error) : error).message; }
   finally { setRuleBusy(false); }
 });
 
@@ -432,7 +434,7 @@ $('ruleDelete').onclick = async () => {
     editRecurringRule(undefined, false);
     if (typeof toast === 'function') toast('Rule deleted. Meals already selling carry on.');
     await loadRecurringRules(); await load();
-  } catch (e) { $('ruleError').textContent = e.message; }
+  } catch (e) { $('ruleError').textContent = (typeof plainError === 'function' ? plainError(e) : e).message; }
   finally { setRuleBusy(false); }
 };
 
