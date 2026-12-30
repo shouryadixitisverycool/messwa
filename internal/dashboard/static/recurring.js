@@ -307,7 +307,7 @@ function editRecurringRule(rule, open = true) {
 // ruleListPrice is a rule's price for its row: the fixed range, or the
 // percentages around the median when every meal shares them.
 function ruleListPrice(r) {
-  if (r.pricing !== 'median') return r.min === r.max ? `₹${r.min}` : `₹${r.min}-${r.max}`;
+  if (r.pricing !== 'median') return r.min === r.max ? `₹${r.min}` : `₹${r.min}–${r.max}`;
   const rels = r.meals.map((m) => r.relative?.[m]).filter(Boolean);
   const same = rels.length && rels.every((x) => x.low === rels[0].low && x.high === rels[0].high);
   return same ? `${signedPct(rels[0].low)}/${signedPct(rels[0].high)} median` : 'vs median';

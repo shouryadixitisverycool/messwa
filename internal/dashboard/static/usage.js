@@ -33,7 +33,7 @@ function median(xs) {
 }
 function dur(sec) {
   const m = Math.round(Math.max(0, sec) / 60);
-  return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`;
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
 }
 function ago(unix) {
   if (!unix) return '-';
@@ -321,7 +321,7 @@ function renderUsers(users) {
     if (st.vs == null) vs.append(el('span', 'dim', '-'));
     else {
       const v = Math.round(st.vs);
-      vs.append(el('span', v > 5 ? 'neg' : v < -5 ? 'pos' : '', `${v > 0 ? '+' : ''}${v}`));
+      vs.append(el('span', v > 5 ? 'neg' : v < -5 ? 'pos' : '', `${v > 0 ? '+' : v < 0 ? '−' : ''}₹${Math.abs(v)}`));
     }
     const spark = el('td');
     if (live(u) && u.days.length) spark.append(sparkline(u, cls));
@@ -473,14 +473,14 @@ function renderPrice(users) {
     host.replaceChildren(el('p', 'u-note', 'No sales with a market price in this range.'));
     return;
   }
-  const rh = 22, TOP = 16, B = 18, L = 76, R = 12;
+  const rh = 22, TOP = 16, B = 18, L = 76, R = 20;
   const H = TOP + rows.length * rh + B;
   const [s, W] = chart(host, H);
   const ext = niceMax(Math.max(10, ...rows.map((r) => Math.abs(r.st.vs))));
   const x = (v) => L + ((W - L - R) * (v + ext)) / (2 * ext);
   for (const v of [-ext, -ext / 2, 0, ext / 2, ext]) {
     S('line', { x1: x(v), x2: x(v), y1: TOP - 4, y2: H - B, stroke: v ? '#1d2330' : '#586076' }, s);
-    T(s, x(v), H - 4, `${v > 0 ? '+' : ''}${v}`, { 'text-anchor': 'middle' });
+    T(s, x(v), H - 4, v === 0 ? '₹0' : `${v > 0 ? '+' : '−'}₹${Math.abs(v)}`, { 'text-anchor': 'middle' });
   }
   T(s, x(-ext) + 2, 10, '← cheaper');
   T(s, x(ext) - 2, 10, 'pricier →', { 'text-anchor': 'end' });

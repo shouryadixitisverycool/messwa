@@ -63,7 +63,7 @@ function makeSellFixture() {
       return e;
     },
     cap: (s) => (s ? s[0].toUpperCase() + s.slice(1) : ''),
-    rupees: (n) => `₹${Math.round(n)}`,
+    rupees: (n) => '₹' + (Number.isInteger(n) ? n.toLocaleString('en-IN') : n.toFixed(2)),
     hideTip: () => {},
     messColor: () => '#ffc53d',
     send: async (method, url, body) => {
@@ -143,4 +143,23 @@ test('scheduleView shows ignore-unregistered toggle for scheduled extras and bum
   assert.equal(f.reloaded(), 1);
   const swAfter = f.sheet.querySelector('.sell-sw');
   assert.equal(swAfter.attrs['aria-checked'], 'false');
+});
+
+test('priceText uses one rupee sign with an en dash and listWord omits zero minutes', () => {
+  const f = makeSellFixture();
+  assert.equal(f.sell.priceText({ min: 40, max: 80 }), '₹40–80');
+  assert.equal(f.sell.priceText({ min: 1000, max: 1500 }), '₹1,000–1,500');
+  assert.equal(f.sell.priceText({ min: 45, max: 45 }), '₹45');
+  assert.equal(f.sell.priceText({ min: 40, max: 80.5 }), '₹40–80.50');
+  const cell = {
+    meal: 'lunch',
+    mess: 'kadamba',
+    diet: 'veg',
+    start: 1794803600,
+    end: 1794810800,
+    state: 'scheduled',
+    schedule: { id: 1, revision: 1, at: 1794802700, min: 40, max: 80 },
+  };
+  f.sell.open('2026-11-16', cell);
+  assert.match(f.sheet.querySelector('.sub').textContent, /starts in 1h$/);
 });

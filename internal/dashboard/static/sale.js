@@ -10,7 +10,7 @@
 // only ever reach the page through textContent.
 
 const C = { red: '#ff6b5b', egg: '#f2b51b', veg: '#34c463', gold: '#ffc53d', blue: '#5aa9ff', dim: '#586076', mut: '#8b94a7', line: '#262d3b' };
-const rup = (x) => '₹' + (Number.isInteger(x) ? x : x.toFixed(2));
+const rup = (x) => '₹' + (Number.isInteger(x) ? x.toLocaleString('en-IN') : x.toFixed(2));
 // A friend's meal is stored under a slot like "dinner#f1"; show "dinner"
 // and whose it is.
 // An extra sold apart from its meal (an egg with Kadamba's dinner) is
@@ -647,7 +647,7 @@ function chatBubble(m, b, url, day) {
     img.loading = 'lazy';
     row.append(img);
   } else if (ATTACHMENT_WORD[m.kind]) {
-    row.append(el('p', 'cv-text dim', `${ATTACHMENT_WORD[m.kind]} unavailable. It may have been over 10 MiB or failed to download.`));
+    row.append(el('p', 'cv-text dim', `${ATTACHMENT_WORD[m.kind]} unavailable. It may have been over 10 MB or failed to download.`));
   }
   return row;
 }

@@ -41,12 +41,12 @@ function dayWord(date) {
   if (date === ymd(n)) return 'today';
   if (date === ymd(n + 86400)) return 'tomorrow';
   if (date === ymd(n - 86400)) return 'yesterday';
-  return date;
+  return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z'));
 }
 function dur(sec) {
   const m = Math.max(1, Math.round(sec / 60));
   if (m < 60) return `${m}m`;
-  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+  return `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
 }
 function ago(u) {
   const s = now() - u;

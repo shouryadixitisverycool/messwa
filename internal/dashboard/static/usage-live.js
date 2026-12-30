@@ -11,8 +11,8 @@ const LV = { data: null, at: 0, filter: 'all', streaming: false, busy: false, ag
 const lvNow = () => LV.data.now + Math.round((Date.now() - LV.at) / 1000);
 const lvBase = (meal) => meal.split('#')[0];
 const lvMin = (sec) => Math.max(0, Math.round(sec / 60));
-const lvDur = (sec) => { const m = lvMin(sec); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
-const lvClock = (unix) => new Date(unix * 1000).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: (typeof D !== 'undefined' && D && D.tz) || undefined }).toLowerCase();
+const lvDur = (sec) => { const m = lvMin(sec); return m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`; };
+const lvClock = (unix) => new Date(unix * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: (typeof D !== 'undefined' && D && D.tz) || undefined });
 const LV_QUIET = 45 * 60; // no replies this long reads as slow
 
 let lvTimer = 0;
@@ -187,7 +187,7 @@ function lvRender() {
     ['', String(tasks.length), 'ON SALE', `${users} ${users === 1 ? 'user' : 'users'} · ${sumOf('groups')} group posts`],
     ['hand', String(sumOf('in_line')), 'IN LINE', 'buyers who replied'],
     ['ok', String(sumOf('paying')), 'PAYING NOW', 'payment prompt open'],
-    ['', gap == null ? '-' : `${gap > 0 ? '+' : gap < 0 ? '-' : ''}₹${Math.abs(gap)}`, 'ASK VS MARKET', 'average over median ask'],
+    ['', gap == null ? '-' : `${gap > 0 ? '+' : gap < 0 ? '−' : ''}₹${Math.abs(gap)}`, 'ASK VS MARKET', 'average over median ask'],
     [problems ? 'bad' : '', String(problems), 'PROBLEMS', 'offline or failed posts'],
   ];
   $('lvKpis').replaceChildren(...kp.map(([c, v, k, e]) => {
@@ -251,7 +251,7 @@ function lvCard(t, frac) {
   l2.append(range);
   if (t.market != null) {
     const d = Math.round(t.max - t.market);
-    l2.append(` · market ₹${Math.round(t.market)} `, el('span', d > 0 ? 'pos' : d < 0 ? 'neg' : 'eq', d === 0 ? '(same)' : `(${d > 0 ? '+' : ''}${d})`));
+    l2.append(` · market ₹${Math.round(t.market)} `, el('span', d > 0 ? 'pos' : d < 0 ? 'neg' : 'eq', d === 0 ? '(same)' : `(${d > 0 ? '+' : '−'}₹${Math.abs(d)})`));
   }
   const st = el('span', 'lv-st ' + t.st[0]);
   st.append(el('i'), el('span', '', t.st[1]));

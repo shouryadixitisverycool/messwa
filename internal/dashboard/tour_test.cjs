@@ -47,6 +47,7 @@ test('the welcome tour starts on Home and the Buy tour on Buy, by themselves', (
   for (const [page, name] of Object.entries(AUTO_TOURS)) assert.equal(TOURS[name][0].page, page);
   // The Buy tour opens on the board itself, the part a new user came for.
   assert.equal(TOURS.buy[0].target, '#grid');
+  assert.match(TOURS.buy.find((s) => s.target === '#day').body, /06:00 to midnight/);
 });
 
 test('every stop names a page the tour can go to', () => {

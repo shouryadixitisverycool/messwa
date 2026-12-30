@@ -17,7 +17,7 @@
 //
 // The pure helpers come first so live_test.cjs can load them in node.
 
-const liveRup = (x) => '₹' + (Number.isInteger(x) ? x : Number(x).toFixed(2));
+const liveRup = (x) => '₹' + (Number.isInteger(x) ? x.toLocaleString('en-IN') : Number(x).toFixed(2));
 const liveMeal = (v) => v.base_meal || String(v.meal || '').split('#')[0];
 const liveCap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
@@ -585,7 +585,7 @@ if (typeof document !== 'undefined' && document.getElementById('liveSales')) {
       const frac = until > from ? left / (until - from) : 0;
       r.querySelector('.arc').style.strokeDashoffset = String(100 - frac * 100);
       const mins = Math.ceil(left / 60);
-      r.querySelector('.live-left').textContent = !until ? '' : mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m left`
+      r.querySelector('.live-left').textContent = !until ? '' : mins >= 60 ? `${Math.floor(mins / 60)}h${mins % 60 ? ` ${mins % 60}m` : ''} left`
         : left >= 60 ? `${mins}m left` : left > 0 ? 'Ending' : 'Ended';
     }
     for (const i of box.querySelectorAll('.live-drain i')) {

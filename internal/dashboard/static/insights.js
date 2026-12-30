@@ -52,7 +52,7 @@ function median(xs) {
 const fmtPhone = (p) => (/^\+91\d{10}$/.test(p) ? `+91 ${p.slice(3, 8)} ${p.slice(8)}` : p);
 function dur(sec) {
   const m = Math.round(Math.max(0, sec) / 60);
-  return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`;
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
 }
 const messName = (m) => (m ? cap(m) : 'No mess');
 const slotName = (mess, wd, meal) => `${messName(mess)} · ${WD_LONG[wd]} ${meal}`;

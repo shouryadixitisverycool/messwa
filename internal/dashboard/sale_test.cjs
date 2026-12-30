@@ -74,3 +74,14 @@ test('a payment draws as a card with its amount and note', () => {
 test('a payment with no readable amount stays plain text', () => {
   assert.equal(payCtx.payCard({ text: 'Amount unavailable.\nNote: lunch', at: 1 }), null);
 });
+
+test('rup uses Indian integer grouping and attachment fallback uses MB', () => {
+  const rCtx = vm.createContext({ setInterval() {}, el: node, hm: () => '19:44' });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'static/sale.js'), 'utf8') + '\nthis.rup = rup; this.chatBubble = chatBubble;', rCtx);
+  assert.equal(rCtx.rup(1200), '₹1,200');
+  assert.equal(rCtx.rup(100000), '₹1,00,000');
+  assert.equal(rCtx.rup(65.5), '₹65.50');
+  const row = rCtx.chatBubble({ id: '1', kind: 'image', from_me: false, at: 1, media: false }, { name: 'Rohan' }, 'api/chat?x=1');
+  assert.ok(texts(row).some((t) => t.includes('over 10 MB')));
+  assert.ok(!texts(row).some((t) => t.includes('MiB')));
+});

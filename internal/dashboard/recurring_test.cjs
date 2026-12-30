@@ -117,3 +117,9 @@ test('ignore unregistered meals defaults on and saves explicit off',async()=>{
  await f.$('rulePreview').onclick();await f.$('ruleForm').listeners.submit({preventDefault(){}});
  assert.equal(f.calls.filter(c=>c.action==='save').at(-1).rule.ignore_unregistered,false);
 });
+
+test('ruleListPrice uses an en dash for ranges',async()=>{
+ const f=await fixture();
+ assert.equal(f.run("ruleListPrice({min:40,max:80})"),'₹40–80');
+ assert.equal(f.run("ruleListPrice({min:50,max:50})"),'₹50');
+});

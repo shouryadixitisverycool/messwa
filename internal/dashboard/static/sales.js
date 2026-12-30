@@ -27,7 +27,7 @@ function dur(sec) {
   sec = Math.max(0, Math.round(sec));
   if (sec < 60) return `${sec}s`;
   const m = Math.round(sec / 60);
-  return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`;
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
 }
 const fmtPhone = (p) => (/^\+91\d{10}$/.test(p) ? `+91 ${p.slice(3, 8)} ${p.slice(8)}` : p);
 const messName = (m) => (m ? cap(m) : 'Unknown mess');
@@ -190,14 +190,14 @@ function cellNode(date, c) {
   } else if (c.state === 'selling') {
     const t = c.task;
     const p = el('div', 'price range');
-    p.append(el('span', 'r', '₹'), t.min === t.max ? String(t.min) : `${t.min}-${t.max}`);
+    p.append(el('span', 'r', '₹'), t.min === t.max ? String(t.min) : `${t.min}–${t.max}`);
     if (c.diet) n.append(span('diet', dietMark(c.diet)));
     n.append(span('messg', messIcon(c.mess)), p, el('div', 'glint'), el('span', 'live-dot'));
     if (t.autopilot) n.append(el('span', 'auto-tag', '✈'));
   } else if (c.state === 'scheduled') {
     const sc = c.schedule;
     const p = el('div', 'price range');
-    p.append(el('span', 'r', '₹'), sc.min === sc.max ? String(sc.min) : `${sc.min}-${sc.max}`);
+    p.append(el('span', 'r', '₹'), sc.min === sc.max ? String(sc.min) : `${sc.min}–${sc.max}`);
     if (c.diet) n.append(span('diet', dietMark(c.diet)));
     // No mess icon: the tag's time needs the room.
     n.append(p, el('span', 'sell-tag', hm(sc.at)));
@@ -300,7 +300,7 @@ function cellLines(date, c, opts = {}) {
     lines.push({ rar: 'WASTED', c: 'cc' });
   } else if (c.state === 'selling') {
     const t = c.task;
-    lines.push([{ t: 'Selling now for ', c: 'c7' }, { t: t.min === t.max ? rupees(t.min) : `${rupees(t.min)}-${rupees(t.max)}`, c: 'c6' }]);
+    lines.push([{ t: 'Selling now for ', c: 'c7' }, { t: priceText(t), c: 'c6' }]);
     const a = askLine('Median ask ');
     if (a) lines.push(a);
     lines.push([{ t: 'Window closes ', c: 'c7' }, { t: hm(c.end), c: 'ce' }, { t: ` (in ${dur(c.end - now())})`, c: 'c8' }]);
