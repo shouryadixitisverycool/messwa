@@ -23,7 +23,7 @@
 .saved-v small { font-size: 8px; color: var(--muted); text-shadow: none; margin-left: 4px; }
 .xp-bar { position: relative; height: 12px; border-radius: 2px; background: #0c0f08; border: 1px solid #000; box-shadow: 0 0 0 1px #2a3320; overflow: hidden; }
 .xp-bar i { position: absolute; top: 0; bottom: 0; left: 0; width: 0; }
-.xp-bar .earned { background: linear-gradient(180deg, #c8ff7a 0, #80ff20 30%, #46a800 100%); }
+.xp-bar .earned { background: #6ad41a; }
 .xp-bar .could {
   background: repeating-linear-gradient(135deg, rgba(255, 197, 61, .55) 0 3px, rgba(255, 197, 61, .12) 3px 6px);
   box-shadow: inset 0 0 0 1px rgba(255, 197, 61, .5);
@@ -67,12 +67,9 @@
 /* A tooltip that stays put: the inspectors beside the ledger and regulars. */
 .panel {
   padding: 9px 12px 10px;
-  border: 2px solid transparent;
+  border: 1px solid var(--line);
   border-radius: 7px;
-  background:
-    linear-gradient(rgba(16, 0, 16, .95), rgba(16, 0, 16, .95)) padding-box,
-    linear-gradient(180deg, #5a1cff, #2a0a80) border-box;
-  box-shadow: 0 0 0 1px #0d000d, 0 18px 40px rgba(0, 0, 0, .45);
+  background: var(--slot);
   font-size: 13px;
   line-height: 1.5;
   min-height: 64px;
@@ -96,7 +93,7 @@
 
 .heads { display: grid; grid-template-columns: repeat(auto-fill, var(--s)); gap: var(--gap); }
 .heads .slot > svg { position: absolute; left: 50%; top: 46%; width: 44%; height: 44%; transform: translate(-50%, -50%); filter: drop-shadow(2px 2px 0 rgba(0, 0, 0, .45)); }
-.heads .pip { position: absolute; left: 6px; top: 6px; width: 6px; height: 6px; border-radius: 1px; background: var(--m); box-shadow: 0 0 6px var(--m); }
+.heads .pip { position: absolute; left: 6px; top: 6px; width: 6px; height: 6px; border-radius: 1px; background: var(--m); }
 .heads .slot.tiered { border-color: color-mix(in srgb, var(--m) 45%, transparent); }
 .rbody { display: flex; gap: 16px; margin-top: 14px; align-items: flex-start; }
 .rbody .panel { flex: 1; min-width: 0; }
@@ -144,7 +141,7 @@
 
 /* ---------- selling from the ledger ---------- */
 
-.sw.l { border-color: color-mix(in srgb, var(--gold) 70%, transparent); box-shadow: 0 0 6px rgba(255, 197, 61, .35); }
+.sw.l { border-color: color-mix(in srgb, var(--gold) 70%, transparent); }
 .cell.sellable { cursor: pointer; }
 .cell.is-open.sellable { border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
 .cell.is-open.sellable:hover, .cell.is-open.sellable:focus-visible { border-style: solid; }
@@ -234,10 +231,10 @@ button.friend { cursor: pointer; }
 }
 .cell.kept .stamp { color: var(--muted); }
 .cell.kept .ghost { opacity: .18; }
-.cell.issue { border: 1px solid #ff6b5b; box-shadow: 0 0 8px rgba(255, 107, 91, .35); }
+.cell.issue { border: 1px solid #ff6b5b; }
 .cell.retry { animation: ring 2.4s ease-out infinite; }
 .sw.p { border: 2px solid var(--gold); background: color-mix(in srgb, var(--gold) 12%, var(--slot)); }
-.sw.x { border-color: #ff6b5b; box-shadow: 0 0 6px rgba(255, 107, 91, .45); }
+.sw.x { border-color: #ff6b5b; }
 
 .side-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
 .cal-multi {
@@ -252,7 +249,7 @@ button.friend { cursor: pointer; }
 .cal-multi:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 /* The panel, with a meal or a pick open in it. */
-.panel.calm { background: linear-gradient(rgba(16, 0, 16, .95), rgba(16, 0, 16, .95)) padding-box, linear-gradient(180deg, #3a1a90, #1c0a55) border-box; }
+.panel.calm { background: var(--panel); border-color: var(--line); }
 .cal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .cal-head > div { min-width: 0; }
 .cal-x { flex: none; display: grid; place-items: center; margin: -2px -4px 0 0; padding: 0; color: var(--text); }
@@ -515,11 +512,11 @@ button.cal-xslot:focus-visible { outline: 2px solid var(--gold); outline-offset:
 }
 .rw-sl input[type=range]::-webkit-slider-thumb {
   -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
-  background: var(--gold); box-shadow: 0 0 0 4px rgba(255, 197, 61, .18); cursor: pointer;
+  background: var(--gold); cursor: pointer;
 }
 .rw-sl input[type=range]::-moz-range-thumb {
   width: 16px; height: 16px; border: 0; border-radius: 50%;
-  background: var(--gold); box-shadow: 0 0 0 4px rgba(255, 197, 61, .18); cursor: pointer;
+  background: var(--gold); cursor: pointer;
 }
 .rw-sl input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(255, 197, 61, .45); }
 .rw-sl input[type=range]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px rgba(255, 197, 61, .45); }

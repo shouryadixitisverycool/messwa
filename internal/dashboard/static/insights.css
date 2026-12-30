@@ -9,7 +9,7 @@
 /* ---------- overview ---------- */
 
 .insights .saved-v { color: var(--gold); }
-#collectBar .earned { background: linear-gradient(180deg, #ffe08a 0, var(--gold) 35%, #c98a00 100%); }
+#collectBar .earned { background: var(--gold); }
 #collectBar::after { background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--days, 28) - 2px), rgba(0, 0, 0, .75) calc(100% / var(--days, 28) - 2px) calc(100% / var(--days, 28))); }
 .kpis.six { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 4px; }
 .kpis.six .kpi { padding: 10px 12px; border-radius: 12px; background: var(--slot); border: 1px solid #1e2431; container-type: inline-size; }
@@ -64,7 +64,7 @@ table.gala tr.base td { color: var(--muted); border-bottom: 0; }
 .wc.none { background: transparent; border-style: dashed; border-color: #262d3b; cursor: default; color: var(--dim); }
 .wc.thin { color: var(--muted); }
 .wc:not(.none):hover { border-color: color-mix(in srgb, var(--m) 70%, transparent); }
-.wc.on { border-color: var(--text); box-shadow: 0 0 0 1px var(--text), 0 0 16px color-mix(in srgb, var(--m) 40%, transparent); }
+.wc.on { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
 .wc .pips { position: absolute; left: 4px; bottom: 4px; display: flex; gap: 2px; }
 .wc .pips i { width: 3px; height: 3px; border-radius: 1px; background: rgba(255, 255, 255, .55); }
 .wc.hi .pips i { background: rgba(0, 0, 0, .45); }
@@ -152,8 +152,8 @@ table.sellers .slot-cell svg { width: 13px; height: 13px; }
    its choices in place, with a row at the top to go back. */
 .fbar { position: relative; flex: none; }
 .ftoggle { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 26px; padding: 0; }
-/* Any filter off its default: gold ring, gold glow and a dot in the corner. */
-.ftoggle.on { background: color-mix(in srgb, var(--gold) 14%, var(--slot)); box-shadow: 0 0 10px color-mix(in srgb, var(--gold) 35%, transparent); }
+/* Any filter off its default: gold tint and a dot in the corner. */
+.ftoggle.on { background: color-mix(in srgb, var(--gold) 14%, var(--slot)); }
 .ftoggle.on::after {
   content: ''; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px;
   background: var(--gold); border: 2px solid var(--bg); border-radius: 2px;
@@ -195,11 +195,10 @@ table.sellers .slot-cell svg { width: 13px; height: 13px; }
 .ftext b { font: 700 8px Pixel; letter-spacing: .7px; color: var(--dim); }
 .ftext span { font: 14px/1.2 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ftext small { font-size: 12px; color: var(--muted); }
-/* A group off its default, and the picked choice, glow gold. */
+/* A group off its default, and the picked choice, highlight gold. */
 .fitem.set .ftext span, .fopt.on .ftext span { color: var(--gold); }
 .fitem.set .ftile, .fopt.on .ftile {
   border-color: color-mix(in srgb, var(--gold) 65%, transparent);
-  box-shadow: inset 0 -2px 0 rgb(0 0 0 / .35), 0 0 8px color-mix(in srgb, var(--gold) 25%, transparent);
 }
 .fopt.on > svg { opacity: 1; }
 

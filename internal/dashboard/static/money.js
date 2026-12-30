@@ -65,9 +65,7 @@ function jarSvg() {
   const defs = svgNode('defs');
   const clip = svgNode('clipPath', { id: 'jarIn' });
   clip.append(svgNode('path', { d: 'M24 40 h112 a12 12 0 0 1 12 12 v108 a18 18 0 0 1 -18 18 h-100 a18 18 0 0 1 -18 -18 v-108 a12 12 0 0 1 12 -12z' }));
-  const g = svgNode('linearGradient', { id: 'coinG', x1: 0, y1: 0, x2: 0, y2: 1 });
-  g.append(svgNode('stop', { offset: '0', 'stop-color': '#f6d27a' }), svgNode('stop', { offset: '1', 'stop-color': '#c8902e' }));
-  defs.append(clip, g);
+  defs.append(clip);
   svg.append(defs);
   // Glass: body, neck, lid.
   svg.append(svgNode('path', { class: 'jar-glass', d: 'M24 40 h112 a12 12 0 0 1 12 12 v108 a18 18 0 0 1 -18 18 h-100 a18 18 0 0 1 -18 -18 v-108 a12 12 0 0 1 12 -12z' }));

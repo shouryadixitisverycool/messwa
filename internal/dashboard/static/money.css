@@ -19,7 +19,7 @@
 .jar-glass { fill: rgba(201, 211, 230, .035); stroke: var(--calm-line-2); stroke-width: 2; }
 .jar-lid { fill: var(--calm-2); stroke: var(--calm-line-2); stroke-width: 2; }
 .jar-shine { stroke: rgba(255, 255, 255, .07); stroke-width: 5; stroke-linecap: round; fill: none; }
-.coin-face { fill: url(#coinG); }
+.coin-face { fill: #f2c14e; }
 .coin-edge { fill: #8d6420; }
 .coin-ring { fill: none; stroke: rgba(255, 244, 210, .45); stroke-width: .8; }
 .jar.full .jar-glass { stroke: color-mix(in srgb, var(--calm-ok) 55%, var(--calm-line-2)); }
@@ -98,7 +98,7 @@
   border: 1.5px solid var(--calm-line-2); background: transparent;
   animation: dot-in var(--dur-3) var(--ease-spring) both;
 }
-.rdots i.on { border-color: #c8902e; background: radial-gradient(circle at 35% 30%, #f6d27a, #c8902e 70%); }
+.rdots i.on { border-color: #c8902e; background: #d9a43a; }
 .rdots i:nth-child(2) { animation-delay: 40ms; } .rdots i:nth-child(3) { animation-delay: 80ms; }
 .rdots i:nth-child(4) { animation-delay: 120ms; } .rdots i:nth-child(5) { animation-delay: 160ms; }
 .rdots i:nth-child(6) { animation-delay: 200ms; } .rdots i:nth-child(7) { animation-delay: 240ms; }
@@ -222,7 +222,7 @@ button.mpill:active:not(:disabled) { transform: scale(.97); }
 .money .cell.is-open.sellable { border-color: color-mix(in srgb, var(--calm-warn) 45%, transparent); }
 /* .lgrid lifts these past hover, active and sellable. */
 .money .lgrid .cell.picked { border: 2px solid var(--calm-warn); background: color-mix(in srgb, var(--calm-warn) 9%, var(--calm-2)); }
-.money .lgrid .cell.issue { border: 1px solid var(--calm-bad); box-shadow: 0 0 8px color-mix(in srgb, var(--calm-bad) 35%, transparent); }
+.money .lgrid .cell.issue { border: 1px solid var(--calm-bad); }
 .money .cell.faded { opacity: .18; }
 .money .cell.faded:hover { opacity: .6; }
 
