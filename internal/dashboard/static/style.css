@@ -686,7 +686,9 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
   .sheet { border-radius: 20px 20px 0 0; max-height: 92vh; max-height: 92dvh; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
   .toast { bottom: calc(16px + env(safe-area-inset-bottom)); max-width: calc(100% - 32px); }
   /* 16px stops phones zooming in on a focused field. */
-  input:not([type=range]):not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px; }
+  input:not([type=range]):not([type=checkbox]):not([type=radio]):not(.pr-num),
+  select,
+  textarea { font-size: 16px !important; }
 }
 /* Touch: a tapped slot shouldn't stay lifted as if hovered. */
 @media (hover: none) {

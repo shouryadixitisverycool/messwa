@@ -498,8 +498,8 @@ button.cal-xslot:focus-visible { outline: 2px solid var(--gold); outline-offset:
 .rr-fallback .rr-meal { color: var(--muted); font-weight: 500; }
 .pr-in.sm { height: 36px; }
 .pr-in.sm button { width: 34px; font-size: var(--t-md); }
-.pr-in .cur.pct { font-size: 15px; }
-.sell-form .pr-in.sm input.pr-num { font-size: 15px; }
+.pr-in .cur.pct { font-size: var(--t-md); }
+.sell-form .pr-in.sm input.pr-num { font-size: 16px; }
 
 /* Goes up: the same -30m to +1h 30m slider as Settings. */
 .rule-when .rf-top { margin-bottom: 8px; }

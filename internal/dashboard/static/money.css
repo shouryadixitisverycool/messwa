@@ -202,7 +202,6 @@ button.mpill:active:not(:disabled) { transform: scale(.97); }
 .money .lgrid .price.wide { font-size: var(--t-md); }
 .money .lgrid .price .r { font: var(--w-med) var(--t-xs) var(--sans); opacity: .7; transform: none; }
 .money .lgrid .price.range { font-size: var(--t-xs); }
-.money .lgrid .price.range .r { font-size: var(--t-xs); }
 .money .cell.is-sold, .money .cell.is-sending { background: color-mix(in srgb, var(--calm-warn) 9%, var(--calm-2)); border-color: color-mix(in srgb, var(--calm-warn) 30%, var(--calm-line)); }
 .money .cell.is-ate { background: var(--calm-1); }
 .money .cell.is-wasted { background: var(--calm-bad-bg); border-color: color-mix(in srgb, var(--calm-bad) 40%, transparent); }
@@ -273,6 +272,7 @@ button.mpill:active:not(:disabled) { transform: scale(.97); }
   .money .lgrid .dh span { font-size: 10px; }
   .money .lgrid .price { font-size: 14px; }
   .money .lgrid .price.range { font-size: 9px; }
+  .money .lgrid .price.range .r { font-size: 9px; }
   /* The live dot leaves room for the price. */
   .money .cell.is-selling .price.range { display: flex; padding-bottom: 8px; }
   .money .cell .stamp { font-size: 7px; padding: 1px 3px; }
