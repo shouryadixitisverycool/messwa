@@ -372,7 +372,7 @@ function calHead(c, date) {
   const name = el('div', 'nm', `${messName(c.mess)} ${c.diet ? DIET_LABEL[c.diet].toLowerCase() + ' ' : ''}${c.meal}`);
   name.style.setProperty('color', messColor(c.mess));
   const box = el('div');
-  box.append(name, el('div', 'ln c8', `${fmtDay(date)}, ${hm(c.start)}-${hm(c.end)}`));
+  box.append(name, el('div', 'ln c8', `${fmtDay(date)}, ${hm(c.start)}–${hm(c.end)}`));
   const close = el('button', 'pg cal-x'); close.type = 'button'; close.setAttribute('aria-label', 'Close');
   // A drawn cross, since the × glyph sits above the middle of its line.
   close.append(svgEl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'));

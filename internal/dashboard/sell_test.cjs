@@ -161,5 +161,6 @@ test('priceText uses one rupee sign with an en dash and listWord omits zero minu
     schedule: { id: 1, revision: 1, at: 1794802700, min: 40, max: 80 },
   };
   f.sell.open('2026-11-16', cell);
-  assert.match(f.sheet.querySelector('.sub').textContent, /starts in 1h$/);
+  assert.match(f.sheet.querySelector('.sub').textContent, /\d{2}:\d{2}–\d{2}:\d{2} · starts in 1h$/);
+  assert.equal(f.sell.listWord('lunch'), '15m before lunch starts');
 });

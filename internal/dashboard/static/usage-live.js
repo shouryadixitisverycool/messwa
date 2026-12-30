@@ -11,8 +11,10 @@ const LV = { data: null, at: 0, filter: 'all', streaming: false, busy: false, ag
 const lvNow = () => LV.data.now + Math.round((Date.now() - LV.at) / 1000);
 const lvBase = (meal) => meal.split('#')[0];
 const lvMin = (sec) => Math.max(0, Math.round(sec / 60));
+const lvN = (v) => Math.round(v).toLocaleString('en-IN');
+const lvAmt = (v) => (Number.isInteger(v) ? v.toLocaleString('en-IN') : v.toFixed(2));
 const lvDur = (sec) => { const m = lvMin(sec); return m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`; };
-const lvClock = (unix) => new Date(unix * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: (typeof D !== 'undefined' && D && D.tz) || undefined });
+const lvClock = (unix) => new Date(unix * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: (typeof D !== 'undefined' && D && D.tz) || undefined });
 const LV_QUIET = 45 * 60; // no replies this long reads as slow
 
 let lvTimer = 0;
@@ -187,7 +189,7 @@ function lvRender() {
     ['', String(tasks.length), 'ON SALE', `${users} ${users === 1 ? 'user' : 'users'} · ${sumOf('groups')} group posts`],
     ['hand', String(sumOf('in_line')), 'IN LINE', 'buyers who replied'],
     ['ok', String(sumOf('paying')), 'PAYING NOW', 'payment prompt open'],
-    ['', gap == null ? '-' : `${gap > 0 ? '+' : gap < 0 ? '−' : ''}₹${Math.abs(gap)}`, 'ASK VS MARKET', 'average over median ask'],
+    ['', gap == null ? '-' : `${gap > 0 ? '+' : gap < 0 ? '−' : ''}₹${lvN(Math.abs(gap))}`, 'ASK VS MARKET', 'average over median ask'],
     [problems ? 'bad' : '', String(problems), 'PROBLEMS', 'offline or failed posts'],
   ];
   $('lvKpis').replaceChildren(...kp.map(([c, v, k, e]) => {
@@ -231,7 +233,7 @@ function lvCard(t, frac) {
   const tile = el('div', 'lv-tile');
   tile.style.setProperty('--m', messColor(t.mess));
   const p = el('span', 'price' + (t.max >= 100 ? ' wide' : ''));
-  p.append(el('span', 'r', '₹'), String(Math.round(t.max)));
+  p.append(el('span', 'r', '₹'), lvN(t.max));
   const diet = el('span', 'lv-diet');
   diet.append(svgEl(dietMark(t.diet)));
   const bar = el('span', 'lv-bar'), fill = el('i');
@@ -247,11 +249,11 @@ function lvCard(t, frac) {
   l1.append(el('span', 'who', t.user), mn, el('span', 'ago', t.first_post ? `${lvDur(lvNow() - t.first_post)} ago` : 'new'));
 
   const l2 = el('div', 'lv-l2');
-  const range = t.min === t.max ? `ask ₹${t.min}` : `ask ₹${t.min}–${t.max}`;
+  const range = t.min === t.max ? `ask ₹${lvAmt(t.min)}` : `ask ₹${lvAmt(t.min)}–${lvAmt(t.max)}`;
   l2.append(range);
   if (t.market != null) {
     const d = Math.round(t.max - t.market);
-    l2.append(` · market ₹${Math.round(t.market)} `, el('span', d > 0 ? 'pos' : d < 0 ? 'neg' : 'eq', d === 0 ? '(same)' : `(${d > 0 ? '+' : '−'}₹${Math.abs(d)})`));
+    l2.append(` · market ₹${lvN(t.market)} `, el('span', d > 0 ? 'pos' : d < 0 ? 'neg' : 'eq', d === 0 ? '(same)' : `(${d > 0 ? '+' : '−'}₹${lvN(Math.abs(d))})`));
   }
   const st = el('span', 'lv-st ' + t.st[0]);
   st.append(el('i'), el('span', '', t.st[1]));

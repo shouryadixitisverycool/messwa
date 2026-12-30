@@ -26,7 +26,7 @@ function sellSheet(ctx) {
     sec = Math.max(0, Math.round(sec));
     if (sec < 60) return `${sec}s`;
     const m = Math.round(sec / 60);
-    return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
+    return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
   };
   const fmtPhone = (p) => (/^\+91\d{10}$/.test(p) ? `+91 ${p.slice(3, 8)} ${p.slice(8)}` : p);
   const messName = (m) => (m ? cap(m) : 'Unknown mess');
@@ -117,7 +117,7 @@ function sellSheet(ctx) {
     h.id = 'sellTitle';
     h.style.setProperty('color', messColor(c.mess));
     const live = now() >= c.start;
-    head.append(h, el('div', 'sub', `${fmtDay(date)}, ${hm(c.start)}-${hm(c.end)} · ${live ? `ends in ${dur(c.end - now())}` : `starts in ${dur(c.start - now())}`}`));
+    head.append(h, el('div', 'sub', `${fmtDay(date)}, ${hm(c.start)}–${hm(c.end)} · ${live ? `ends in ${dur(c.end - now())}` : `starts in ${dur(c.start - now())}`}`));
     sheet.setAttribute('aria-labelledby', 'sellTitle');
     sheet.replaceChildren(head);
     if (sold) saleView(date, c);

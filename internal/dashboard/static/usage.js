@@ -33,7 +33,7 @@ function median(xs) {
 }
 function dur(sec) {
   const m = Math.round(Math.max(0, sec) / 60);
-  return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
+  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
 }
 function ago(unix) {
   if (!unix) return '-';
@@ -131,7 +131,7 @@ function attention(u, st) {
   else if (u.portal) add('crit', `'s mess key fails on the portal: ${clip(u.portal, 90)}`);
   if (!u.linked && u.ever_task) add('crit', "'s WhatsApp is unlinked, so their sell tasks can't run.");
   else if (u.linked && !u.connected) add('warn', "'s WhatsApp is linked but offline.");
-  if (st.vs != null && st.vs > 10 && st.priced >= 2 && pc(st.sold, st.spare) < 40) add('warn', ` sells at ₹${Math.round(st.vs)} over the median ask and sold ${pcs(st.sold, st.spare)} of spare meals.`);
+  if (st.vs != null && st.vs > 10 && st.priced >= 2 && pc(st.sold, st.spare) < 40) add('warn', ` sells at ${rupees(Math.round(st.vs))} over the median ask and sold ${pcs(st.sold, st.spare)} of spare meals.`);
   if (st.wasted >= 5 && st.wasted > st.sold) add('warn', ` wasted ${st.wasted} meals and sold ${st.sold}.`);
   if (u.linked && !u.ever_task) add('info', ' linked WhatsApp but hasn\'t started a sell task.');
   return out;
@@ -321,7 +321,7 @@ function renderUsers(users) {
     if (st.vs == null) vs.append(el('span', 'dim', '-'));
     else {
       const v = Math.round(st.vs);
-      vs.append(el('span', v > 5 ? 'neg' : v < -5 ? 'pos' : '', `${v > 0 ? '+' : v < 0 ? '−' : ''}₹${Math.abs(v)}`));
+      vs.append(el('span', v > 5 ? 'neg' : v < -5 ? 'pos' : '', `${v > 0 ? '+' : v < 0 ? '−' : ''}₹${n0(Math.abs(v))}`));
     }
     const spark = el('td');
     if (live(u) && u.days.length) spark.append(sparkline(u, cls));
@@ -480,7 +480,7 @@ function renderPrice(users) {
   const x = (v) => L + ((W - L - R) * (v + ext)) / (2 * ext);
   for (const v of [-ext, -ext / 2, 0, ext / 2, ext]) {
     S('line', { x1: x(v), x2: x(v), y1: TOP - 4, y2: H - B, stroke: v ? '#1d2330' : '#586076' }, s);
-    T(s, x(v), H - 4, v === 0 ? '₹0' : `${v > 0 ? '+' : '−'}₹${Math.abs(v)}`, { 'text-anchor': 'middle' });
+    T(s, x(v), H - 4, v === 0 ? '₹0' : `${v > 0 ? '+' : '−'}₹${n0(Math.abs(v))}`, { 'text-anchor': 'middle' });
   }
   T(s, x(-ext) + 2, 10, '← cheaper');
   T(s, x(ext) - 2, 10, 'pricier →', { 'text-anchor': 'end' });
@@ -490,7 +490,8 @@ function renderPrice(users) {
     S('line', { x1: x(0), x2: x(v), y1: cy, y2: cy, stroke: '#586076', 'stroke-width': 2 }, s);
     S('circle', { cx: x(v), cy, r: 5, fill: v > 5 ? COL.waste : v < -5 ? COL.hand : '#8b94a7', stroke: '#141821', 'stroke-width': 2 }, s);
     const hit = S('rect', { x: 0, y: cy - rh / 2, width: W, height: rh, class: 'hit' }, s);
-    tip(hit, () => [[{ t: u.name, c: 'nm' }], [{ t: 'vs median ask ', c: 'c7' }, { t: `${v > 0 ? '+' : '−'}${rupees(Math.abs(Math.round(v)))}` }],
+    const rv = Math.round(v);
+    tip(hit, () => [[{ t: u.name, c: 'nm' }], [{ t: 'vs median ask ', c: 'c7' }, { t: `${rv > 0 ? '+' : rv < 0 ? '−' : ''}${rupees(Math.abs(rv))}` }],
       [{ t: `over ${st.priced} priced sale${st.priced === 1 ? '' : 's'}`, c: 'c8' }], [{ t: 'Sell-through ', c: 'c7' }, { t: pcs(st.sold, st.spare) }]]);
   });
 }
