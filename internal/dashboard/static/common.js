@@ -637,14 +637,38 @@ function toLogin() {
   location.href = 'login.html' + (next && next !== 'index.html' && next !== 'login.html' ? `?next=${encodeURIComponent(next)}` : '') + location.hash;
 }
 
+// ---------- errors ----------
+
+// ERRHELPERS-START
+// httpError turns an HTTP status with no server error message into plain words.
+function httpError(status, fallback) {
+  if (status === 429) return 'Too many requests. Wait a moment and try again.';
+  if (status >= 500) return 'The server hit an error. Try again in a moment.';
+  return fallback || "Couldn't complete that request. Try again.";
+}
+
+// plainError turns browser-raw fetch failures (Chrome's "Failed to fetch",
+// Safari's "Load failed", Firefox's "NetworkError...") into plain words.
+function plainError(err, fallback) {
+  const msg = err && typeof err === 'object' && 'message' in err ? String(err.message || '') : String(err || '');
+  if (err instanceof TypeError || (err && err.name === 'TypeError') || /Failed to fetch|Load failed|NetworkError|network error/i.test(msg)) {
+    return new Error("Couldn't reach the server. Check your connection and try again.");
+  }
+  if (!msg) return new Error(fallback || "Couldn't complete that request. Try again.");
+  return err instanceof Error ? err : new Error(msg);
+}
+// ERRHELPERS-END
+
 let mePromise = null;
 // me is the signed-in user: {name, role, mess_key_set, can_store_keys, csrf}.
 function me() {
   if (!mePromise) {
     mePromise = fetch('api/me', { cache: 'no-store' }).then((r) => {
       if (r.status === 401) { toLogin(); throw new Error('signed out'); }
-      if (!r.ok) throw new Error(r.status);
+      if (!r.ok) throw new Error(httpError(r.status, "Couldn't load your account."));
       return r.json();
+    }, (err) => {
+      throw plainError(err);
     });
     mePromise.catch(() => { mePromise = null; });
   }
@@ -655,17 +679,30 @@ function me() {
 // It resolves to the parsed body ({} when empty) or throws Error(message).
 async function send(method, path, body, opts) {
   const m = await me();
-  const r = await fetch(path, {
-    method,
-    cache: 'no-store',
-    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': m.csrf },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal: opts && opts.signal,
-  });
+  let r;
+  try {
+    r = await fetch(path, {
+      method,
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': m.csrf },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: opts && opts.signal,
+    });
+  } catch (err) {
+    if (err && err.name === 'AbortError') throw err;
+    throw plainError(err);
+  }
   if (r.status === 401) { toLogin(); throw new Error('signed out'); }
   const text = await r.text();
-  const data = text ? JSON.parse(text) : {};
-  if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+  let data = {};
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      if (r.ok) throw new Error("Couldn't read the server's reply. Try again.");
+    }
+  }
+  if (!r.ok) throw new Error(data.error || httpError(r.status));
   return data;
 }
 

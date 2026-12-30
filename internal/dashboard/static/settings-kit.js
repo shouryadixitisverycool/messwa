@@ -86,7 +86,9 @@ async function startSettings(url) {
       onReset(true);
       showErr();
     } catch (e) {
-      showErr(e);
+      const msg = (typeof plainError === 'function' ? plainError(e) : e).message || String(e);
+      const ended = /[.!?]$/.test(msg) ? msg : `${msg}.`;
+      showErr(new Error(`Not saved: ${ended} Your changes are still here.`));
     } finally {
       saving = false;
     }
@@ -106,10 +108,13 @@ async function startSettings(url) {
   try {
     const r = await fetch(url, { cache: 'no-store' });
     if (r.status === 401) { toLogin(); return false; }
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      throw new Error(d.error || (typeof httpError === 'function' ? httpError(r.status, "Couldn't load settings.") : "Couldn't load settings."));
+    }
     D = await r.json();
   } catch (e) {
-    showErr(e);
+    showErr(typeof plainError === 'function' ? plainError(e, "Couldn't load settings.") : e);
     return false;
   }
   if (early) {

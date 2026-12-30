@@ -40,11 +40,17 @@ $('form').addEventListener('submit', async (e) => {
       body: JSON.stringify({ name: $('name').value.trim(), password: $('password').value }),
     });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || `Sign-up failed (HTTP ${r.status}).`);
+    if (!r.ok) {
+      const fallback = "Couldn't create your account right now. Your details are still here, try again.";
+      throw new Error(d.error || (r.status === 429 && typeof httpError === 'function' ? httpError(r.status) : fallback));
+    }
     go.textContent = 'Account created';
     location.href = 'welcome.html';
   } catch (x) {
-    fail(/name/i.test(x.message) ? 'name' : '', x.message === 'Failed to fetch' ? "Couldn't reach the server." : x.message);
+    const err = typeof plainError === 'function'
+      ? plainError(x, "Couldn't create your account right now. Your details are still here, try again.")
+      : x;
+    fail(/name/i.test(err.message) ? 'name' : '', err.message);
     go.disabled = false;
     go.textContent = 'Create account';
   }

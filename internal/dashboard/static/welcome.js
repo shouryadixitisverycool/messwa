@@ -52,8 +52,10 @@ function ack(step, on = true) {
 }
 
 function setErr(step, e) {
-  if (e) S.errors[step] = e.message || String(e);
-  else delete S.errors[step];
+  if (e) {
+    const err = typeof plainError === 'function' ? plainError(e) : e;
+    S.errors[step] = err.message || String(err);
+  } else delete S.errors[step];
 }
 
 // ---------- drawing the chat ----------
@@ -660,8 +662,8 @@ async function paintWhatsApp() {
   try {
     const r = await fetch('api/whatsapp', { cache: 'no-store' });
     if (r.status === 401) return toLogin();
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || (typeof httpError === 'function' ? httpError(r.status, "Couldn't check WhatsApp status.") : "Couldn't check WhatsApp status."));
     const was = !!(S.wa && S.wa.linked);
     if (done()) return;
     // A poll that overlapped a code request, or follows a rejected number
@@ -713,8 +715,8 @@ async function loadSell() {
   try {
     const r = await fetch('api/setup-sell', { cache: 'no-store' });
     if (r.status === 401) return toLogin();
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || (typeof httpError === 'function' ? httpError(r.status, "Couldn't load your WhatsApp groups.") : "Couldn't load your WhatsApp groups."));
     // A save went out meanwhile: its answer is newer than this one.
     if (seq !== sellSeq || done()) return;
     S.sell = d;
@@ -798,8 +800,8 @@ async function loadUPI() {
   try {
     const r = await fetch('api/setup-upi', { cache: 'no-store' });
     if (r.status === 401) return toLogin();
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || (typeof httpError === 'function' ? httpError(r.status, "Couldn't load your UPI ID.") : "Couldn't load your UPI ID."));
     S.upi = d.upi;
   } catch (x) { S.upi = ''; setErr('upi', x); }
   render();
@@ -832,8 +834,8 @@ $('upiFile').addEventListener('change', async () => {
     body.append('qr', file);
     const r = await fetch('api/upi-qr', { method: 'POST', cache: 'no-store', headers: { 'X-CSRF-Token': m.csrf }, body });
     if (r.status === 401) return toLogin();
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || (typeof httpError === 'function' ? httpError(r.status, "Couldn't read that QR image.") : "Couldn't read that QR image."));
     await saveUPI(d.upi);
   } catch (x) { setErr('upi', x); render(); } finally { sending = false; paintAsk(); }
 });

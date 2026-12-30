@@ -484,7 +484,13 @@ function saleActionForm(v, action, buyer) {
     try {
       await send('POST', 'api/sell-action', data);
       closeModal();
-      toast(action === 'stop' ? 'Stopped. The offer posts are being deleted.' : action === 'sold' ? 'Sold. The QR is on its way.' : 'Action saved');
+      toast(
+        action === 'stop' ? 'Stopped. The offer posts are being deleted.'
+          : action === 'sold' ? 'Sold. The QR is on its way.'
+            : action === 'add' ? 'Buyer added. Opening quote sent.'
+              : action === 'mute' ? 'Buyer muted for this sale.'
+                : 'Buyer unmuted.'
+      );
       await load();
     } catch (err) { error.textContent = err.message; submit.disabled = false; }
   });

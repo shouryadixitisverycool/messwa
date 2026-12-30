@@ -737,10 +737,10 @@ async function calXLoad(date, meal, refresh) {
     const r = await fetch(`api/meal-extras?date=${encodeURIComponent(date)}&meal=${encodeURIComponent(meal)}${refresh ? '&refresh=1' : ''}`, { cache: 'no-store' });
     if (r.status === 401) { toLogin(); return; }
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+    if (!r.ok) throw new Error(data.error || (typeof httpError === 'function' ? httpError(r.status, "Couldn't check extras.") : "Couldn't check extras."));
     next = { extras: data.extras || [], at: data.verified_at || Math.floor(now()), dRev: reqRev, error: data.error || '' };
   } catch (e) {
-    next = { extras: prev?.extras || null, at: Math.floor(now()), dRev: reqRev, error: e.message };
+    next = { extras: prev?.extras || null, at: Math.floor(now()), dRev: reqRev, error: (typeof plainError === 'function' ? plainError(e, "Couldn't check extras.") : e).message };
   }
   calXFetched.set(key, next);
   calXVer++;

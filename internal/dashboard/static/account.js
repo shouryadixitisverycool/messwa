@@ -15,8 +15,9 @@ const when = (iso) => {
 
 function showErr(id, e) {
   const p = $(id);
-  p.textContent = e ? e.message || String(e) : '';
-  p.hidden = !e;
+  const err = e && typeof plainError === 'function' ? plainError(e) : e;
+  p.textContent = err ? err.message || String(err) : '';
+  p.hidden = !err;
 }
 
 async function paintMe() {
@@ -204,8 +205,8 @@ let waTimer = null;
 async function whatsappStatus() {
   try {
     const response = await fetch('api/whatsapp', { cache: 'no-store' });
-    const device = await response.json();
-    if (!response.ok) throw new Error(device.error);
+    const device = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(device.error || (typeof httpError === 'function' ? httpError(response.status, "Couldn't check WhatsApp status.") : "Couldn't check WhatsApp status."));
     $('waStatus').textContent = device.linked
       ? (device.connected ? 'Linked and connected.' : 'Linked, reconnecting…')
       : device.pairing
