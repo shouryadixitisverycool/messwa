@@ -309,12 +309,12 @@ function renderUsers(users) {
     const [cls, label] = status(u);
     const stc = el('td');
     if (cls === 'ok') {
-      const dash = el('span', 'dim', '—');
-      dash.setAttribute('aria-label', label);
-      stc.append(dash);
+      stc.append(el('span', 'sr-only', label));
     } else {
       const sp = el('span', 'st ' + cls);
-      sp.append(el('i'), label);
+      const dot = el('i');
+      dot.setAttribute('aria-hidden', 'true');
+      sp.append(dot, label);
       stc.append(sp);
     }
     const thru = el('td');

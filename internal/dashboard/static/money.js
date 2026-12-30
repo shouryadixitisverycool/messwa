@@ -487,7 +487,7 @@ function pill(art, bits, cls, onClick, label) {
 function rulePills(box) {
   for (const r of recurringRules) {
     const [word, cls] = !r.enabled ? ['off', 'off'] : r.last_error ? ['check', 'warn'] : ['on', 'on'];
-    const bits = cls === 'on' ? [r.name, ruleListPrice(r)] : [r.name, ruleListPrice(r), el('span', 'st', word)];
+    const bits = [r.name, ruleListPrice(r), cls !== 'on' && el('span', 'st', word)];
     const p = pill(LOOP, bits, 'mp-rule ' + cls,
       () => editRecurringRule(r), `Edit rule ${r.name}, ${word}`);
     p.disabled = recurringBusy;

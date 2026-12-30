@@ -256,9 +256,11 @@ function lvCard(t, frac) {
   let st;
   if (t.st[0]) {
     st = el('span', 'lv-st ' + t.st[0]);
-    st.append(el('i'), el('span', '', t.st[1]));
+    const dot = el('i');
+    dot.setAttribute('aria-hidden', 'true');
+    st.append(dot, el('span', '', t.st[1]));
   } else {
-    st = el('span', 'lv-st-quiet', t.st[1]);
+    st = el('span', 'lv-l2 lv-st-quiet', t.st[1]);
   }
   const reposts = t.reposts ? `${t.reposts} ${t.reposts === 1 ? 'repost' : 'reposts'}` : 'no reposts';
   const posts = t.failed ? `${t.groups} of ${t.groups + t.failed} groups` : `${t.groups} ${t.groups === 1 ? 'group' : 'groups'}`;
