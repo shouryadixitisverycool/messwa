@@ -44,7 +44,10 @@ type extraStartedResp struct {
 // plainSellErr rewrites internal sell-task error strings into plain language
 // for dashboard users while leaving MCP/store error matchers intact.
 func plainSellErr(err error) string {
-	msg := err.Error()
+	return plainSellMsg(err.Error())
+}
+
+func plainSellMsg(msg string) string {
 	lower := strings.ToLower(msg)
 	switch {
 	case strings.HasPrefix(lower, "no sell task "):
@@ -53,6 +56,12 @@ func plainSellErr(err error) string {
 		return "this sale is no longer active"
 	case strings.HasPrefix(lower, "sell tasks are turned off"):
 		return "selling is turned off; an admin can turn it on in Settings"
+	case strings.Contains(lower, "a sell task for this meal is already running"):
+		return "this meal is already on sale"
+	case strings.HasPrefix(lower, "sell schedule ") && strings.Contains(lower, "not waiting"):
+		return "this scheduled sale is no longer waiting; it may have started already"
+	case strings.Contains(lower, "sell task ") && strings.Contains(lower, " is sold"):
+		return "this sale has already ended"
 	default:
 		return msg
 	}
