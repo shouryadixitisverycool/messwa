@@ -165,7 +165,8 @@
 .sw.q { border: 1px dashed color-mix(in srgb, var(--gold) 70%, transparent); }
 
 /* Autopilot on a ledger cell. */
-.auto-tag { position: absolute; top: 3px; right: 4px; font-size: 9px; line-height: 1; color: #5aa9ff; }
+.auto-tag { position: absolute; top: 3px; right: 4px; line-height: 1; color: #5aa9ff; }
+.auto-tag .ui-ic { width: 13px; height: 13px; display: block; }
 
 /* ---------- friends' meals ---------- */
 
@@ -330,7 +331,8 @@ button.friend { cursor: pointer; }
   .cell.is-scheduled .sell-tag, .cell.is-selling .sell-tag { top: 50%; bottom: auto; transform: translate(-50%, -50%); }
   .cell.is-scheduled .sell-tag { font-size: 8px; letter-spacing: 0; }
   .cell.is-selling .sell-tag { font-size: 6px; letter-spacing: 0; }
-  .auto-tag { top: 2px; right: 3px; font-size: 8px; }
+  .auto-tag { top: 2px; right: 3px; }
+  .auto-tag .ui-ic { width: 9px; height: 9px; }
 }
 
 /* ---------- extras: eggs sold apart from their meal (ledger.js) ---------- */

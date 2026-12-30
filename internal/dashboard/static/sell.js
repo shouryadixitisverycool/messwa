@@ -272,19 +272,21 @@ function sellSheet(ctx) {
     const tools = el('div', 'sell-tools');
     const tool = (glyph, label, hint, cls, fn) => {
       const x = btn('', 'sell-tool ' + cls, fn);
-      x.append(el('b', '', glyph), el('span', '', label), el('small', '', hint));
+      const b = el('b');
+      b.append(glyph);
+      x.append(b, el('span', '', label), el('small', '', hint));
       return x;
     };
     const early = tooEarly(c);
     const go = early
-      ? tool('⏰', afterLabel(c), `At ${hm(c.opens)}`, 'grn', () =>
+      ? tool(uiIcon('clock'), afterLabel(c), `At ${hm(c.opens)}`, 'grn', () =>
         run({ action: 'start', date, meal: slot(c), min: sc.min, max: sc.max, now: true, autopilot: !!sc.autopilot, ignore_unregistered: sc.ignore_unregistered !== false }, (res) => startedToast(what(c), res)))
-      : tool('▶', 'START NOW', sc.autopilot ? 'On autopilot' : 'Post the offer now', 'grn', () =>
+      : tool(uiIcon('play'), 'START NOW', sc.autopilot ? 'On autopilot' : 'Post the offer now', 'grn', () =>
         run({ action: 'start', date, meal: slot(c), min: sc.min, max: sc.max, now: true, autopilot: !!sc.autopilot, ignore_unregistered: sc.ignore_unregistered !== false }, (res) => res && res.at ? startedToast(what(c), res) : `Selling your ${what(c)}${sc.autopilot ? ' on autopilot' : ''}`));
     if (early) go.title = afterTitle(c);
     go.dataset.focus = '1';
     // Autopilot is a switch: it saves at once and keeps the sheet open.
-    const auto = tool('✈', 'AUTOPILOT', sc.autopilot ? 'On · never waits on you' : 'Off', 'auto' + (sc.autopilot ? ' on' : ''), async () => {
+    const auto = tool(uiIcon('send'), 'AUTOPILOT', sc.autopilot ? 'On · never waits on you' : 'Off', 'auto' + (sc.autopilot ? ' on' : ''), async () => {
       auto.disabled = true;
       error.textContent = '';
       try {
@@ -406,7 +408,8 @@ function sellSheet(ctx) {
       else {
         // Before the meal before ends, Start now waits for it. When list_at
         // lands there too, both buttons would do the same, so only one shows.
-        const after = btn('⏰ ' + afterLabel(c), at === c.opens ? 'gold' : '', startNow);
+        const after = btn('', at === c.opens ? 'gold' : '', startNow);
+        after.append(uiIcon('clock'), ' ' + afterLabel(c));
         after.title = afterTitle(c);
         acts.append(btn('CANCEL', '', closeModal), after);
         if (at !== c.opens) acts.append(schedule);

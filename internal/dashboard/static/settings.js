@@ -730,7 +730,8 @@ function paintMsgEditor() {
     return box;
   });
 
-  const addV = el('button', 'add-variant', '🎲 Add a variant');
+  const addV = el('button', 'add-variant');
+  addV.append(uiIcon('shuffle'), ' Add a variant');
   addV.type = 'button';
   addV.title = 'The bot picks one at random each time';
   addV.disabled = vs.length >= W().max_variants;

@@ -41,7 +41,7 @@ function ledger(send = async () => ({}), fetch = undefined) {
     addDays, dayOf: (d) => new Date(d + 'T12:00:00Z'), fmt: (s) => s, fmtDay: (s) => s, fmtShort: (s) => s,
     sum: (xs) => xs.reduce((a, b) => a + b, 0), rupees: (v) => `₹${v}`, isSold: () => false, meals: () => ['lunch'],
     cellNode: () => new Element(), cellLines: () => [], tip() {}, tipFor: null, hideTip() {}, fillLines(box) { box.replaceChildren(); },
-    svgEl: () => new Element(), icon: () => '', cap: (s) => s, hm: () => '12:00', now: () => NOW, messName: (s) => s, messColor: () => '',
+    svgEl: () => new Element(), uiIcon: (name) => { const e = new Element(); e.tag = 'svg'; e.className = 'ui-ic'; e.dataset.icon = name; return e; }, icon: () => '', cap: (s) => s, hm: () => '12:00', now: () => NOW, messName: (s) => s, messColor: () => '',
     DIET_LABEL: { veg: 'Veg' }, signedPct: (v) => `${v}%`,
     sellDefaults: () => [40, 80], sellBounds: () => ({ lo: 1, hi: 150 }), priceText: () => '',
     priceSlider: () => ({ nodes: [], get: () => [40, 80] }),

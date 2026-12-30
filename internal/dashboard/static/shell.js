@@ -39,7 +39,7 @@ const SHELL_MENU = {
 const SHELL_CROWN = '<path d="M4 17.5 3 8l5 4 4-6.5 4 6.5 5-4-1 9.5z"/><path d="M4.5 20h15"/>';
 
 function shellSvg(paths, cls) {
-  return svgEl(`<svg class="${cls || 'shell-ic'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`);
+  return lineSvg(paths, cls || 'shell-ic');
 }
 
 // shellBadge puts a dot on a tab (on = true) or takes it off.
