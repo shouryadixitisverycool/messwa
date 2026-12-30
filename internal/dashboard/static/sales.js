@@ -470,7 +470,7 @@ function openFriendForm() {
   const cancel = el('button', 'sell-btn', 'CANCEL');
   cancel.type = 'button';
   cancel.addEventListener('click', closeModal);
-  const submit = el('button', 'sell-btn gold', 'START SELLING');
+  const submit = el('button', 'sell-btn gold', 'SELL MEAL');
   submit.type = 'submit';
   submit.disabled = !!D.sell_off || !slots.length;
   acts.append(cancel, submit);
