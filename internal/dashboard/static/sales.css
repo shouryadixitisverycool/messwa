@@ -258,7 +258,7 @@ button.friend { cursor: pointer; }
 .cal-x { flex: none; display: grid; place-items: center; margin: -2px -4px 0 0; padding: 0; color: var(--text); }
 .cal-x svg { width: 10px; height: 10px; }
 .cal-sum { margin-top: 6px; font-size: 12.5px; }
-.cal-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; max-height: 96px; overflow: auto; }
+.cal-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; max-height: 96px; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .cal-chip {
   display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px 3px 5px; border-radius: 6px; cursor: pointer;
   background: var(--slot); border: 1px solid var(--line); color: var(--text); font: 500 11.5px var(--sans);
