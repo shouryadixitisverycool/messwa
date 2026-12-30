@@ -52,7 +52,7 @@
       <p class="note">For a member who forgot theirs. It signs them out everywhere and gives you a temporary password to send them.</p>
       <form id="rsForm" class="row">
         <label class="grow">Their name<input id="rsName" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32" required></label>
-        <button class="btn primary" type="submit" id="rsGo">Reset password</button>
+        <button class="btn" type="submit" id="rsGo">Reset password</button>
       </form>
       <div class="fresh" id="rsFresh" role="status" hidden>
         <p id="rsMsg"></p>
@@ -71,7 +71,7 @@
     <div class="form">
       <p class="wa-status" id="waStatus">Checking…</p>
       <img id="waQR" alt="QR code to scan in WhatsApp, Linked devices" hidden class="pairing-qr">
-      <div class="actions"><button class="btn primary" id="waLink" type="button">Link WhatsApp</button><button class="btn" id="waUnlink" type="button" hidden>Unlink</button></div>
+      <div class="actions"><button class="btn" id="waLink" type="button">Link WhatsApp</button><button class="btn" id="waUnlink" type="button" hidden>Unlink</button></div>
       <p class="err" id="waErr" role="alert" hidden></p>
     </div>
   </section>
@@ -87,7 +87,7 @@
       <p class="notice" id="noSecret" hidden>The server has no <code>MESSWA_SECRET_KEY</code>, so it can't store keys yet. Ask the admin to set it.</p>
       <form id="keyForm" class="row">
         <label class="grow">New key<input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your mess API key" required></label>
-        <button class="btn primary" type="submit">Save key</button>
+        <button class="btn" type="submit" id="keySave">Save key</button>
         <button class="btn" type="button" id="keyClear" hidden>Remove</button>
       </form>
       <p class="err" id="keyErr" role="alert" hidden></p>
@@ -114,7 +114,7 @@
           </div>
           <p class="note" id="scopeNote">You can't change a token's scopes later. Make a new token and revoke the old one.</p>
         </fieldset>
-        <div class="actions"><button class="btn primary" type="submit">Create token</button></div>
+        <div class="actions"><button class="btn" type="submit">Create token</button></div>
       </form>
       <div class="fresh" id="fresh" hidden>
         <p><b>Copy this token now.</b> It won't be shown again.</p>
@@ -142,7 +142,7 @@
       <label>New password again<input id="pwAgain" type="password" autocomplete="new-password" required></label>
       <p class="err" id="pwErr" role="alert" hidden></p>
       <p class="ok" id="pwOk" hidden>Password changed. Your other devices are signed out.</p>
-      <div class="actions"><button class="btn primary" type="submit">Change password</button></div>
+      <div class="actions"><button class="btn" type="submit">Change password</button></div>
     </form>
   </section>
 </div>

@@ -215,7 +215,18 @@ test('a meal being eaten or sold still shows its extras', () => {
   p.run("D.upcoming[1].cells[0] = { ...D.upcoming[1].cells[0], state: 'selling', task: { id: 4, min: 40, max: 60, buyers: [] }, extras: [" + JSON.stringify(egg()) + "] }");
   p.run("calPicked = ['2026-11-17|lunch']; renderCalendar()");
   assert.ok(texts(p.ctx.$('insp')).includes('EXTRAS'));
-  assert.ok(find(p, (e) => typeof e.className === 'string' && e.className.includes('cal-xgo')), 'the eggs can still be sold');
+  const xgo = find(p, (e) => typeof e.className === 'string' && e.className.includes('cal-xgo'));
+  assert.ok(xgo, 'the eggs can still be sold');
+  assert.ok(xgo.className.split(' ').includes('gold'), 'extras keep the primary gold fill when the meal itself is not plannable');
+});
+
+test('extras sell button stays quiet while a plannable meal has its own primary button', () => {
+  const p = ledger();
+  p.run("D.upcoming[1].cells[0].extras = [" + JSON.stringify(egg()) + "]");
+  p.run("calPicked = ['2026-11-17|lunch']; calForm = null; renderCalendar()");
+  const xgo = find(p, (e) => typeof e.className === 'string' && e.className.includes('cal-xgo'));
+  assert.ok(xgo, 'extras sell button is present');
+  assert.equal(xgo.className.split(' ').includes('gold'), false, 'extras button does not compete with the meal primary CTA');
 });
 
 test('the count stays between 1 and what is free to sell', () => {

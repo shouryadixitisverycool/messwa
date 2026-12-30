@@ -889,7 +889,7 @@ function calXForm(date, c, x) {
   const box = el('fieldset', 'plan-fieldset cal-xform');
   box.disabled = calBusy || !!D.sell_off;
   const acts = el('div', 'sell-acts cal-acts');
-  const go = calBtn('', 'gold cal-xgo', () => calXSell(date, c, x, f, false));
+  const go = calBtn('', calPlannable(c) ? 'cal-xgo' : 'gold cal-xgo', () => calXSell(date, c, x, f, false));
   const now_ = calBtn('NOW', '', () => calXSell(date, c, x, f, true));
   now_.title = 'Post it now instead of with the meal';
   const draw = () => {

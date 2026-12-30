@@ -33,6 +33,15 @@ code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--t
 .head-meta b { color: var(--text); font-weight: 600; }
 .btn:disabled { opacity: .6; cursor: progress; }
 .btn.small { height: 28px; padding: 0 10px; border-radius: 8px; font-size: 12px; }
+.btn.approve {
+  color: var(--veg);
+  border-color: color-mix(in srgb, var(--veg) 45%, transparent);
+  background: color-mix(in srgb, var(--veg) 10%, var(--slot));
+}
+.btn.approve:hover {
+  border-color: color-mix(in srgb, var(--veg) 70%, transparent);
+  background: color-mix(in srgb, var(--veg) 16%, var(--slot-hi));
+}
 
 .fresh { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--veg) 7%, var(--panel)); border: 1px solid color-mix(in srgb, var(--veg) 35%, transparent); }
 .fresh p { margin: 0; font-size: 13px; }

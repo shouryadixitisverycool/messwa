@@ -19,6 +19,16 @@ function showErr(id, e) {
   p.hidden = !e;
 }
 
+let waLinked = null;
+let messKeySet = null;
+
+// Reserve the single filled primary CTA for the first incomplete setup step:
+// Link WhatsApp first, else Save key, else all maintenance actions stay quiet.
+function syncPrimaryAction() {
+  $('waLink').classList.toggle('primary', waLinked === false);
+  $('keySave').classList.toggle('primary', waLinked === true && messKeySet === false);
+}
+
 async function paintMe() {
   const m = await me();
   $('who').textContent = m.name;
@@ -29,6 +39,8 @@ async function paintMe() {
   $('keyClear').hidden = !m.mess_key_set;
   $('scopeAdminOpt').hidden = m.role !== 'admin';
   $('resetBox').hidden = m.role !== 'admin';
+  messKeySet = !!m.mess_key_set;
+  syncPrimaryAction();
 }
 
 async function refreshMe() {
@@ -149,7 +161,7 @@ async function loadSignups() {
       : `still setting up${u.mess_key_set ? '' : ', no mess key yet'}`;
     tr.append(el('td', '', u.name), el('td', u.status === 'requested' ? '' : 'dim', state));
     const td = el('td');
-    for (const [label, decision, cls] of [['Approve', 'approve', 'btn small primary'], ['Decline', 'decline', 'btn small']]) {
+    for (const [label, decision, cls] of [['Approve', 'approve', 'btn small approve'], ['Decline', 'decline', 'btn small']]) {
       const b = el('button', cls, label);
       b.type = 'button';
       b.addEventListener('click', async () => {
@@ -217,6 +229,8 @@ async function whatsappStatus() {
     $('waLink').hidden = device.linked;
     $('waLink').disabled = device.pairing;
     $('waUnlink').hidden = !device.linked;
+    waLinked = !!device.linked;
+    syncPrimaryAction();
     showErr('waErr', device.error ? new Error(device.error) : null);
     // Poll while the QR is up (it rotates) or the link is settling.
     const busy = device.pairing || (device.linked && !device.connected);

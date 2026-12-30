@@ -230,8 +230,10 @@ button.rail-node:focus-visible .rail-dot { outline: 2px solid var(--calm-accent)
 }
 .fix-go { border: 0; background: var(--calm-text); color: var(--calm-bg); }
 .fix-go:hover { background: #fff; }
-.fix-alt { border: 1px solid var(--calm-line-2); background: none; color: var(--calm-text); }
-.fix-alt:hover { background: var(--calm-2); }
+.fix-alt,
+.fix:not(:first-child) .fix-go { border: 1px solid var(--calm-line-2); background: none; color: var(--calm-text); }
+.fix-alt:hover,
+.fix:not(:first-child) .fix-go:hover { background: var(--calm-2); }
 .fix-go:active, .fix-alt:active { transform: scale(.95); }
 .fix-go:disabled { opacity: .6; cursor: default; }
 .fix-x {
@@ -271,6 +273,14 @@ button.rail-node:focus-visible .rail-dot { outline: 2px solid var(--calm-accent)
   font: var(--w-med) var(--t-sm) / 1 var(--sans); letter-spacing: 0; box-shadow: none;
   height: 36px; display: inline-flex; align-items: center; justify-content: center; padding: 0 var(--sp-4); border-radius: var(--r-pill);
   background: var(--calm-text); color: var(--calm-bg);
+}
+.home.needs .nudge-go,
+.home:has(.live-sales:not([hidden])) .nudge-go {
+  border: 1px solid var(--calm-line-2); background: none; color: var(--calm-text);
+}
+.home.needs .nudge-go:hover,
+.home:has(.live-sales:not([hidden])) .nudge-go:hover {
+  background: var(--calm-2); filter: none;
 }
 .home .nudge-go::after { content: none; }
 .home .nudge-x { width: 32px; height: 32px; border-radius: 50%; color: var(--calm-dim); }
