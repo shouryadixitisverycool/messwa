@@ -4,7 +4,11 @@
 
 .wins .win.dim { opacity: .35; }
 .chest-head .wins { border-left: 0; padding-left: 0; }
-.insights .head-meta { white-space: normal; }
+.insights .chest-head { flex-wrap: wrap; row-gap: 6px; }
+.insights .chest-head > :is(.wins, .pleg) { margin-left: auto; }
+.insights .chest-head > :is(.wins, .pleg) + .keybtn { margin-left: 0; }
+.insights .head-meta { flex: 1 0 100%; order: 10; white-space: normal; }
+.insights .head-meta:empty { display: none; }
 
 /* ---------- overview ---------- */
 
@@ -138,11 +142,11 @@ table.sellers .slot-cell svg { width: 13px; height: 13px; }
 @media (max-width: 640px) {
   .kpis.six { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .odds { grid-template-columns: minmax(0, 1fr); }
-  .insights .chest-head { flex-wrap: wrap; }
-  .insights .head-meta { display: block; flex-basis: 100%; order: 3; }
-  .insights .head-meta:empty { display: none; }
+  .insights .head-name { flex: none; }
+  .insights .head-meta { display: block; }
   /* Metric buttons take their own row so the key's ? stays top right. */
   .insights .chest-head:has(> .keybtn) .wins { order: 2; flex-basis: 100%; margin-left: 0; }
+  .insights .chest-head:has(> .keybtn) .wins + .keybtn { margin-left: auto; }
   .wc { height: 40px; }
 }
 

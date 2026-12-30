@@ -347,7 +347,9 @@ button.chip.mess { cursor: pointer; }
   .pop, .pop.wide { inset: auto 0 0 0; width: 100%; max-width: none; max-height: 80vh; border-radius: 18px 18px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
   .pop::backdrop { background: rgba(5, 7, 10, .55); }
   @keyframes pop-in { from { transform: translateY(24px); opacity: .4; } }
-  .sl { width: 46%; }
+  .box-row:has(.sl) { flex-wrap: wrap; row-gap: var(--sp-2); }
+  .box-row:has(.sl) .lbl { flex-basis: 100%; }
+  .box-row:has(.sl) .sl { width: 100%; }
   .pips { max-width: 196px; }
   .season input[type=text] { flex-basis: 100%; }
   /* The rows below name each meal; short meals' labels collide here. */
