@@ -33,6 +33,18 @@ function makeSellFixture() {
     setAttribute(k, v) { this.attrs[k] = v; }
     focus() {}
     querySelector(sel) { return this.find((n) => matches(n, sel)); }
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (n) => {
+        for (const c of n.children) {
+          if (!c || typeof c !== 'object') continue;
+          if (matches(c, sel)) out.push(c);
+          walk(c);
+        }
+      };
+      walk(this);
+      return out;
+    }
     find(pred) {
       for (const c of this.children) {
         if (!c || typeof c !== 'object') continue;
@@ -54,6 +66,7 @@ function makeSellFixture() {
     return nodes.get(id);
   };
   const calls = [];
+  const toasts = [];
   let reloaded = 0;
   const ctx = vm.createContext({
     $,
@@ -66,6 +79,7 @@ function makeSellFixture() {
     rupees: (n) => `₹${Math.round(n)}`,
     hideTip: () => {},
     messColor: () => '#ffc53d',
+    priceRange: ({ lo, hi }) => ({ nodes: [], focus: new Element('input', ''), get: () => [lo, hi] }),
     send: async (method, url, body) => {
       calls.push({ method, url, body });
       return {};
@@ -88,10 +102,10 @@ function makeSellFixture() {
     data: () => data,
     now: () => 1794800000,
     close: () => {},
-    toast: () => {},
+    toast: (m) => { toasts.push(m); },
     reload: () => { reloaded++; },
   });
-  return { sell, sheet: $('sheet'), calls, reloaded: () => reloaded };
+  return { sell, sheet: $('sheet'), calls, toasts, reloaded: () => reloaded };
 }
 
 test('scheduleView omits ignore-unregistered toggle for regular meals and friend meals', () => {
@@ -143,4 +157,46 @@ test('scheduleView shows ignore-unregistered toggle for scheduled extras and bum
   assert.equal(f.reloaded(), 1);
   const swAfter = f.sheet.querySelector('.sell-sw');
   assert.equal(swAfter.attrs['aria-checked'], 'false');
+});
+
+test('SAVE PRICES on a running task updates silently without a toast', async () => {
+  const f = makeSellFixture();
+  const cell = {
+    meal: 'lunch',
+    mess: 'palash',
+    diet: 'veg',
+    start: 1794800000,
+    end: 1794807200,
+    state: 'selling',
+    task: { id: 91, min: 45, max: 70, buyers: [] },
+  };
+  f.sell.open('2026-11-16', cell, 'prices');
+  const save = f.sheet.find((n) => n.tag === 'button' && n.textContent === 'SAVE PRICES');
+  assert.ok(save);
+  save.listeners.click();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(f.calls.length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(f.calls[0].body)), { action: 'prices', id: 91, min: 45, max: 70 });
+  assert.deepEqual(f.toasts, []);
+  assert.equal(f.reloaded(), 1);
+});
+
+test('STOP SELLING still fires its out-of-sight toast', async () => {
+  const f = makeSellFixture();
+  const cell = {
+    meal: 'lunch',
+    mess: 'palash',
+    diet: 'veg',
+    start: 1794800000,
+    end: 1794807200,
+    state: 'selling',
+    task: { id: 91, min: 45, max: 70, buyers: [] },
+  };
+  f.sell.open('2026-11-16', cell, 'menu');
+  const stop = f.sheet.find((n) => n.tag === 'button' && n.children.some((c) => c.textContent === 'STOP SELLING'));
+  assert.ok(stop);
+  stop.listeners.click();
+  stop.listeners.click();
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(f.toasts, ['Stopped. The offer posts are being deleted.']);
 });

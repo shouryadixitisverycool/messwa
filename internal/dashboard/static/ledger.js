@@ -537,7 +537,7 @@ function calDirty() {
       // Start now sells at the prices on screen, saved or not.
       const start = calBtn('START NOW', '', () => calRun(async () => {
         const res = await send('POST', 'api/sell-action', { action: 'start', now: true, date, meal: c.meal, min: f.min, max: f.max, autopilot: !!f.autopilot, ignore_unregistered: f.ignoreUnregistered !== false });
-        return { text: res?.at ? `Goes up at ${hm(res.at)}, once ${c.opens_after || 'the meal before'} ends.` : 'Selling now.' };
+        return res?.at ? { text: `Goes up at ${hm(res.at)}, once ${c.opens_after || 'the meal before'} ends.` } : {};
       }));
       start.disabled ||= !ok;
       bs.push(save, start, calUnscheduleBtn(scheduled));
@@ -576,7 +576,7 @@ function calUnscheduleBtn(scheduled) {
         catch (e) { fails.push(`${fmtDay(date)} ${c.meal}: ${e.message}`); }
       }
       if (fails.length) throw new Error(fails.join('\n'));
-      return { text: n > 1 ? `Unscheduled ${n} meals.` : 'Unscheduled. It stays yours.' };
+      return n > 1 ? { text: `Unscheduled ${n} meals.` } : {};
     });
   });
   return b;
@@ -643,7 +643,7 @@ async function calRun(fn) {
   renderCalendar();
   try {
     const out = await fn();
-    calNote = { key: '*', text: out?.text || 'Done.' };
+    if (out?.text) calNote = { key: '*', text: out.text };
     calForm = null;
   } catch (e) {
     calNote = { key, error: e.message };
@@ -684,10 +684,13 @@ async function calSave(picks) {
     calForm = { ...f, key: failed.join(',') };
     calNote = { key: failed.join(','), error: `${ok ? `Saved ${ok}. ` : ''}${failed.length === 1 && todo.length === 1 ? lines[0].replace(/^[^:]*: /, '') : `These didn't save:\n${lines.join('\n')}`}` };
   } else {
-    const what = started === ok ? (ok > 1 ? `Selling ${ok} meals now.` : 'Selling now.')
-      : ok > 1 ? `Scheduled ${ok} meals${started ? `, ${started} selling now` : ''}.` : 'Scheduled.';
-    calNote = { key: '*', text: what };
-    if (picks.length > 1) { calPicked = []; toast(what); }
+    calNote = null;
+    if (picks.length > 1) {
+      const what = started === ok ? (ok > 1 ? `Selling ${ok} meals now.` : 'Selling now.')
+        : ok > 1 ? `Scheduled ${ok} meals${started ? `, ${started} selling now` : ''}.` : 'Scheduled.';
+      calPicked = [];
+      toast(what);
+    }
     calForm = null;
   }
   await load();
@@ -800,7 +803,6 @@ async function calXSell(date, c, x, f, startNow) {
     calXNote = { key, text: res?.at ? `Scheduled ${what} for ${hm(res.at)}.${left}` : `Selling ${what} now.${left}` };
     calXForms.delete(`${key}|${x.name}`);
     calXFetched.delete(key);
-    toast(res?.at ? `Scheduled ${what}` : `Selling ${what}`);
   } catch (e) {
     calXNote = { key, error: e.message };
   } finally {
