@@ -19,14 +19,15 @@ function showErr(id, e) {
   p.hidden = !e;
 }
 
-let waLinked = null;
+let waLinked = null; // null = loading, false = unlinked, true = linked, 'error' = check failed
 let messKeySet = null;
+let canStoreKeys = null;
 
 // Reserve the single filled primary CTA for the first incomplete setup step:
-// Link WhatsApp first, else Save key, else all maintenance actions stay quiet.
+// Link WhatsApp first, else Save key (if the server can store keys), else all maintenance actions stay quiet.
 function syncPrimaryAction() {
   $('waLink').classList.toggle('primary', waLinked === false);
-  $('keySave').classList.toggle('primary', waLinked === true && messKeySet === false);
+  $('keySave').classList.toggle('primary', (waLinked === true || waLinked === 'error') && messKeySet === false && canStoreKeys === true);
 }
 
 async function paintMe() {
@@ -40,6 +41,7 @@ async function paintMe() {
   $('scopeAdminOpt').hidden = m.role !== 'admin';
   $('resetBox').hidden = m.role !== 'admin';
   messKeySet = !!m.mess_key_set;
+  canStoreKeys = !!m.can_store_keys;
   syncPrimaryAction();
 }
 
@@ -236,7 +238,11 @@ async function whatsappStatus() {
     const busy = device.pairing || (device.linked && !device.connected);
     if (busy && !waTimer) waTimer = setInterval(whatsappStatus, 3000);
     if (!busy && waTimer) { clearInterval(waTimer); waTimer = null; }
-  } catch (error) { showErr('waErr', error); }
+  } catch (error) {
+    waLinked = 'error';
+    syncPrimaryAction();
+    showErr('waErr', error);
+  }
 }
 
 $('waLink').onclick = async () => {
@@ -251,7 +257,11 @@ $('waUnlink').onclick = async () => {
   try {
     await send('DELETE', 'api/whatsapp');
     await whatsappStatus();
-  } catch (error) { showErr('waErr', error); }
+  } catch (error) {
+    waLinked = 'error';
+    syncPrimaryAction();
+    showErr('waErr', error);
+  }
 };
 
 whatsappStatus();

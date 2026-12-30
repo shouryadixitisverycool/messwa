@@ -32,6 +32,7 @@ code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--t
 .dim { color: var(--dim); }
 .head-meta b { color: var(--text); font-weight: 600; }
 .btn:disabled { opacity: .6; cursor: progress; }
+.btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .btn.small { height: 28px; padding: 0 10px; border-radius: 8px; font-size: 12px; }
 .btn.approve {
   color: var(--veg);
@@ -42,6 +43,7 @@ code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--t
   border-color: color-mix(in srgb, var(--veg) 70%, transparent);
   background: color-mix(in srgb, var(--veg) 16%, var(--slot-hi));
 }
+.btn.approve:focus-visible { outline-color: var(--veg); }
 
 .fresh { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--veg) 7%, var(--panel)); border: 1px solid color-mix(in srgb, var(--veg) 35%, transparent); }
 .fresh p { margin: 0; font-size: 13px; }

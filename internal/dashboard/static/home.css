@@ -274,11 +274,15 @@ button.rail-node:focus-visible .rail-dot { outline: 2px solid var(--calm-accent)
   height: 36px; display: inline-flex; align-items: center; justify-content: center; padding: 0 var(--sp-4); border-radius: var(--r-pill);
   background: var(--calm-text); color: var(--calm-bg);
 }
-.home.needs .nudge-go,
+.home.needs .nudge-go {
+  border: 1px solid var(--calm-line-2); background: none; color: var(--calm-text);
+}
+.home.needs .nudge-go:hover {
+  background: var(--calm-2); filter: none;
+}
 .home:has(.live-sales:not([hidden])) .nudge-go {
   border: 1px solid var(--calm-line-2); background: none; color: var(--calm-text);
 }
-.home.needs .nudge-go:hover,
 .home:has(.live-sales:not([hidden])) .nudge-go:hover {
   background: var(--calm-2); filter: none;
 }
