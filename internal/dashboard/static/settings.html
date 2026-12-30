@@ -154,10 +154,13 @@
   </details>
 
   <div class="save clean" id="save">
-    <span id="saveTxt">All saved</span>
-    <span class="sp"></span>
-    <button class="btn small" type="button" id="undo" disabled>Undo</button>
-    <button class="btn primary small" type="button" id="saveBtn" disabled>Save</button>
+    <p class="save-err" id="saveErr" role="alert" hidden></p>
+    <div class="save-row">
+      <span id="saveTxt">All saved</span>
+      <span class="sp"></span>
+      <button class="btn small" type="button" id="undo" disabled>Undo</button>
+      <button class="btn primary small" type="button" id="saveBtn" disabled>Save</button>
+    </div>
   </div>
   </div>
   <p class="err" id="err" role="alert" hidden></p>

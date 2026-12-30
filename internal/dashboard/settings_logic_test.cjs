@@ -80,3 +80,46 @@ test('variant checks keep required and optional rules', () => {
   assert.equal(L.fill('its {price}[, for {day}]', { price: '35', day: '' }), 'its 35');
   assert.equal(L.fill('its {price}[, for {day}]', { price: '35', day: 'tmrw' }), 'its 35, for tmrw');
 });
+
+test('showErr docks save errors inside the sticky save bar when main is visible and uses #err on load errors', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const mk = (hidden = false) => {
+    const classes = new Set();
+    return {
+      hidden,
+      textContent: '',
+      classList: {
+        toggle(c, on) { if (on) classes.add(c); else classes.delete(c); },
+        contains(c) { return classes.has(c); },
+      },
+    };
+  };
+  const nodes = { main: mk(true), save: mk(false), saveErr: mk(true), err: mk(true) };
+  const ctx = vm.createContext({ $: (id) => nodes[id], matchMedia: () => ({ matches: false }) });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'static/settings-kit.js'), 'utf8') + '\nthis.showErr = showErr;', ctx);
+
+  // Page load error while #main is hidden goes to #err, not #saveErr.
+  ctx.showErr(new Error('load failed'));
+  assert.equal(nodes.err.hidden, false);
+  assert.equal(nodes.err.textContent, 'load failed');
+  assert.equal(nodes.saveErr.hidden, true);
+  assert.equal(nodes.save.classList.contains('has-err'), false);
+
+  // Once #main is visible, save errors dock inside the sticky .save bar.
+  nodes.main.hidden = false;
+  ctx.showErr(new Error('Fix opening quote first'));
+  assert.equal(nodes.saveErr.hidden, false);
+  assert.equal(nodes.saveErr.textContent, 'Fix opening quote first');
+  assert.equal(nodes.save.classList.contains('has-err'), true);
+  assert.equal(nodes.err.hidden, true);
+  assert.equal(nodes.err.textContent, '');
+
+  // Clearing on Undo or successful Save resets both.
+  ctx.showErr();
+  assert.equal(nodes.saveErr.hidden, true);
+  assert.equal(nodes.saveErr.textContent, '');
+  assert.equal(nodes.save.classList.contains('has-err'), false);
+  assert.equal(nodes.err.hidden, true);
+});

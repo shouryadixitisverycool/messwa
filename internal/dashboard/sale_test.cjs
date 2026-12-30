@@ -74,3 +74,62 @@ test('a payment draws as a card with its amount and note', () => {
 test('a payment with no readable amount stays plain text', () => {
   assert.equal(payCtx.payCard({ text: 'Amount unavailable.\nNote: lunch', at: 1 }), null);
 });
+
+// ---------- saleActionForm button order and emphasis ----------
+
+test('saleActionForm places CANCEL on the left and primary/destructive submit on the right', () => {
+  const mk = (tag, cls = '', text = '') => {
+    const classes = new Set(cls.split(/\s+/).filter(Boolean));
+    return {
+      tag,
+      textContent: text ?? '',
+      children: [],
+      attrs: {},
+      classList: {
+        add(...xs) { for (const x of xs) classes.add(x); },
+        contains(x) { return classes.has(x); },
+      },
+      append(...c) { this.children.push(...c); },
+      replaceChildren(...c) { this.children = [...c]; },
+      querySelectorAll() { return []; },
+      setAttribute(k, v) { this.attrs[k] = v; },
+      addEventListener() {},
+    };
+  };
+  const sheet = mk('div', 'sheet');
+  const modal = { hidden: true };
+  const formCtx = vm.createContext({
+    setInterval() {},
+    el: mk,
+    hideTip() {},
+    closeModal() {},
+    sheet,
+    modal,
+    Option: function Option(text, value) { return { text, value }; },
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'static/sale.js'), 'utf8') + '\nthis.saleActionForm = saleActionForm;', formCtx);
+
+  const v = { id: 1, meal: 'dinner', base_meal: 'dinner', state: 'active', buyers: [buyer('b1', 'offered', 10, { name: 'Asha', agreed: 55 })] };
+
+  formCtx.saleActionForm(v, 'sold', v.buyers[0]);
+  const soldForm = sheet.children.find((c) => c.tag === 'form');
+  const soldActs = soldForm.children.find((c) => c.classList.contains('sb-acts')).children;
+  assert.equal(soldActs.length, 2);
+  assert.deepEqual(texts(soldActs[0]), ['CANCEL']);
+  assert.equal(soldActs[0].type, 'button');
+  assert.ok(!soldActs[0].classList.contains('primary'));
+  assert.deepEqual(texts(soldActs[1]), ['✓', 'CONFIRM']);
+  assert.equal(soldActs[1].type, 'submit');
+  assert.ok(soldActs[1].classList.contains('primary'));
+
+  formCtx.saleActionForm(v, 'stop');
+  const stopForm = sheet.children.find((c) => c.tag === 'form');
+  const stopActs = stopForm.children.find((c) => c.classList.contains('sb-acts')).children;
+  assert.equal(stopActs.length, 2);
+  assert.deepEqual(texts(stopActs[0]), ['CANCEL']);
+  assert.equal(stopActs[0].type, 'button');
+  assert.deepEqual(texts(stopActs[1]), ['✕', 'STOP SELLING']);
+  assert.equal(stopActs[1].type, 'submit');
+  assert.ok(stopActs[1].classList.contains('red'));
+  assert.ok(!stopActs[1].classList.contains('primary'));
+});
