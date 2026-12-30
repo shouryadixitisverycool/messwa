@@ -30,7 +30,7 @@
 .live-title small { font: var(--w-reg) var(--t-sm) / var(--lh-tight) var(--sans); color: var(--calm-muted); }
 .live-tag {
   display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 var(--sp-2);
-  border-radius: var(--r-pill); font: var(--w-med) 11px / 1 var(--sans);
+  border-radius: var(--r-pill); font: var(--w-med) var(--t-xs) / 1 var(--sans);
   color: var(--live); background: rgba(var(--live-rgb), .12);
 }
 .live-tag svg { width: 12px; height: 12px; }
@@ -59,7 +59,7 @@
 }
 .live-track .pin b {
   display: grid; place-items: center; min-width: 20px; height: 18px; padding: 0 5px; border-radius: 9px;
-  font: var(--w-bold) 11px / 1 var(--sans); color: var(--calm-bg); background: var(--tone);
+  font: var(--w-bold) var(--t-xs) / 1 var(--sans); color: var(--calm-bg); background: var(--tone);
 }
 .live-track .pin i { width: 2px; height: calc(4px + var(--lift, 0) * 20px); background: var(--tone); }
 
@@ -87,7 +87,7 @@
 .live-row:focus-visible { outline: 2px solid var(--calm-accent); outline-offset: -2px; }
 .live-face {
   position: relative; flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%;
-  font: var(--w-bold) 14px / 1 var(--sans); color: var(--tone);
+  font: var(--w-bold) var(--t-md) / 1 var(--sans); color: var(--tone);
   background: color-mix(in srgb, var(--tone) 14%, transparent);
 }
 .live-face.spin::after {
@@ -128,20 +128,20 @@
 .live-chat-note.bad { color: var(--calm-bad); }
 .live-msg {
   max-width: 80%; display: flex; flex-direction: column; gap: 2px; padding: 7px 10px; border-radius: 12px;
-  font-size: 14px; line-height: 1.35; color: var(--calm-text); overflow-wrap: anywhere;
+  font-size: var(--t-md); line-height: 1.35; color: var(--calm-text); overflow-wrap: anywhere;
 }
 .live-msg.them { align-self: flex-start; background: var(--calm-2); border-bottom-left-radius: 4px; }
 .live-msg.me { align-self: flex-end; background: #1b2620; border-bottom-right-radius: 4px; }
 .live-msg.check { box-shadow: inset 0 0 0 1px rgba(232, 195, 90, .55); }
 .live-msg-check { font-size: var(--t-xs); color: #e8c35a; }
 .live-msg.pay { min-width: 140px; box-shadow: inset 0 0 0 1px rgba(76, 195, 138, .35); }
-.live-pay { font: var(--w-bold) 22px / 1.1 var(--sans); }
+.live-pay { font: var(--w-bold) var(--t-xl) / 1.1 var(--sans); }
 .live-msg small { font-size: var(--t-xs); color: var(--calm-muted); }
 .live-text { white-space: pre-wrap; }
 .live-text.dim { color: var(--calm-dim); font-style: italic; }
 .live-msg img { max-width: 220px; width: 100%; border-radius: var(--r-sm); }
 .live-file { font-size: var(--t-sm); color: var(--calm-accent); }
-.live-msg time { align-self: flex-end; font-size: 11px; color: var(--calm-dim); font-variant-numeric: tabular-nums; }
+.live-msg time { align-self: flex-end; font-size: var(--t-xs); color: var(--calm-dim); font-variant-numeric: tabular-nums; }
 
 .live-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
 .live-pill {

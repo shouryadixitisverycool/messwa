@@ -58,7 +58,7 @@
 .mnav {
   width: 32px; height: 32px; border-radius: var(--r-pill); display: grid; place-items: center;
   border: 1px solid var(--calm-line); background: transparent; color: var(--calm-muted);
-  font-size: 18px; line-height: 1; cursor: pointer; transition: background var(--dur-1), color var(--dur-1);
+  font-size: var(--t-lg); line-height: 1; cursor: pointer; transition: background var(--dur-1), color var(--dur-1);
 }
 .mnav:hover:not(:disabled) { background: var(--calm-2); color: var(--calm-text); }
 .mnav:disabled { opacity: .35; cursor: default; }
@@ -187,7 +187,7 @@ button.mpill:active:not(:disabled) { transform: scale(.97); }
 .money .dh.today { color: var(--calm-text); }
 .money .lgrid .dh .dn { font-style: normal; }
 .money .lgrid .dh { align-self: start; }
-.money .dh span { font: var(--w-med) 11px var(--sans); color: var(--calm-warn); margin-top: 2px; }
+.money .dh span { font: var(--w-med) var(--t-xs) var(--sans); color: var(--calm-warn); margin-top: 2px; }
 .money button.dh, .money button.mh { background: none; border: 0; padding: 0; cursor: pointer; border-radius: var(--r-sm); }
 .money button.dh:hover, .money button.mh:hover { background: var(--calm-2); }
 
@@ -198,11 +198,11 @@ button.mpill:active:not(:disabled) { transform: scale(.97); }
   transform: translateY(-1px); background: var(--calm-2); box-shadow: 0 6px 16px rgba(0, 0, 0, .35); border-color: var(--calm-line-2);
 }
 .money .lgrid .item.active { box-shadow: 0 0 0 2px var(--calm-accent); }
-.money .lgrid .price { font: var(--w-bold) 17px var(--sans); text-shadow: none; color: var(--calm-warn); letter-spacing: -.01em; }
-.money .lgrid .price.wide { font-size: 14px; }
-.money .lgrid .price .r { font: var(--w-med) 11px var(--sans); opacity: .7; transform: none; }
-.money .lgrid .price.range { font-size: 11px; }
-.money .lgrid .price.range .r { font-size: 10px; }
+.money .lgrid .price { font: var(--w-bold) var(--t-lg) var(--sans); text-shadow: none; color: var(--calm-warn); letter-spacing: -.01em; }
+.money .lgrid .price.wide { font-size: var(--t-md); }
+.money .lgrid .price .r { font: var(--w-med) var(--t-xs) var(--sans); opacity: .7; transform: none; }
+.money .lgrid .price.range { font-size: var(--t-xs); }
+.money .lgrid .price.range .r { font-size: var(--t-xs); }
 .money .cell.is-sold, .money .cell.is-sending { background: color-mix(in srgb, var(--calm-warn) 9%, var(--calm-2)); border-color: color-mix(in srgb, var(--calm-warn) 30%, var(--calm-line)); }
 .money .cell.is-ate { background: var(--calm-1); }
 .money .cell.is-wasted { background: var(--calm-bad-bg); border-color: color-mix(in srgb, var(--calm-bad) 40%, transparent); }
@@ -260,7 +260,7 @@ button.mpill:active:not(:disabled) { transform: scale(.97); }
   .money-top { grid-template-columns: minmax(0, 1fr); }
   .jar { grid-template-columns: 104px minmax(0, 1fr); }
   .jar-art { width: 104px; height: 124px; }
-  .jar-v { font-size: 34px; }
+  .jar-v { font-size: var(--t-2xl); }
   .rslide { min-height: 0; }
   .money .mcard { padding: var(--sp-3); }
   .money .recap { padding: var(--sp-3) 0; }
