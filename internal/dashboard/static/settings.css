@@ -301,10 +301,8 @@ button.chip { font: inherit; font-size: 13px; cursor: pointer; }
   margin: 0 0 8px; padding: 0 0 8px; border-bottom: 1px solid color-mix(in srgb, var(--calm-bad) 28%, var(--calm-line));
   color: var(--calm-bad); font-size: 12.5px; line-height: 1.4;
 }
-.save-err[hidden] { display: none; }
 .save b { color: var(--calm-text); }
 .save.clean { color: var(--calm-dim); box-shadow: none; }
-.save.clean.has-err { box-shadow: 0 12px 40px rgba(0, 0, 0, .45); }
 .save .btn.small { height: 32px; }
 .save .btn:disabled { opacity: .5; cursor: default; }
 
@@ -369,5 +367,5 @@ button.chip.mess { cursor: pointer; }
   .sink-col { animation: none; transform: none; }
   .opt[aria-checked="true"] .hspark .line { animation: none; }
   .pop:popover-open { animation: none; }
-  .sh-body, .sh-warn, .sh-mark, .sh-dot, .sh-tick, .strip-live, .strip-knob, .blank, .tg, .tg::after, .adv > summary::before, #repostBody { transition: none; }
+  .sh-body, .sh-warn, .sh-mark, .sh-dot, .sh-tick, .strip-live, .strip-knob, .blank, .tg, .tg::after, .adv > summary::before, #repostBody, .save { transition: none; }
 }

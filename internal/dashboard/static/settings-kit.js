@@ -46,6 +46,7 @@ const changedKeys = () => (D ? Object.keys(D.values).filter((k) => !same(draft[k
 function paintSave() {
   const n = changedKeys().length;
   const dirty = n > 0 || pending();
+  if (!dirty && !saving) showErr();
   $('save').classList.toggle('clean', !dirty);
   $('saveTxt').replaceChildren(...(n ? [el('b', '', String(n)), ` unsaved change${n > 1 ? 's' : ''}`] : [dirty ? 'Not done yet' : 'All saved']));
   $('undo').disabled = !dirty || saving;

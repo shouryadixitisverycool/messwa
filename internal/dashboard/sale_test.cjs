@@ -132,4 +132,13 @@ test('saleActionForm places CANCEL on the left and primary/destructive submit on
   assert.equal(stopActs[1].type, 'submit');
   assert.ok(stopActs[1].classList.contains('red'));
   assert.ok(!stopActs[1].classList.contains('primary'));
+
+  for (const act of ['add', 'mute', 'unmute']) {
+    formCtx.saleActionForm(v, act, act === 'add' ? null : v.buyers[0]);
+    const f = sheet.children.find((c) => c.tag === 'form');
+    const btns = f.children.find((c) => c.classList.contains('sb-acts')).children;
+    assert.deepEqual(texts(btns[0]), ['CANCEL']);
+    assert.equal(btns[1].type, 'submit');
+    assert.ok(btns[1].classList.contains('primary'), `${act} submit button should be primary`);
+  }
 });

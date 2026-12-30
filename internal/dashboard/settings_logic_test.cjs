@@ -96,9 +96,9 @@ test('showErr docks save errors inside the sticky save bar when main is visible 
       },
     };
   };
-  const nodes = { main: mk(true), save: mk(false), saveErr: mk(true), err: mk(true) };
-  const ctx = vm.createContext({ $: (id) => nodes[id], matchMedia: () => ({ matches: false }) });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, 'static/settings-kit.js'), 'utf8') + '\nthis.showErr = showErr;', ctx);
+  const nodes = { main: mk(true), save: mk(false), saveErr: mk(true), err: mk(true), saveTxt: { replaceChildren() {} }, undo: { disabled: false }, saveBtn: { disabled: false } };
+  const ctx = vm.createContext({ $: (id) => nodes[id], el: (t, c, txt) => ({ t, c, txt }), matchMedia: () => ({ matches: false }) });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'static/settings-kit.js'), 'utf8') + '\nthis.showErr = showErr; this.paintSave = paintSave; this.setD = (v) => { D = v; draft = clone(v.values); }; this.setDraft = (k, v) => { draft[k] = v; };', ctx);
 
   // Page load error while #main is hidden goes to #err, not #saveErr.
   ctx.showErr(new Error('load failed'));
@@ -116,10 +116,23 @@ test('showErr docks save errors inside the sticky save bar when main is visible 
   assert.equal(nodes.err.hidden, true);
   assert.equal(nodes.err.textContent, '');
 
-  // Clearing on Undo or successful Save resets both.
-  ctx.showErr();
+  // Manually reverting edits back to clean clears the docked error via paintSave().
+  ctx.setD({ values: { a: 'ok' }, defaults: { a: 'ok' } });
+  ctx.setDraft('a', 'bad');
+  ctx.paintSave();
+  assert.equal(nodes.saveErr.hidden, false);
+  ctx.setDraft('a', 'ok');
+  ctx.paintSave();
+  assert.equal(nodes.saveErr.hidden, true);
+  assert.equal(nodes.saveErr.textContent, '');
+  assert.equal(nodes.save.classList.contains('has-err'), false);
+
+  // Clearing explicitly with null resets both error containers.
+  ctx.showErr(new Error('still dirty'));
+  ctx.showErr(null);
   assert.equal(nodes.saveErr.hidden, true);
   assert.equal(nodes.saveErr.textContent, '');
   assert.equal(nodes.save.classList.contains('has-err'), false);
   assert.equal(nodes.err.hidden, true);
+  assert.equal(nodes.err.textContent, '');
 });
