@@ -454,45 +454,50 @@ function calPlanPanel(panel, picks) {
   fieldset.append(...slider.nodes);
 
   const time = calTimeBox(one ? one[1] : null, f, () => { f.touched = true; calDirty(); });
-  // Autopilot: a switch the size of the posting-time box beside it.
-  const auto = el('div', 'pr-box cal-auto');
-  const sw = el('button', 'cal-switch');
-  sw.type = 'button';
-  sw.setAttribute('role', 'switch');
-  sw.setAttribute('aria-label', 'Autopilot');
-  const autoNote = el('p', 'sell-note');
-  const drawAuto = () => {
-    sw.classList.toggle('on', f.autopilot);
-    sw.setAttribute('aria-checked', String(f.autopilot));
-    sw.replaceChildren(el('b', '', '✈'), f.autopilot ? 'ON' : 'OFF', el('i', 'cal-knob'));
-    autoNote.textContent = f.autopilot ? 'Sells without you. Skips buyers who would need you.' : 'Off. Buyers who need you wait for you.';
-  };
-  sw.onclick = () => { f.autopilot = !f.autopilot; f.touched = true; drawAuto(); calDirty(); };
-  drawAuto();
-  auto.append(el('span', 'pr-k', 'AUTOPILOT'), sw, autoNote);
-  const row = el('div', 'cal-row');
-  row.append(time, auto);
-  const ign = el('div', 'pr-box cal-ignore');
-  const ignSw = el('button', 'cal-switch gold');
-  ignSw.type = 'button';
-  ignSw.setAttribute('role', 'switch');
-  ignSw.setAttribute('aria-label', 'Ignore unregistered meals');
-  const ignNote = el('p', 'sell-note');
-  const drawIgn = () => {
-    const on = f.ignoreUnregistered !== false;
-    ignSw.classList.toggle('on', on);
-    ignSw.setAttribute('aria-checked', String(on));
-    const knob = el('i', 'cal-knob');
+  const switches = el('div', 'sell-switches');
+  const makeSwitch = (setting, label, ariaLabel, getOn, getSub, toggle) => {
+    const sw = el('button', 'sell-sw');
+    sw.type = 'button';
+    sw.dataset.setting = setting;
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-label', ariaLabel);
+    const txt = el('span', 'sell-sw-t');
+    const title = el('b', '', label);
+    const sub = el('small');
+    txt.append(title, sub);
+    const knob = el('i');
     knob.setAttribute('aria-hidden', 'true');
-    ignSw.replaceChildren(on ? 'ON' : 'OFF', knob);
-    ignNote.textContent = on
-      ? (one ? "Skips quietly if this meal isn't registered." : "Skips quietly if a meal isn't registered.")
-      : (one ? "Warns you if this meal isn't registered." : "Warns you if a meal isn't registered.");
+    sw.append(txt, knob);
+    const draw = () => {
+      const on = !!getOn();
+      sw.classList.toggle('on', on);
+      sw.setAttribute('aria-checked', String(on));
+      sub.textContent = getSub(on);
+    };
+    sw.onclick = () => { toggle(); f.touched = true; draw(); calDirty(); };
+    draw();
+    return sw;
   };
-  ignSw.onclick = () => { f.ignoreUnregistered = !(f.ignoreUnregistered !== false); f.touched = true; drawIgn(); calDirty(); };
-  drawIgn();
-  ign.append(el('span', 'pr-k', 'IGNORE UNREGISTERED'), ignSw, ignNote);
-  fieldset.append(row, ign);
+  const autoSw = makeSwitch(
+    'autopilot',
+    'Autopilot',
+    'Autopilot',
+    () => f.autopilot,
+    (on) => (on ? 'Sells without you · skips buyers who need you' : 'Off · buyers who need you wait for you'),
+    () => { f.autopilot = !f.autopilot; },
+  );
+  const ignSw = makeSwitch(
+    'ignore-unregistered',
+    'Ignore unregistered',
+    'Ignore unregistered meals',
+    () => f.ignoreUnregistered !== false,
+    (on) => (on
+      ? (one ? "Skips quietly if this meal isn't registered" : "Skips quietly if a meal isn't registered")
+      : (one ? "Warns you if this meal isn't registered" : "Warns you if a meal isn't registered")),
+    () => { f.ignoreUnregistered = !(f.ignoreUnregistered !== false); },
+  );
+  switches.append(autoSw, ignSw);
+  fieldset.append(time, switches);
   panel.append(fieldset);
 
   const err = el('p', 'sell-err');

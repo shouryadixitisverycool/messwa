@@ -176,9 +176,6 @@
 .ring svg { width: 52px; height: 52px; transform: rotate(-90deg); }
 .ring .num { position: absolute; inset: 0; display: grid; place-items: center; font: var(--w-med) var(--t-xs) var(--sans); }
 .tcard .cap { font-size: 12px; color: var(--calm-muted); }
-.pips { display: flex; gap: 4px; flex-wrap: wrap; }
-.pip { width: 16px; height: 16px; padding: 0; border-radius: 4px; background: var(--calm-bg); border: 1px solid var(--calm-line); cursor: pointer; }
-.pip.on { background: var(--calm-ok); border-color: var(--calm-ok); }
 #repostBody { display: flex; flex-direction: column; gap: 10px; transition: opacity .2s; }
 
 /* ---------- groups ---------- */
@@ -348,7 +345,6 @@ button.chip.mess { cursor: pointer; }
   .pop::backdrop { background: rgba(5, 7, 10, .55); }
   @keyframes pop-in { from { transform: translateY(24px); opacity: .4; } }
   .sl { width: 46%; }
-  .pips { max-width: 196px; }
   .season input[type=text] { flex-basis: 100%; }
   /* The rows below name each meal; short meals' labels collide here. */
   .meal span { display: none; }
