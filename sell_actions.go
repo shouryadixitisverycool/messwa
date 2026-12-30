@@ -241,9 +241,9 @@ func (m *sellManager) runningActive(ctx context.Context, id int64) (*runningTask
 	case t == nil:
 		return nil, fmt.Errorf("no sell task %d", id)
 	case t.State != store.TaskActive:
-		return nil, fmt.Errorf("sell task %d is %s", id, t.State)
+		return nil, fmt.Errorf("this sale is no longer running (%s)", t.State)
 	}
-	return nil, errors.New("this sale is no longer running")
+	return nil, errors.New("this sale isn't ready yet; try again in a moment")
 }
 
 // finishManualSale runs in the task once MarkSold stopped it, however the
@@ -479,7 +479,7 @@ func (m *sellManager) MuteBuyer(ctx context.Context, id int64, who string, muted
 	case t == nil:
 		return fmt.Errorf("no sell task %d", id)
 	case t.State != store.TaskActive:
-		return fmt.Errorf("sell task %d is %s", id, t.State)
+		return fmt.Errorf("this sale is no longer running (%s)", t.State)
 	}
 	if muted {
 		d, state, err := m.st.TaskDelivery(ctx, id)

@@ -41,6 +41,23 @@ type extraStartedResp struct {
 	VerifiedAvailable int      `json:"verified_available"`
 }
 
+// plainSellErr rewrites internal sell-task error strings into plain language
+// for dashboard users while leaving MCP/store error matchers intact.
+func plainSellErr(err error) string {
+	msg := err.Error()
+	lower := strings.ToLower(msg)
+	switch {
+	case strings.HasPrefix(lower, "no sell task "):
+		return "that sale wasn't found"
+	case strings.HasPrefix(lower, "sell task ") && strings.Contains(lower, "not active"):
+		return "this sale is no longer active"
+	case strings.HasPrefix(lower, "sell tasks are turned off"):
+		return "selling is turned off; an admin can turn it on in Settings"
+	default:
+		return msg
+	}
+}
+
 // sellActionRoutes shares the task operations with MCP: starting, repricing
 // and stopping a task from the sales ledger, selling a friend's meal, and
 // the MY SALE box's actions. Session middleware applies the same origin and
@@ -62,7 +79,7 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 		}
 		id, slot, at, err := srv.StartFriendSale(r.Context(), accounts.UserFrom(r.Context()).ID, m, min, max)
 		if err != nil {
-			jsonError(w, err.Error(), http.StatusBadRequest)
+			jsonError(w, plainSellErr(err), http.StatusBadRequest)
 			return
 		}
 		writeJSON(w, r, startedResp{ID: id, Slot: slot, At: unix(at)})
@@ -107,13 +124,13 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 		case "plan", "unplan":
 			planner, err := srv.SchedulePlanner()
 			if err != nil {
-				jsonError(w, err.Error(), http.StatusBadRequest)
+				jsonError(w, plainSellErr(err), http.StatusBadRequest)
 				return
 			}
 			if in.Action == "unplan" {
 				err = planner.CancelPlannedSchedule(r.Context(), in.ID, in.Revision)
 				if err != nil {
-					jsonError(w, err.Error(), http.StatusConflict)
+					jsonError(w, plainSellErr(err), http.StatusConflict)
 					return
 				}
 				writeJSON(w, r, struct{}{})
@@ -142,7 +159,7 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 			}
 			id, at, err := planner.PlanSchedule(r.Context(), accounts.UserFrom(r.Context()).ID, in.ID, in.Revision, in.Date, in.Meal, in.Min, in.Max, at, in.Autopilot, ignoreUnreg)
 			if err != nil {
-				jsonError(w, err.Error(), http.StatusBadRequest)
+				jsonError(w, plainSellErr(err), http.StatusBadRequest)
 				return
 			}
 			writeJSON(w, r, startedResp{ID: id, At: unix(at)})
@@ -154,7 +171,7 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 			}
 			es, err := srv.ExtraSeller()
 			if err != nil {
-				jsonError(w, err.Error(), http.StatusBadRequest)
+				jsonError(w, plainSellErr(err), http.StatusBadRequest)
 				return
 			}
 			var at time.Time
@@ -164,7 +181,7 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 			ignoreUnreg := in.IgnoreUnregistered == nil || *in.IgnoreUnregistered
 			res, err := es.StartExtras(r.Context(), accounts.UserFrom(r.Context()).ID, in.Date, in.Meal, in.Extra, in.Count, in.Min, in.Max, at, in.Now, in.Autopilot, ignoreUnreg)
 			if err != nil {
-				jsonError(w, err.Error(), http.StatusBadRequest)
+				jsonError(w, plainSellErr(err), http.StatusBadRequest)
 				return
 			}
 			writeJSON(w, r, extraStartedResp{
@@ -210,7 +227,7 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 				}
 			}
 			if err != nil {
-				jsonError(w, err.Error(), http.StatusBadRequest)
+				jsonError(w, plainSellErr(err), http.StatusBadRequest)
 				return
 			}
 			writeJSON(w, r, startedResp{ID: id, At: unix(at)})
@@ -221,7 +238,7 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 				err = sc.SetScheduleAutopilot(r.Context(), in.ID, in.Autopilot)
 			}
 			if err != nil {
-				jsonError(w, err.Error(), http.StatusBadRequest)
+				jsonError(w, plainSellErr(err), http.StatusBadRequest)
 				return
 			}
 			writeJSON(w, r, struct{}{})
@@ -236,7 +253,7 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 				err = sc.SetScheduleIgnoreUnregistered(r.Context(), in.ID, *in.IgnoreUnregistered)
 			}
 			if err != nil {
-				jsonError(w, err.Error(), http.StatusBadRequest)
+				jsonError(w, plainSellErr(err), http.StatusBadRequest)
 				return
 			}
 			writeJSON(w, r, struct{}{})
@@ -247,7 +264,7 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 				err = sc.CancelSchedule(r.Context(), in.ID)
 			}
 			if err != nil {
-				jsonError(w, err.Error(), http.StatusBadRequest)
+				jsonError(w, plainSellErr(err), http.StatusBadRequest)
 				return
 			}
 			writeJSON(w, r, struct{}{})
@@ -255,7 +272,7 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 		case "delete-sale":
 			// Only the database changes, so it works with sell tasks off.
 			if _, err := srv.DeleteSale(r.Context(), in.Date, in.Meal); err != nil {
-				jsonError(w, err.Error(), http.StatusBadRequest)
+				jsonError(w, plainSellErr(err), http.StatusBadRequest)
 				return
 			}
 			writeJSON(w, r, struct{}{})
@@ -271,7 +288,7 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 				}
 			}
 			if err != nil {
-				jsonError(w, err.Error(), http.StatusBadRequest)
+				jsonError(w, plainSellErr(err), http.StatusBadRequest)
 				return
 			}
 			writeJSON(w, r, struct{}{})
@@ -279,7 +296,7 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 		}
 		op, err := srv.SellOperator()
 		if err != nil {
-			jsonError(w, err.Error(), http.StatusBadRequest)
+			jsonError(w, plainSellErr(err), http.StatusBadRequest)
 			return
 		}
 		switch in.Action {
@@ -296,7 +313,7 @@ func sellActionRoutes(mux *http.ServeMux, cfg *config.Config, srv *mcpserver.Ser
 			return
 		}
 		if err != nil {
-			jsonError(w, err.Error(), http.StatusBadRequest)
+			jsonError(w, plainSellErr(err), http.StatusBadRequest)
 			return
 		}
 		writeJSON(w, r, struct{}{})
