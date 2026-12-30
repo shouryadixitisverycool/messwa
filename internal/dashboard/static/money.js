@@ -399,7 +399,13 @@ function renderRecap() {
   const card = $('recap');
   const ws = recapWeeks || [];
   card.hidden = !D.owner || !ws.length;
-  if (card.hidden) return;
+  if (card.hidden) {
+    if (recapStart) {
+      recapStart = null;
+      syncRecapUrl(true);
+    }
+    return;
+  }
   const recapAt = recapIndex(ws);
   if (recapStart && recapAt === 0) {
     recapStart = null;
@@ -580,7 +586,7 @@ function renderPills() {
 function renderMoney() {
   renderJar();
   renderPills();
-  if (recapWeeks) renderRecap();
+  if (recapWeeks || !D.owner) renderRecap();
   loadRecap();
 }
 
@@ -599,7 +605,7 @@ function renderMoney() {
   if (typeof addEventListener === 'function') {
     addEventListener('popstate', () => {
       recapStart = parseRecapUrl(typeof location !== 'undefined' ? location.search : '');
-      if (D && recapWeeks) renderRecap();
+      if (D && (recapWeeks || !D.owner)) renderRecap();
     });
   }
   let t = 0;

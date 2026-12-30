@@ -286,9 +286,16 @@ test('buy.html shared links override localStorage, preserve via, and omit defaul
   });
 });
 
-test('bare buy.html remembers localStorage without rewriting the URL', async () => {
+test('bare buy.html syncs saved localStorage prefs via replaceState and preserves them across Back', async () => {
+  // Default localStorage keeps a clean bare URL with no history calls.
+  const def = makeBuyFixture({ url: '/buy.html' });
+  await def.flush();
+  assert.equal(def.location.href, '/buy.html');
+  assert.equal(def.calls.length, 0);
+
+  // Non-default localStorage syncs once via replaceState (never writing via).
   const f = makeBuyFixture({
-    url: '/buy.html',
+    url: '/buy.html#top',
     storage: { mah: JSON.stringify({ tab: 'palash', diet: 'veg', win: 60, via: 'beeper' }) },
   });
   await f.flush();
@@ -296,7 +303,27 @@ test('bare buy.html remembers localStorage without rewriting the URL', async () 
   assert.equal(f.run('S.diet'), 'veg');
   assert.equal(f.run('S.win'), 60);
   assert.equal(f.run('S.via'), 'beeper');
-  assert.equal(f.calls.length, 0);
+  assert.equal(f.location.href, '/buy.html?tab=palash&diet=veg&win=60#top');
+  assert.equal(f.calls.filter((c) => c.op === 'push').length, 0);
+  assert.equal(f.calls.filter((c) => c.op === 'replace').length, 1);
+
+  // Returning to default tab pushes a history entry.
+  f.run("setTab('kadamba')");
+  assert.equal(f.location.href, '/buy.html?diet=veg&win=60#top');
+  assert.equal(f.calls.filter((c) => c.op === 'push').length, 1);
+
+  // Clicking the already-selected tab does not push a duplicate entry.
+  f.run("setTab('kadamba')");
+  assert.equal(f.calls.filter((c) => c.op === 'push').length, 1);
+
+  // Back restores the initial replaced entry (saved prefs), not factory defaults.
+  f.popTo('/buy.html?tab=palash&diet=veg&win=60#top');
+  assert.equal(f.run('S.tab'), 'palash');
+  assert.equal(f.run('S.diet'), 'veg');
+  assert.equal(f.run('S.win'), 60);
+  assert.equal(f.run('S.via'), 'beeper');
+  assert.equal(JSON.parse(f.store.get('mah')).tab, 'palash');
+  assert.equal(JSON.parse(f.store.get('mah')).via, 'beeper');
 });
 
 test('buy.html pushes URL changes, preserves hash, normalizes bad/clamped params with replaceState, and restores on popstate', async () => {
@@ -375,6 +402,22 @@ test('buy.html omits custom first mess as default tab and clamps out-of-range pa
   assert.equal(f.run('S.page'), 1);
   assert.equal(f.location.href, '/buy.html?page=2');
   assert.equal(f.calls.filter((c) => c.op === 'push').length, 0);
+
+  // Omitted tab on a deployment where palash is first (and kadamba second) resolves to palash without adding tab=kadamba.
+  const f2 = makeBuyFixture({
+    url: '/buy.html?diet=veg',
+    stateData: {
+      now: 1794816000, tz: 'Asia/Kolkata',
+      messes: [{ name: 'palash', veg_only: true }, { name: 'kadamba', veg_only: false }],
+      meals: ['breakfast', 'lunch', 'snacks', 'dinner'],
+      today: [], listings: [], market: { posts: [], sales: [] }, sales: [], mine: [],
+    },
+  });
+  await f2.flush();
+  assert.equal(f2.run('S.tab'), 'palash');
+  assert.equal(f2.run('S.diet'), 'veg');
+  assert.equal(f2.location.href, '/buy.html?diet=veg');
+  assert.equal(f2.calls.length, 0);
 });
 
 test('index.html (BOARD=false) never reads or writes buy URL params', async () => {
@@ -395,7 +438,7 @@ test('index.html (BOARD=false) never reads or writes buy URL params', async () =
 
 // ---------- Insights (insights.js) ----------
 
-function makeInsightsFixture({ url = '/insights.html', storage = {} } = {}) {
+function makeInsightsFixture({ url = '/insights.html', storage = {}, fetchImpl } = {}) {
   const b = makeBrowser(url, storage);
   const dom = makeDom();
   const fetches = [];
@@ -445,11 +488,13 @@ function makeInsightsFixture({ url = '/insights.html', storage = {} } = {}) {
     keyPop: () => new FakeElement('div'),
     send: async () => ({}),
     toLogin() {},
-    fetch: async (u) => {
-      fetches.push(u);
-      const season = new URLSearchParams(u.split('?')[1] || '').get('season') || '';
-      return { status: 200, ok: true, json: async () => dataFor(season) };
-    },
+    fetch: fetchImpl
+      ? (u) => { fetches.push(u); return fetchImpl(u, dataFor); }
+      : async (u) => {
+        fetches.push(u);
+        const season = new URLSearchParams(u.split('?')[1] || '').get('season') || '';
+        return { status: 200, ok: true, json: async () => dataFor(season) };
+      },
   });
   vm.runInContext(readStatic('insights.js'), ctx);
   return {
@@ -509,22 +554,69 @@ test('insights.js validates URL params, pushes filter/metric/reset changes, pres
   assert.match(f.fetches.at(-1), /weeks=8&season=spring-2026/);
 });
 
-test('bare insights.html preserves localStorage and unknown season normalizes via replaceState', async () => {
+test('bare insights.html syncs saved localStorage via replaceState, handles Back, and unknown season normalizes', async () => {
+  const def = makeInsightsFixture({ url: '/insights.html' });
+  await def.flush();
+  assert.equal(def.location.href, '/insights.html');
+  assert.equal(def.calls.length, 0);
+
   const bare = makeInsightsFixture({
-    url: '/insights.html',
+    url: '/insights.html#top',
     storage: { 'messwa.insights': JSON.stringify({ weeks: 12, mess: 'bakul', diet: 'veg', metric: 'ask' }) },
   });
   await bare.flush();
   assert.deepEqual(JSON.parse(bare.run('JSON.stringify(F)')), {
     season: '', weeks: 12, mess: 'bakul', diet: 'veg', metric: 'ask',
   });
-  assert.equal(bare.calls.length, 0);
+  assert.equal(bare.location.href, '/insights.html?weeks=12&mess=bakul&diet=veg&metric=ask#top');
+  assert.equal(bare.calls.filter((c) => c.op === 'push').length, 0);
+  assert.equal(bare.calls.filter((c) => c.op === 'replace').length, 1);
+
+  // Switching from saved non-default metric back to default rate pushes a history entry.
+  bare.dom.$('fMetric').children[0].click();
+  assert.equal(bare.location.href, '/insights.html?weeks=12&mess=bakul&diet=veg#top');
+  assert.equal(bare.calls.filter((c) => c.op === 'push').length, 1);
+
+  // Back restores saved prefs without clobbering localStorage.
+  bare.popTo('/insights.html?weeks=12&mess=bakul&diet=veg&metric=ask#top');
+  assert.deepEqual(JSON.parse(bare.run('JSON.stringify(F)')), {
+    season: '', weeks: 12, mess: 'bakul', diet: 'veg', metric: 'ask',
+  });
+  assert.equal(JSON.parse(bare.store.get('messwa.insights')).metric, 'ask');
 
   const badSeason = makeInsightsFixture({ url: '/insights.html?season=unknown-2020&mess=bakul#s' });
   await badSeason.flush();
   assert.equal(badSeason.run('F.season'), '');
   assert.equal(badSeason.location.href, '/insights.html?mess=bakul#s');
   assert.equal(badSeason.calls.filter((c) => c.op === 'push').length, 0);
+});
+
+test('insights.js ignores out-of-order load responses so stale data cannot clear F.season or strip ?season=', async () => {
+  const pending = [];
+  const f = makeInsightsFixture({
+    url: '/insights.html',
+    fetchImpl: (u, dataFor) => new Promise((resolve) => {
+      const season = new URLSearchParams(u.split('?')[1] || '').get('season') || '';
+      pending.push({ season, resolve: () => resolve({ status: 200, ok: true, json: async () => dataFor(season) }) });
+    }),
+  });
+  // First boot request (season='') is still in flight; switch to spring-2026 via popstate.
+  assert.equal(pending.length, 1);
+  f.popTo('/insights.html?season=spring-2026');
+  assert.equal(pending.length, 2);
+
+  // Resolve the newer spring-2026 request first.
+  pending[1].resolve();
+  await f.flush();
+  assert.equal(f.run('F.season'), 'spring-2026');
+  assert.equal(f.location.href, '/insights.html?season=spring-2026');
+
+  // Now resolve the stale older request (season=''); it must be ignored.
+  pending[0].resolve();
+  await f.flush();
+  assert.equal(f.run('F.season'), 'spring-2026');
+  assert.equal(f.run('D.season'), 'spring-2026');
+  assert.equal(f.location.href, '/insights.html?season=spring-2026');
 });
 
 // ---------- Usage (usage.js + usage-live.js) ----------
@@ -607,20 +699,49 @@ test('usage.js and usage-live.js preserve each other\'s params, hash, validate b
   assert.equal(f.run('LV.filter'), 'lunch');
 });
 
-test('usage-live.js drops unavailable meal filters via replaceState once live tasks load', async () => {
+test('usage-live.js drops unavailable meal filters via replaceState and bare usage.html syncs saved prefs for Back', async () => {
   const f = makeUsageFixture({ url: '/usage.html?live=dinner&range=month' });
   await f.flush();
   assert.equal(f.run('LV.filter'), 'all');
   assert.equal(f.location.href, '/usage.html?range=month');
   assert.equal(f.calls.filter((c) => c.op === 'push').length, 0);
 
+  // Bare URL with default localStorage stays bare with no history calls.
+  const def = makeUsageFixture({ url: '/usage.html' });
+  await def.flush();
+  assert.equal(def.location.href, '/usage.html');
+  assert.equal(def.calls.length, 0);
+
+  // Bare URL with saved range/who syncs via replaceState so toggling live and hitting Back keeps range/who.
   const bare = makeUsageFixture({
-    url: '/usage.html',
+    url: '/usage.html#top',
     storage: { 'messwa.usage': JSON.stringify({ range: '7d', who: 'active' }) },
   });
   await bare.flush();
   assert.deepEqual(JSON.parse(bare.run('JSON.stringify(F)')), { range: '7d', who: 'active' });
-  assert.equal(bare.calls.length, 0);
+  assert.equal(bare.location.href, '/usage.html?range=7d&who=active#top');
+  assert.equal(bare.calls.filter((c) => c.op === 'push').length, 0);
+  assert.equal(bare.calls.filter((c) => c.op === 'replace').length, 1);
+
+  // Clicking already-selected 7d does not push a duplicate history entry.
+  bare.dom.$('fRange').children[0].click();
+  assert.equal(bare.calls.filter((c) => c.op === 'push').length, 0);
+
+  // Toggling only live pushes a new entry; Back restores saved range/who without clobbering localStorage.
+  const probBtn = bare.dom.$('lvWins').children.find((b) => b.textContent === 'PROBLEMS');
+  probBtn.click();
+  assert.equal(bare.location.href, '/usage.html?range=7d&who=active&live=problems#top');
+  assert.equal(bare.calls.filter((c) => c.op === 'push').length, 1);
+
+  bare.popTo('/usage.html?range=7d&who=active#top');
+  assert.deepEqual(JSON.parse(bare.run('JSON.stringify(F)')), { range: '7d', who: 'active' });
+  assert.equal(bare.run('LV.filter'), 'all');
+  assert.deepEqual(JSON.parse(bare.store.get('messwa.usage')), { range: '7d', who: 'active' });
+
+  // Switching saved range back to default 28d pushes a history entry.
+  bare.dom.$('fRange').children[1].click();
+  assert.equal(bare.location.href, '/usage.html?who=active#top');
+  assert.equal(bare.calls.filter((c) => c.op === 'push').length, 2);
 });
 
 // ---------- Sell (ledger.js + money.js) ----------
@@ -793,9 +914,19 @@ test('ledger.js clamps out-of-range week, rejects bad dates/filters, and keeps q
   assert.equal(f2.location.href, '/sales.html?week=2026-11-23&recap=2026-11-02');
   assert.equal(f2.calls.filter((c) => c.op === 'push').length, pushesBefore);
 
-  // Non-owner drops owner-only filter via replaceState.
-  const member = makeSellFixture({ url: '/sales.html?filter=sold', owner: false });
+  // Non-owner drops owner-only filter and dead recap param via replaceState.
+  const member = makeSellFixture({ url: '/sales.html?filter=sold&recap=2026-11-02#top', owner: false });
   assert.equal(member.run('calFilter'), '');
-  assert.equal(member.location.href, '/sales.html');
+  assert.equal(member.run('recapStart'), null);
+  assert.equal(member.location.href, '/sales.html#top');
   assert.equal(member.calls.filter((c) => c.op === 'push').length, 0);
+
+  // Non-owner with recapWeeks still null also strips dead recap param through renderMoney().
+  const memberFresh = makeSellFixture({ url: '/sales.html?recap=2026-11-02&week=2026-11-09', owner: false });
+  memberFresh.run('recapWeeks = null; recapStart = "2026-11-02"');
+  memberFresh.location.search = '?recap=2026-11-02&week=2026-11-09';
+  memberFresh.location.href = '/sales.html?recap=2026-11-02&week=2026-11-09';
+  memberFresh.run('renderMoney()');
+  assert.equal(memberFresh.run('recapStart'), null);
+  assert.equal(memberFresh.location.href, '/sales.html?week=2026-11-09');
 });

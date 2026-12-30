@@ -11,6 +11,7 @@ let R = [];     // its rows as objects
 let G = [];     // its gala dinner rows, which R leaves out
 let pick = null; // the slot in the inspector: { mess, wd, meal }
 let failed = false;
+let loadSeq = 0;
 
 const PREFS = 'messwa.insights';
 const RANGES = [[4, '4 WEEKS'], [8, '8 WEEKS'], [12, '12 WEEKS'], [0, 'ALL']];
@@ -74,11 +75,20 @@ function syncInsightsUrl(replace) {
 
 const F = { ...F_URL_DEF };
 try { Object.assign(F, JSON.parse(localStorage.getItem(PREFS) || '{}')); } catch { /* private mode */ }
+if (!validInsightsSeason(F.season)) F.season = F_URL_DEF.season;
+if (!RANGES.some(([v]) => v === F.weeks)) F.weeks = F_URL_DEF.weeks;
+if (!validInsightsMess(F.mess)) F.mess = F_URL_DEF.mess;
+if (!DIET_NAMES.some(([v]) => v === F.diet)) F.diet = F_URL_DEF.diet;
+if (!METRICS.some(([v]) => v === F.metric)) F.metric = F_URL_DEF.metric;
 let insightsUrlDirty = false;
 // A link like insights.html?mess=bakul&metric=ask opens that view.
-if (typeof location !== 'undefined' && hasInsightsUrlParams(location.search)) {
-  Object.assign(F, parseInsightsUrl(location.search));
-  insightsUrlDirty = true;
+if (typeof location !== 'undefined') {
+  if (hasInsightsUrlParams(location.search)) {
+    Object.assign(F, parseInsightsUrl(location.search));
+    insightsUrlDirty = true;
+  } else {
+    syncInsightsUrl(true);
+  }
 }
 // A past season isn't remembered, so the next visit opens on today's.
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify({ ...F, season: F.season === 'all' ? 'all' : '' })); } catch { /* ignore */ } };
@@ -170,13 +180,17 @@ function yAxis(s, x0, x1, y, max, fmt = (v) => String(v)) {
 // ---------- data ----------
 
 async function load() {
+  const seq = ++loadSeq;
   try {
     const q = new URLSearchParams({ weeks: F.weeks, season: F.season });
     // The answer only changes when the facts do, so a revisit is a 304.
     const r = await fetch(`api/insights?${q}`, { cache: 'no-cache' });
+    if (seq !== loadSeq) return;
     if (r.status === 401) return toLogin();
     if (!r.ok) throw new Error(await r.text());
-    D = await r.json();
+    const d = await r.json();
+    if (seq !== loadSeq) return;
+    D = d;
     parse();
     failed = false;
     // An unknown season key falls back to today's on the server.
@@ -195,6 +209,7 @@ async function load() {
     }
     renderFilters();
   } catch (e) {
+    if (seq !== loadSeq) return;
     failed = true;
     if (!D) {
       $('notice').hidden = false;
@@ -202,6 +217,7 @@ async function load() {
       return;
     }
   }
+  if (seq !== loadSeq) return;
   render();
 }
 

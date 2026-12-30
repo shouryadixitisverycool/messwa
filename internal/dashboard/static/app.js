@@ -30,6 +30,7 @@ let pageItems = [];
 let pages = 1;
 let inUpdate = false;
 let buyUrlDirty = false;
+let buyPendingDefaultTab = false;
 
 // boardMeals is the meals the server lists for you; settings can hide snacks.
 const boardMeals = () => (D && D.meals && D.meals.length ? D.meals : MEALS);
@@ -103,8 +104,21 @@ function syncBuyUrl(replace) {
 
 const saved = (() => { try { return JSON.parse(localStorage.getItem('mah') || '{}'); } catch { return {}; } })();
 const S = Object.assign({ ...SDEF, via: 'whatsapp' }, saved, { page: 0 });
-if (BOARD && typeof location !== 'undefined' && hasBuyUrlParams(location.search)) {
-  Object.assign(S, parseBuyUrl(location.search));
+if (S.mode !== 'sell' && S.mode !== 'buy') S.mode = SDEF.mode;
+if (S.sort !== 'recent' && S.sort !== 'price') S.sort = SDEF.sort;
+if (S.recentDir !== 'asc' && S.recentDir !== 'desc') S.recentDir = SDEF.recentDir;
+if (S.priceDir !== 'asc' && S.priceDir !== 'desc') S.priceDir = SDEF.priceDir;
+if (!DIETS.includes(S.diet)) S.diet = SDEF.diet;
+S.sold = !!S.sold;
+if (!WINS.includes(S.win)) S.win = SDEF.win;
+if (BOARD && typeof location !== 'undefined') {
+  if (hasBuyUrlParams(location.search)) {
+    const rawTab = typeof URLSearchParams === 'function' ? new URLSearchParams(location.search || '').get('tab') : null;
+    buyPendingDefaultTab = !rawTab || !buyValidTab(rawTab);
+    Object.assign(S, parseBuyUrl(location.search));
+  } else if (!saved.tab) {
+    buyPendingDefaultTab = true;
+  }
   buyUrlDirty = true;
 }
 const persist = () => {
@@ -186,6 +200,10 @@ async function load() {
     failed = false;
     lastOK = Date.now();
     let clamped = false;
+    if (buyPendingDefaultTab) {
+      buyPendingDefaultTab = false;
+      S.tab = buyDefaultTab();
+    }
     if (!D.messes.some((m) => m.name === S.tab) && S.tab !== 'all') {
       S.tab = D.messes[0] ? D.messes[0].name : 'all';
       clamped = true;
@@ -990,6 +1008,7 @@ function bucketTip(k, b) {
 // ---------- actions ----------
 
 function update(fn) {
+  buyPendingDefaultTab = false;
   inUpdate = true;
   try {
     fn();
@@ -1035,7 +1054,10 @@ if (BOARD) {
   $('pgNext').addEventListener('click', () => turn(1));
   if (typeof addEventListener === 'function') {
     addEventListener('popstate', () => {
-      Object.assign(S, parseBuyUrl(typeof location !== 'undefined' ? location.search : ''));
+      const search = typeof location !== 'undefined' ? location.search : '';
+      const rawTab = typeof URLSearchParams === 'function' ? new URLSearchParams(search || '').get('tab') : null;
+      buyPendingDefaultTab = !D && (!rawTab || !buyValidTab(rawTab));
+      Object.assign(S, parseBuyUrl(search));
       persist();
       hideTip();
       render();

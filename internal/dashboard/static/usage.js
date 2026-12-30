@@ -45,8 +45,8 @@ const F = { ...FDEF };
 try { Object.assign(F, JSON.parse(localStorage.getItem(PREFS) || '{}')); } catch { /* private mode */ }
 if (!RANGES.some(([v]) => v === F.range)) F.range = FDEF.range;
 if (!WHO.some(([v]) => v === F.who)) F.who = FDEF.who;
-if (typeof location !== 'undefined' && hasUsageUrlParams(location.search)) {
-  Object.assign(F, parseUsageUrl(location.search));
+if (typeof location !== 'undefined') {
+  if (hasUsageUrlParams(location.search)) Object.assign(F, parseUsageUrl(location.search));
   syncUsageUrl(true);
 }
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(F)); } catch { /* ignore */ } };
