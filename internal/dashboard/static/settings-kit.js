@@ -86,6 +86,7 @@ async function startSettings(url) {
       onReset(true);
       showErr();
     } catch (e) {
+      if (e && e.message === 'signed out') return;
       const msg = plainError(e).message.trim();
       const ended = /[.!?]$/.test(msg) ? msg : `${msg}.`;
       const uncertain = /Couldn't reach the server|Couldn't read the server's reply/i.test(msg);

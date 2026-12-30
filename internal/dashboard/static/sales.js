@@ -489,21 +489,25 @@ function openFriendForm() {
     body.append('qr', qr);
     submit.disabled = cancel.disabled = true;
     error.textContent = '';
+    const confirmMsg = "Couldn't confirm the sale. It may have started, so check your sales before trying again.";
+    let sent = false;
     try {
       const m = await me();
+      sent = true;
       const r = await fetch('api/friend-sale', { method: 'POST', cache: 'no-store', headers: { 'X-CSRF-Token': m.csrf }, body });
       if (r.status === 401) return toLogin();
       if (!r.ok) {
         const data = await r.json().catch(() => ({}));
         throw new Error((data && data.error) || httpError(r.status, "Couldn't start the sale. Try again."));
       }
-      const data = await parseJSON(r, "Couldn't start the sale. Try again.");
+      const data = await parseJSON(r, confirmMsg);
       closeModal();
       const whose = friend.value.trim() ? `${friend.value.trim()}'s` : "your friend's";
       toast(data.at ? `Scheduled. ${cap(whose)} ${w.meal} goes up at ${hm(data.at)}` : `Selling ${whose} ${w.meal}`);
       load();
     } catch (err) {
-      error.textContent = plainError(err, "Couldn't start the sale. Try again.").message;
+      const msg = plainError(err, "Couldn't start the sale. Try again.").message;
+      error.textContent = sent && /Couldn't reach the server/i.test(msg) ? confirmMsg : msg;
       submit.disabled = cancel.disabled = false;
     }
   });
