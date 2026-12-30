@@ -122,7 +122,7 @@
 
 .live-chat {
   display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain;
-  scrollbar-width: thin; scrollbar-color: var(--calm-line-2) transparent;
+  scrollbar-width: thin; scrollbar-color: var(--calm-dim) transparent;
   padding: var(--sp-3); border-radius: var(--r-md); background: var(--calm-bg); border: 1px solid var(--calm-line);
 }
 .live-chat-note { margin: 0; font-size: var(--t-sm); color: var(--calm-dim); text-align: center; }
