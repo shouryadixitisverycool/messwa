@@ -2,11 +2,11 @@
    style.css and account.css with the other pages. */
 
 .app.account.settings { width: min(720px, 100%); }
-.set-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.set-main { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
 
-.box { padding: 14px; border-radius: 14px; background: var(--calm-1); border: 1px solid var(--calm-line); }
-.h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font: var(--w-med) var(--t-xs) var(--sans); color: var(--calm-muted); }
-.h:not(:first-child) { margin-top: 14px; }
+.box { padding: var(--sp-4); border-radius: 14px; background: var(--calm-1); border: 1px solid var(--calm-line); }
+.h { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); font: var(--w-med) var(--t-xs) var(--sans); color: var(--calm-muted); }
+.h:not(:first-child) { margin-top: var(--sp-5); }
 .sp { flex: 1; }
 .grp-h { margin: 8px 2px -4px; font: var(--w-med) var(--t-xs) var(--sans); color: var(--calm-dim); }
 .dimmed { opacity: .4; pointer-events: none; filter: grayscale(.6); transition: opacity .2s, filter .2s; }
@@ -19,7 +19,7 @@
 
 /* ---------- the sentence ---------- */
 
-.lib { padding: 22px 22px 24px; }
+.lib { padding: var(--sp-5); }
 .lib-s { margin: 0; font-size: 20px; line-height: 1.95; color: var(--calm-muted); text-wrap: pretty; }
 .nb { white-space: nowrap; }
 /* A long blank, like a long group name, still wraps inside the card. */
@@ -46,7 +46,7 @@
 
 .pop {
   position: fixed; inset: auto; margin: 0; width: 320px; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); overflow: auto;
-  padding: 14px; border-radius: 14px; color: var(--calm-text);
+  padding: var(--sp-4); border-radius: 14px; color: var(--calm-text);
   background: var(--calm-2); border: 1px solid color-mix(in srgb, var(--calm-accent) 30%, var(--calm-line));
   box-shadow: 0 18px 50px rgba(0, 0, 0, .55);
 }
@@ -60,7 +60,7 @@
 .pop-h.sm { font-size: var(--t-xs); }
 .pop-h .val { min-width: 0; text-transform: none; font: 700 13px var(--sans); color: var(--calm-accent); }
 
-.opts { display: flex; flex-direction: column; gap: 6px; }
+.opts { display: flex; flex-direction: column; gap: var(--sp-2); }
 .opt {
   display: grid; grid-template-columns: 1fr; gap: 2px; padding: 10px 12px; width: 100%; text-align: left;
   border-radius: 11px; background: var(--calm-2); border: 1px solid var(--calm-line); cursor: pointer; color: var(--calm-muted); font-size: 12.5px;
@@ -119,7 +119,7 @@
 .upi-qr { width: 132px; height: 132px; align-self: center; border-radius: 8px; background: #fff; image-rendering: pixelated; transition: opacity .15s; }
 .upi-qr.stale { opacity: .2; }
 
-.trust { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: start; padding-top: 12px; border-top: 1px solid var(--calm-line); }
+.trust { display: grid; grid-template-columns: 44px 1fr; gap: var(--sp-4); align-items: start; padding-top: var(--sp-3); border-top: 1px solid var(--calm-line); }
 .shield { display: flex; justify-content: center; padding-top: 2px; }
 .shield svg { width: 42px; height: 42px; display: block; }
 .sh-body { fill: transparent; stroke: var(--calm-muted); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; transition: fill .2s, stroke .2s; }
@@ -183,7 +183,7 @@
 
 /* ---------- groups ---------- */
 
-.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; max-width: 100%; padding: 4px 10px; overflow-wrap: anywhere; border-radius: 9px; background: var(--calm-2); border: 1px solid var(--calm-line); font-size: 13px; color: var(--calm-text); }
 .chip .n { font: var(--w-med) var(--t-xs) var(--sans); color: var(--calm-accent); }
 .chip .x { border: 0; background: none; padding: 0 0 0 2px; color: var(--calm-dim); cursor: pointer; font-size: 12px; }
@@ -212,7 +212,7 @@ button.chip { font: inherit; font-size: 13px; cursor: pointer; }
 .adv > summary::before { content: "›"; font: 700 16px var(--sans); transition: transform .15s; }
 .adv[open] > summary::before { transform: rotate(90deg); }
 .adv > summary:hover { color: var(--calm-text); }
-.adv[open] { display: flex; flex-direction: column; gap: 12px; }
+.adv[open] { display: flex; flex-direction: column; gap: var(--sp-4); }
 
 /* toggle */
 .tg { width: 38px; height: 22px; padding: 0; border-radius: 99px; background: var(--calm-line-2); border: 1px solid var(--calm-line); position: relative; cursor: pointer; flex: none; transition: background .15s; }
@@ -291,7 +291,7 @@ button.chip { font: inherit; font-size: 13px; cursor: pointer; }
 /* ---------- save bar ---------- */
 
 .save {
-  position: sticky; bottom: calc(var(--tabbar-top) + 12px); z-index: 5; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
+  position: sticky; bottom: calc(var(--tabbar-top) + 12px); z-index: 5; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3); border-radius: 12px;
   background: var(--calm-2); border: 1px solid var(--calm-line-2);
   font-size: 12.5px; color: var(--calm-muted); box-shadow: 0 12px 40px rgba(0, 0, 0, .45); transition: opacity .2s;
 }
@@ -319,7 +319,7 @@ button.chip { font: inherit; font-size: 13px; cursor: pointer; }
 .yseg.term { background: color-mix(in srgb, var(--calm-ok) 30%, var(--calm-bg)); color: #bff3cf; }
 .yseg.brk { background: #222837; color: var(--calm-muted); }
 .months { display: flex; justify-content: space-between; margin-top: 4px; font: var(--w-med) var(--t-xs) var(--sans); color: var(--calm-dim); }
-.seasons { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.seasons { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); }
 .season { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .season input[type=text] { flex: 1 1 120px; }
 .season .md { display: inline-flex; align-items: center; gap: 2px; }
@@ -340,7 +340,7 @@ button.chip.mess { cursor: pointer; }
   .msg-item { font-size: 12.5px; padding: 5px 6px; }
 }
 @media (max-width: 560px) {
-  .lib { padding: 16px 16px 18px; }
+  .lib { padding: var(--sp-4); }
   .lib-s { font-size: 17px; line-height: 2; }
   .shield-b svg { width: 19px; height: 19px; vertical-align: -3px; }
   /* A picker is a sheet at the bottom of the screen. */

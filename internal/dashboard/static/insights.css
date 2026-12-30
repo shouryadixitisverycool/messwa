@@ -20,7 +20,7 @@
 
 /* ---------- terms vs breaks ---------- */
 
-.seasons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 22px; }
+.seasons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-4) var(--sp-5); }
 .seasons svg { width: 100%; }
 #snNote { padding-top: 10px; }
 .pleg .lt { width: 10px; height: 10px; border-radius: 2px; background: #7aa7ff; }
@@ -41,7 +41,7 @@ table.gala tr.base td { color: var(--muted); border-bottom: 0; }
 
 /* ---------- weekly menu board ---------- */
 
-.boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+.boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); }
 .boards.one { grid-template-columns: minmax(0, 1fr); }
 .board-head { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
 .board-head svg { width: 16px; height: 16px; }
@@ -74,7 +74,7 @@ table.gala tr.base td { color: var(--muted); border-bottom: 0; }
 .wkey .pipk { display: inline-flex; gap: 2px; margin-right: 4px; }
 .wkey .pipk i { width: 3px; height: 3px; border-radius: 1px; background: rgba(255, 255, 255, .55); }
 
-.slotrow { display: flex; gap: 18px; margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); align-items: flex-start; }
+.slotrow { display: flex; gap: var(--sp-4); margin-top: var(--sp-4); padding-top: var(--sp-4); border-top: 1px dashed var(--line); align-items: flex-start; }
 .slotside { width: 250px; flex: none; display: flex; flex-direction: column; gap: 6px; }
 .slotmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .ranks { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
@@ -106,9 +106,9 @@ table.gala tr.base td { color: var(--muted); border-bottom: 0; }
 .pleg .dv { width: 9px; height: 9px; border-radius: 50%; }
 .mini .pleg { margin-top: 8px; color: var(--muted); }
 
-.play { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 26px; }
+.play { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-4) var(--sp-5); }
 .mini h4 { margin: 0 0 8px; font: 700 9px Pixel; letter-spacing: .4px; color: var(--muted); text-transform: uppercase; }
-.odds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
+.odds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); }
 
 /* ---------- sellers ---------- */
 

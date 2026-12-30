@@ -14,8 +14,8 @@ code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--t
 .account a.nav-link { color: var(--muted); }
 .account a.btn:not(.primary) { color: var(--text); }
 
-.form { display: flex; flex-direction: column; gap: 12px; padding: 4px 2px 2px; }
-.form label { display: flex; flex-direction: column; gap: 5px; font: 700 9px Pixel; letter-spacing: .5px; color: var(--muted); text-transform: uppercase; }
+.form { display: flex; flex-direction: column; gap: var(--sp-4); padding: 4px 2px 2px; }
+.form label { display: flex; flex-direction: column; gap: var(--sp-2); font: 700 9px Pixel; letter-spacing: .5px; color: var(--muted); text-transform: uppercase; }
 .form input {
   height: 40px; padding: 0 12px; border-radius: 10px;
   background: #10141c; border: 1px solid var(--line); color: var(--text);
@@ -24,7 +24,7 @@ code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--t
 .form input:focus { border-color: color-mix(in srgb, var(--gold) 60%, transparent); }
 .form .row { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
 .form .grow { flex: 1 1 220px; }
-.form .actions { margin-top: 2px; display: flex; gap: 8px; flex-wrap: wrap; }
+.form .actions { margin-top: var(--sp-2); display: flex; gap: var(--sp-2); flex-wrap: wrap; }
 .note { margin: 0; color: var(--muted); font-size: 12.5px; }
 .err { margin: 0; color: #ff6b5b; font-size: 13px; }
 .ok { margin: 0; color: #5be37a; font-size: 13px; }
@@ -57,7 +57,7 @@ code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--t
 
 /* Scope picker. Each scope is a card like .choice: gold border and wash
    when it's on, the same focus ring as the other gold controls. */
-.tok-form { display: flex; flex-direction: column; gap: 12px; }
+.tok-form { display: flex; flex-direction: column; gap: var(--sp-4); }
 .scope-box { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .scope-box legend { margin-bottom: 8px; padding: 0; font: 700 9px Pixel; letter-spacing: .5px; color: var(--muted); text-transform: uppercase; }
 .scope-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
