@@ -57,6 +57,7 @@ code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--t
 .tokens tr.confirm-open td, .signups tr.confirm-open td { border-bottom-color: transparent; }
 .tokens tr.confirm-row td, .signups tr.confirm-row td { padding: 0 0 10px; text-align: left; white-space: normal; }
 .tokens tr.confirm-row .inline-confirm, .signups tr.confirm-row .inline-confirm { width: 0; min-width: 100%; }
+.signups tr.confirm-row td .btn + .btn { margin-left: 0; }
 
 .fresh { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--veg) 7%, var(--panel)); border: 1px solid color-mix(in srgb, var(--veg) 35%, transparent); }
 .fresh p { margin: 0; font-size: 13px; }

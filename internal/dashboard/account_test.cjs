@@ -423,3 +423,106 @@ test('editing reset password username closes stale confirmation', async () => {
   rsName.dispatch('input');
   assert.equal(f.findPanels().length, 0);
 });
+
+test('inline confirmation links its warning text via aria-labelledby', async () => {
+  const f = await createFixture();
+  f.byId.get('keyClear').click();
+  const panel = f.findPanels()[0];
+  const msg = panel.children[0];
+  assert.equal(msg.classList.contains('inline-confirm-msg'), true);
+  assert.ok(msg.id, 'warning message should have an id');
+  assert.equal(panel.getAttribute('role'), 'group');
+  assert.equal(panel.getAttribute('aria-labelledby'), msg.id);
+  assert.equal(panel.getAttribute('aria-label'), null);
+});
+
+test('failed confirmed action restores focus to the triggering button', async () => {
+  const f = await createFixture({
+    send: async () => { throw new Error('network down'); },
+  });
+  const trigger = f.byId.get('keyClear');
+  trigger.click();
+  const [confirmBtn] = f.findButtons(f.findPanels()[0]);
+  // Focus moves to the confirm button (or falls back to document.body once disabled).
+  confirmBtn.focus();
+  confirmBtn.click();
+  f.doc.activeElement = f.doc.body;
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+
+  assert.equal(f.findPanels().length, 0);
+  assert.equal(f.byId.get('keyErr').textContent, 'network down');
+  assert.equal(f.doc.activeElement, trigger);
+});
+
+test('sibling Approve button is disabled while Decline confirmation is open and restored on Cancel', async () => {
+  const f = await createFixture();
+  const suBody = f.byId.get('suBody');
+  const approveBtn = suBody.findAll((n) => n.tag === 'button' && n.textContent === 'Approve')[0];
+  const declineBtn = suBody.findAll((n) => n.tag === 'button' && n.textContent === 'Decline')[0];
+
+  assert.equal(approveBtn.disabled, false);
+  declineBtn.click();
+  assert.equal(approveBtn.disabled, true);
+
+  // Clicking disabled Approve sends nothing.
+  approveBtn.click();
+  assert.equal(f.state.sent.length, 0);
+
+  // Cancelling re-enables Approve and restores focus to Decline.
+  const [, cancelBtn] = f.findButtons(f.findPanels()[0]);
+  cancelBtn.click();
+  assert.equal(approveBtn.disabled, false);
+  assert.equal(f.doc.activeElement, declineBtn);
+});
+
+test('editing rsName or submitting keyForm does not dismiss an in-flight busy confirmation', async () => {
+  let resolveReset;
+  let resolveKeyDelete;
+  const calls = [];
+  const f = await createFixture({
+    send: (method, url) => {
+      calls.push({ method, url });
+      if (url.endsWith('/reset-password')) {
+        return new Promise((resolve) => { resolveReset = resolve; });
+      }
+      if (method === 'DELETE' && url === 'api/mess-key') {
+        return new Promise((resolve) => { resolveKeyDelete = resolve; });
+      }
+      return Promise.resolve({});
+    },
+  });
+
+  // 1. Busy reset-password confirmation survives #rsName input and #rsForm resubmit.
+  const rsName = f.byId.get('rsName');
+  rsName.value = 'kabir';
+  f.byId.get('rsForm').dispatch('submit');
+  const [rsConfirm] = f.findButtons(f.findPanels()[0]);
+  rsConfirm.click();
+
+  rsName.value = 'rohan';
+  rsName.dispatch('input');
+  f.byId.get('rsForm').dispatch('submit');
+  assert.equal(f.findPanels().length, 1);
+  assert.equal(calls.length, 1);
+
+  resolveReset({ name: 'kabir', password: 'temp-password-123' });
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.equal(f.findPanels().length, 0);
+
+  // 2. Busy key-removal confirmation blocks overlapping #keyForm PUT submit.
+  f.byId.get('keyClear').click();
+  const [keyConfirm] = f.findButtons(f.findPanels()[0]);
+  keyConfirm.click();
+
+  f.byId.get('key').value = 'new-key-value';
+  f.byId.get('keyForm').dispatch('submit');
+  assert.equal(f.findPanels().length, 1);
+  assert.equal(calls.filter((c) => c.method === 'PUT' && c.url === 'api/mess-key').length, 0);
+
+  resolveKeyDelete({});
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.equal(f.findPanels().length, 0);
+});

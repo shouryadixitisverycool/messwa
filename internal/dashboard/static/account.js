@@ -21,6 +21,7 @@ function showErr(id, e) {
 
 // Keep at most one inline confirmation panel open at a time.
 let activeConfirm = null;
+let confirmSeq = 0;
 
 function closeConfirm(restoreFocus) {
   if (!activeConfirm) return;
@@ -29,6 +30,9 @@ function closeConfirm(restoreFocus) {
   document.removeEventListener('keydown', c.onKey);
   if (c.row) c.row.classList.remove('confirm-open');
   if (c.trigger) c.trigger.removeAttribute('aria-expanded');
+  for (const [el_, wasDisabled] of c.disabledControls) {
+    if (!wasDisabled) el_.disabled = false;
+  }
   c.node.remove();
   if (restoreFocus && c.trigger && c.trigger.isConnected && !c.trigger.hidden && !c.trigger.disabled) {
     c.trigger.focus();
@@ -41,7 +45,7 @@ function closeConfirmInside(container) {
   }
 }
 
-function openInlineConfirm({ trigger, anchor, row, colSpan, message, confirmLabel, onConfirm }) {
+function openInlineConfirm({ trigger, anchor, row, colSpan, disableWhileOpen = [], message, confirmLabel, onConfirm }) {
   if (activeConfirm && activeConfirm.busy) return;
   const same = activeConfirm && activeConfirm.trigger === trigger && activeConfirm.message === message;
   closeConfirm(false);
@@ -51,9 +55,10 @@ function openInlineConfirm({ trigger, anchor, row, colSpan, message, confirmLabe
   }
 
   const panel = el('div', 'inline-confirm');
+  const msg = el('p', 'inline-confirm-msg', message);
+  msg.id = `inlineConfirmMsg-${++confirmSeq}`;
   panel.setAttribute('role', 'group');
-  panel.setAttribute('aria-label', 'Confirm action');
-  const msg = el('p', '', message);
+  panel.setAttribute('aria-labelledby', msg.id);
   const acts = el('div', 'inline-confirm-acts');
   const go = el('button', 'btn small danger', confirmLabel);
   go.type = 'button';
@@ -76,9 +81,16 @@ function openInlineConfirm({ trigger, anchor, row, colSpan, message, confirmLabe
     anchor.after(panel);
   }
 
+  const disabledControls = [];
+  for (const ctrl of disableWhileOpen) {
+    if (!ctrl) continue;
+    disabledControls.push([ctrl, !!ctrl.disabled]);
+    ctrl.disabled = true;
+  }
+
   if (trigger) trigger.setAttribute('aria-expanded', 'true');
 
-  const state = { trigger, row, node, message, busy: false, onKey: null };
+  const state = { trigger, row, node, message, disabledControls, busy: false, onKey: null };
   state.onKey = (e) => {
     if (e.key !== 'Escape' || state.busy) return;
     e.preventDefault();
@@ -100,7 +112,11 @@ function openInlineConfirm({ trigger, anchor, row, colSpan, message, confirmLabe
       await onConfirm();
     } finally {
       state.busy = false;
-      if (activeConfirm === state) closeConfirm(false);
+      if (activeConfirm === state) {
+        const active = document.activeElement;
+        const shouldRestore = !active || active === document.body || state.node.contains(active);
+        closeConfirm(shouldRestore);
+      }
     }
   });
 
@@ -128,7 +144,10 @@ async function refreshMe() {
 
 $('keyForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  if (activeConfirm && activeConfirm.trigger === $('keyClear')) closeConfirm(false);
+  if (activeConfirm && activeConfirm.trigger === $('keyClear')) {
+    if (activeConfirm.busy) return;
+    closeConfirm(false);
+  }
   showErr('keyErr');
   try {
     await send('PUT', 'api/mess-key', { key: $('key').value });
@@ -258,15 +277,18 @@ async function loadSignups() {
       : `still setting up${u.mess_key_set ? '' : ', no mess key yet'}`;
     tr.append(el('td', '', u.name), el('td', u.status === 'requested' ? '' : 'dim', state));
     const td = el('td');
+    let approveBtn = null;
     for (const [label, decision, cls] of [['Approve', 'approve', 'btn small primary'], ['Decline', 'decline', 'btn small']]) {
       const b = el('button', cls, label);
       b.type = 'button';
+      if (decision === 'approve') approveBtn = b;
       b.addEventListener('click', async () => {
         if (decision === 'decline') {
           openInlineConfirm({
             trigger: b,
             row: tr,
             colSpan: 3,
+            disableWhileOpen: approveBtn ? [approveBtn] : [],
             message: `Decline ${u.name}? They won't be able to ask again.`,
             confirmLabel: 'Decline',
             onConfirm: async () => {
@@ -287,11 +309,12 @@ async function loadSignups() {
 }
 
 $('rsName').addEventListener('input', () => {
-  if (activeConfirm && activeConfirm.trigger === $('rsGo')) closeConfirm(false);
+  if (activeConfirm && !activeConfirm.busy && activeConfirm.trigger === $('rsGo')) closeConfirm(false);
 });
 
 $('rsForm').addEventListener('submit', (e) => {
   e.preventDefault();
+  if (activeConfirm && activeConfirm.busy) return;
   showErr('rsErr');
   $('rsFresh').hidden = true;
   const name = $('rsName').value.trim();
