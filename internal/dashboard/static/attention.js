@@ -21,6 +21,34 @@ const ATTN_KIND = {
   rule: ['RULE', 'egg'],
 };
 const ATTN_SHOWN = 3; // rows before the rest fold away
+const ATTN_INTERACTIVE = 'a, button, input, select, textarea, summary, label';
+
+// attnRowClick triggers a banner row's primary link or action when clicking
+// anywhere outside interactive controls. Ignores non-primary mouse buttons
+// and active text selections, and opens plain links in a new tab on modifier
+// clicks.
+function attnRowClick(e, go, opts = {}) {
+  if (!go || e.defaultPrevented) return false;
+  if (typeof e.button === 'number' && e.button !== 0) return false;
+  if (e.target && typeof e.target.closest === 'function' && e.target.closest(ATTN_INTERACTIVE)) return false;
+  const getSelection = opts.getSelection || (typeof window !== 'undefined' && window.getSelection ? () => window.getSelection() : null);
+  const sel = getSelection ? getSelection() : null;
+  if (sel && String(sel)) return false;
+  const hasHandler = typeof opts.hasHandler === 'boolean' ? opts.hasHandler : typeof go.onclick === 'function';
+  if (e.altKey) return false;
+  if (e.metaKey || e.ctrlKey || e.shiftKey) {
+    if (hasHandler) return false;
+    const open = opts.open || (typeof window !== 'undefined' ? (u) => window.open(u, '_blank', 'noopener') : null);
+    if (open && go.href) open(go.href);
+    return true;
+  }
+  go.click();
+  return true;
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { ATTN_KIND, ATTN_INTERACTIVE, attnRowClick };
+}
 
 if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', async () => {
   let user;
@@ -120,7 +148,8 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
     const acts = el('div', 'attn-acts');
     const go = el('a', 'attn-btn go', item.account ? 'RECONNECT' : item.task ? 'OPEN SALE' : item.rule ? 'OPEN RULE' : 'VIEW MEAL');
     go.href = target(item);
-    if (item.task && typeof openSaleBuyer === 'function') {
+    const hasHandler = !!(item.task && typeof openSaleBuyer === 'function');
+    if (hasHandler) {
       go.onclick = async (e) => {
         e.preventDefault();
         note.textContent = '';
@@ -138,6 +167,8 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
       };
       acts.append(done);
     }
+    r.classList.add('is-clickable');
+    r.addEventListener('click', (e) => attnRowClick(e, go, { hasHandler }));
     r.append(t, copy, acts);
     return r;
   }

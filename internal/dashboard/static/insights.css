@@ -36,7 +36,9 @@
 .gala-dates:empty { display: none; }
 .gala-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 9px; border-radius: 7px; background: color-mix(in srgb, var(--gold) 12%, transparent); border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); font-size: 12px; color: var(--gold); }
 .gala-x { width: 18px; height: 18px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted); font-size: 14px; line-height: 1; cursor: pointer; }
-.gala-x:hover { background: var(--slot-hi); color: var(--text); }
+@media (hover: hover) {
+  .gala-x:hover { background: var(--slot-hi); color: var(--text); }
+}
 table.gala tr.base td { color: var(--muted); border-bottom: 0; }
 
 /* ---------- weekly menu board ---------- */
@@ -63,7 +65,9 @@ table.gala tr.base td { color: var(--muted); border-bottom: 0; }
 .wc.hi b { color: #10131a; text-shadow: none; }
 .wc.none { background: transparent; border-style: dashed; border-color: #262d3b; cursor: default; color: var(--dim); }
 .wc.thin { color: var(--muted); }
-.wc:not(.none):hover { border-color: color-mix(in srgb, var(--m) 70%, transparent); }
+@media (hover: hover) {
+  .wc:not(.none):hover { border-color: color-mix(in srgb, var(--m) 70%, transparent); }
+}
 .wc.on { border-color: var(--text); box-shadow: 0 0 0 1px var(--text), 0 0 16px color-mix(in srgb, var(--m) 40%, transparent); }
 .wc .pips { position: absolute; left: 4px; bottom: 4px; display: flex; gap: 2px; }
 .wc .pips i { width: 3px; height: 3px; border-radius: 1px; background: rgba(255, 255, 255, .55); }
@@ -82,7 +86,9 @@ table.gala tr.base td { color: var(--muted); border-bottom: 0; }
   display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; cursor: pointer;
   background: var(--slot); border: 1px solid #1e2431; font-size: 12.5px; text-align: left; color: var(--text);
 }
-.rank:hover { background: var(--slot-hi); border-color: color-mix(in srgb, var(--m) 45%, transparent); }
+@media (hover: hover) {
+  .rank:hover { background: var(--slot-hi); border-color: color-mix(in srgb, var(--m) 45%, transparent); }
+}
 .rank svg { width: 14px; height: 14px; flex: none; }
 .rank .w { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rank .v { font: 400 8px Pixel; color: var(--gold); }
@@ -98,7 +104,9 @@ table.gala tr.base td { color: var(--muted); border-bottom: 0; }
 .insights svg text.v { fill: var(--text); font-size: 11px; }
 .insights svg text.px { font: 700 8px Pixel; fill: var(--muted); }
 .insights svg .hit { fill: transparent; }
-.insights svg g.h:hover .mk { filter: brightness(1.25); }
+@media (hover: hover) {
+  .insights svg g.h:hover .mk { filter: brightness(1.25); }
+}
 .pleg .lm { width: 10px; height: 10px; border-radius: 2px; background: color-mix(in srgb, var(--gold) 28%, transparent); }
 .pleg .ls { width: 10px; height: 10px; border-radius: 2px; background: var(--gold); }
 .pleg .lb { width: 10px; height: 10px; border-radius: 2px; background: #7aa7ff; }
@@ -118,7 +126,9 @@ table.sellers { width: 100%; border-collapse: collapse; font-size: 12.5px; font-
 table.sellers th { text-align: left; font: 700 8px Pixel; letter-spacing: .3px; color: var(--dim); padding: 0 8px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 table.sellers td { padding: 6px 8px; border-bottom: 1px solid #1b202b; white-space: nowrap; }
 table.sellers td.n, table.sellers th.n { text-align: right; }
-table.sellers tr:hover td { background: var(--slot); }
+@media (hover: hover) {
+  table.sellers tr:hover td { background: var(--slot); }
+}
 table.sellers .ph { color: var(--dim); margin-left: 6px; }
 table.sellers .nm { display: inline-block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 table.sellers .slot-cell { display: inline-flex; align-items: center; gap: 6px; }
@@ -175,7 +185,9 @@ table.sellers .slot-cell svg { width: 13px; height: 13px; }
   background: var(--slot); border: 1px solid var(--line);
   font: 700 8px Pixel; letter-spacing: .6px; color: var(--gold);
 }
-.freset:hover:not(:disabled), .fbackbtn:hover { background: var(--slot-hi); border-color: color-mix(in srgb, var(--gold) 55%, transparent); }
+@media (hover: hover) {
+  .freset:hover:not(:disabled), .fbackbtn:hover { background: var(--slot-hi); border-color: color-mix(in srgb, var(--gold) 55%, transparent); }
+}
 .freset:disabled { color: var(--dim); cursor: default; opacity: .6; }
 .fbackbtn { display: grid; place-items: center; width: 26px; padding: 0; }
 .fitem {
@@ -183,7 +195,10 @@ table.sellers .slot-cell svg { width: 13px; height: 13px; }
   background: none; border: 0; border-radius: 9px; cursor: pointer; text-align: left; color: var(--text);
   transition: background .12s;
 }
-.fitem:hover, .fitem:focus-visible { background: var(--slot-hi); outline: none; }
+.fitem:focus-visible { background: var(--slot-hi); outline: none; }
+@media (hover: hover) {
+  .fitem:hover { background: var(--slot-hi); }
+}
 .fitem > svg { flex: none; opacity: .55; }
 /* Each pick sits in an inventory slot. */
 .ftile {

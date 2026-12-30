@@ -39,7 +39,9 @@ html:has(body.has-shell) { scroll-padding-top: calc(var(--shell-h) + 8px); }
   transition: color var(--dur-1) var(--ease-out), background var(--dur-1) var(--ease-out);
 }
 .shell-tab .shell-ic { width: 18px; height: 18px; }
-.shell-tab:hover { color: var(--calm-text); background: var(--calm-2); }
+@media (hover: hover) {
+  .shell-tab:hover { color: var(--calm-text); background: var(--calm-2); }
+}
 .shell-tab[aria-current="page"] { color: var(--calm-text); background: var(--calm-2); }
 /* The underline slides in under the current tab. */
 .shell-tab::after {
@@ -67,7 +69,9 @@ html:has(body.has-shell) { scroll-padding-top: calc(var(--shell-h) + 8px); }
   transition: color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-spring);
 }
 .shell-help[hidden] { display: none; }
-.shell-help:hover { color: var(--calm-text); border-color: var(--calm-muted); }
+@media (hover: hover) {
+  .shell-help:hover { color: var(--calm-text); border-color: var(--calm-muted); }
+}
 .shell-help:active { transform: scale(.94); }
 .shell-help:not([hidden]) + .shell-me { margin-left: calc(var(--sp-2) - var(--sp-5)); }
 
@@ -80,7 +84,9 @@ html:has(body.has-shell) { scroll-padding-top: calc(var(--shell-h) + 8px); }
   color: var(--calm-text); font: var(--w-bold) var(--t-sm)/1 var(--sans);
   transition: border-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-spring);
 }
-.shell-avatar:hover { border-color: var(--calm-muted); }
+@media (hover: hover) {
+  .shell-avatar:hover { border-color: var(--calm-muted); }
+}
 .shell-avatar:active { transform: scale(.94); }
 .shell-avatar.here, .shell-avatar[aria-expanded="true"] { border-color: var(--calm-accent); }
 /* A small gold rim says the account is an admin's. */
@@ -102,7 +108,10 @@ html:has(body.has-shell) { scroll-padding-top: calc(var(--shell-h) + 8px); }
   color: var(--calm-text); text-decoration: none; font: var(--w-reg) var(--t-sm)/1 var(--sans);
 }
 .shell-item .shell-ic { width: 18px; height: 18px; color: var(--calm-muted); }
-.shell-item:hover, .shell-item:focus-visible { background: var(--calm-2); }
+.shell-item:focus-visible { background: var(--calm-2); }
+@media (hover: hover) {
+  .shell-item:hover { background: var(--calm-2); }
+}
 .shell-item[aria-current="page"] { background: var(--calm-2); }
 .shell-crown {
   display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-3) var(--sp-1);
@@ -163,7 +172,10 @@ html:has(body.has-shell) { scroll-padding-top: calc(var(--shell-h) + 8px); }
     flex: 1; flex-direction: column; justify-content: center; gap: 3px; height: 100%; padding: 0;
     border-radius: 0; background: none; font-size: 11px;
   }
-  .shell-tab:hover, .shell-tab[aria-current="page"] { background: none; }
+  .shell-tab[aria-current="page"] { background: none; }
+  @media (hover: hover) {
+    .shell-tab:hover { background: none; }
+  }
   .shell-tab .shell-ic { width: 22px; height: 22px; transition: transform var(--dur-2) var(--ease-spring); }
   .shell-tab[aria-current="page"] .shell-ic { transform: translateY(-1px) scale(1.06); }
   .shell-tab::after { left: 32%; right: 32%; top: 0; bottom: auto; }

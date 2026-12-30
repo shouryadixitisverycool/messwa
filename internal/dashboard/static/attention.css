@@ -25,7 +25,6 @@
   padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--slot);
   color: var(--muted); font: 700 9px Pixel; letter-spacing: .3px; cursor: pointer; white-space: nowrap; text-decoration: none;
 }
-.attn-bell:hover { background: var(--slot-hi); color: var(--text); }
 
 .attn-list { display: flex; flex-direction: column; gap: 4px; }
 .attn-row {
@@ -33,7 +32,9 @@
   display: grid; grid-template-columns: 74px 1fr auto; align-items: center; gap: 10px;
   padding: 8px 8px 8px 12px; border-radius: 8px; background: var(--slot);
   box-shadow: inset 3px 0 0 var(--c);
+  transition: background .12s;
 }
+.attn-row.is-clickable { cursor: pointer; }
 .attn-row.red { --c: var(--red); }
 .attn-tag {
   justify-self: start; font: 700 8px Pixel; letter-spacing: .4px; padding: 3px 6px; border-radius: 5px;
@@ -50,17 +51,22 @@
   border: 1px solid var(--line); background: none; color: var(--muted);
   font: 700 9px Pixel; letter-spacing: .3px; text-decoration: none; white-space: nowrap; cursor: pointer;
 }
-.attn-btn:hover { background: var(--slot-hi); color: var(--text); }
 .attn-btn.go { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 55%, transparent); }
 .attn-btn.go::after { content: "\203A"; margin-left: 5px; }
-.attn-btn.go:hover { color: var(--gold); }
 .attn-btn:disabled { opacity: .45; cursor: wait; }
 
 .attn-more { align-self: flex-start; padding: 2px 0; border: none; background: none; color: var(--dim); font: inherit; font-size: 11.5px; cursor: pointer; }
-.attn-more:hover { color: var(--muted); }
 .attn-more[hidden] { display: none; }
 .attn-note { margin: 0; font-size: 12px; color: var(--red); }
 .attn-note:empty { display: none; }
+
+@media (hover: hover) {
+  .attn-bell:hover { background: var(--slot-hi); color: var(--text); }
+  .attn-row.is-clickable:hover { background: var(--slot-hi); }
+  .attn-btn:hover { background: var(--slot-hi); color: var(--text); }
+  .attn-btn.go:hover { color: var(--gold); }
+  .attn-more:hover { color: var(--muted); }
+}
 
 .attn button:focus-visible, .attn a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 

@@ -67,7 +67,9 @@ code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--t
   font: 14px var(--sans); letter-spacing: 0; text-transform: none; color: var(--text);
   transition: border-color var(--dur-1), background-color var(--dur-1);
 }
-.form label.scope-opt:hover { border-color: #3d4860; }
+@media (hover: hover) {
+  .form label.scope-opt:hover { border-color: #3d4860; }
+}
 .form label.scope-opt:has(input:checked) { border-color: color-mix(in srgb, var(--gold) 70%, transparent); background: color-mix(in srgb, var(--gold) 8%, #10141c); }
 .form label.scope-opt:has(input:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px; }
 .form label.scope-opt input { width: 16px; height: 16px; margin: 1px 0 0; padding: 0; accent-color: var(--gold); flex: none; outline: none; }
@@ -109,7 +111,10 @@ code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--t
   background: var(--slot-hi); border: 1px solid var(--line); color: var(--muted);
   font: 700 12px var(--sans);
 }
-.help:hover, .help[aria-expanded="true"] { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 55%, transparent); }
+.help[aria-expanded="true"] { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 55%, transparent); }
+@media (hover: hover) {
+  .help:hover { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 55%, transparent); }
+}
 
 /* style.css's .empty is the board's overlay; a table cell stays in the flow. */
 td.empty { position: static; display: table-cell; text-align: left; }
@@ -118,6 +123,10 @@ td.empty { position: static; display: table-cell; text-align: left; }
 .choice {
   display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 10px; text-align: left; cursor: pointer;
   background: #10141c; border: 1px solid var(--line); color: var(--text); font: 14px var(--sans);
+  transition: border-color var(--dur-1), background-color var(--dur-1);
+}
+@media (hover: hover) {
+  .choice:not(:disabled):not([aria-checked="true"]):hover { background: #161b26; border-color: #3d4860; }
 }
 .choice b { font-weight: 600; }
 .choice small { color: var(--muted); font-size: 12px; line-height: 1.35; }

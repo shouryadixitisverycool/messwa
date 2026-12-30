@@ -83,7 +83,9 @@
   -webkit-tap-highlight-color: transparent;
   transition: background var(--dur-1) var(--ease-out);
 }
-.live-row:hover { background: var(--calm-2); }
+@media (hover: hover) {
+  .live-row:hover { background: var(--calm-2); }
+}
 .live-row:focus-visible { outline: 2px solid var(--calm-accent); outline-offset: -2px; }
 .live-face {
   position: relative; flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%;
@@ -150,11 +152,9 @@
   font: var(--w-med) var(--t-sm) / 1 var(--sans); white-space: nowrap; text-decoration: none; cursor: pointer;
   transition: transform var(--dur-1) var(--ease-spring), background var(--dur-1) var(--ease-out);
 }
-.live-pill:hover { background: var(--calm-2); }
 .live-pill:active { transform: scale(.95); }
 .live-pill:focus-visible { outline: 2px solid var(--calm-accent); outline-offset: 2px; }
 .live-pill.go { border: 0; background: var(--calm-text); color: var(--calm-bg); }
-.live-pill.go:hover { background: #fff; }
 .live-pill.quiet { border-color: transparent; color: var(--calm-muted); }
 .live-pill.stop { color: var(--calm-bad); border-color: rgba(236, 106, 92, .35); }
 
@@ -165,9 +165,15 @@
   display: block; width: 100%; min-height: 44px; padding: 0 var(--sp-4);
   border: 0; border-top: 1px solid var(--calm-line); background: none;
   color: var(--calm-dim); font: var(--w-reg) var(--t-sm) / 1 var(--sans); text-align: left; cursor: pointer;
+  transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
 }
-.live-done:hover { color: var(--calm-text); }
+.live-done:focus-visible { outline: 2px solid var(--calm-accent); outline-offset: -2px; }
 .live-done[hidden] { display: none; }
+@media (hover: hover) {
+  .live-pill:hover { background: var(--calm-2); }
+  .live-pill.go:hover { background: #fff; }
+  .live-done:hover { background: var(--calm-2); color: var(--calm-text); }
+}
 .live-foot { display: flex; gap: var(--sp-2); padding: var(--sp-3); border-top: 1px solid var(--calm-line); }
 .live-foot .live-pill { flex: 1; }
 

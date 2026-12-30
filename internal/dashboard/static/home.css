@@ -162,7 +162,9 @@ button.rail-node { cursor: pointer; }
   transition: transform var(--dur-1) var(--ease-spring), border-color var(--dur-1) var(--ease-out), background var(--dur-1) var(--ease-out);
 }
 .rail-dot svg { width: 22px; height: 22px; }
-button.rail-node:hover .rail-dot { background: var(--calm-2); border-color: var(--calm-dim); }
+@media (hover: hover) {
+  button.rail-node:hover .rail-dot { background: var(--calm-2); border-color: var(--calm-dim); }
+}
 button.rail-node:active .rail-dot { transform: scale(.92); }
 button.rail-node:focus-visible { outline: none; }
 button.rail-node:focus-visible .rail-dot { outline: 2px solid var(--calm-accent); outline-offset: 3px; }
@@ -198,10 +200,14 @@ button.rail-node:focus-visible .rail-dot { outline: 2px solid var(--calm-accent)
   background: var(--calm-1);
   border: 1px solid var(--calm-line);
   touch-action: pan-y;
-  transition: transform var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out), box-shadow var(--dur-3) var(--ease-out);
+  transition: transform var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out), box-shadow var(--dur-3) var(--ease-out), background var(--dur-1) var(--ease-out);
   animation: fix-in var(--dur-3) var(--ease-out) both;
 }
 .fix.bad { --tone: var(--calm-bad); }
+.fix.is-clickable { cursor: pointer; }
+@media (hover: hover) {
+  .fix.is-clickable:hover { background: var(--calm-2); }
+}
 .fix.dragging { transition: none; cursor: grabbing; }
 .fix.leaving { opacity: 0; transform: translateX(40px); pointer-events: none; }
 .fix.flash { box-shadow: 0 0 0 2px var(--calm-accent); }
@@ -229,9 +235,7 @@ button.rail-node:focus-visible .rail-dot { outline: 2px solid var(--calm-accent)
   transition: transform var(--dur-1) var(--ease-spring), background var(--dur-1) var(--ease-out);
 }
 .fix-go { border: 0; background: var(--calm-text); color: var(--calm-bg); }
-.fix-go:hover { background: #fff; }
 .fix-alt { border: 1px solid var(--calm-line-2); background: none; color: var(--calm-text); }
-.fix-alt:hover { background: var(--calm-2); }
 .fix-go:active, .fix-alt:active { transform: scale(.95); }
 .fix-go:disabled { opacity: .6; cursor: default; }
 .fix-x {
@@ -243,7 +247,11 @@ button.rail-node:focus-visible .rail-dot { outline: 2px solid var(--calm-accent)
 /* 44px to a finger, 32px to the eye. */
 .fix-x::before { content: ""; position: absolute; inset: -6px; }
 .fix-x svg { width: 18px; height: 18px; }
-.fix-x:hover { color: var(--calm-text); background: var(--calm-2); }
+@media (hover: hover) {
+  .fix-go:hover { background: #fff; }
+  .fix-alt:hover { background: var(--calm-2); }
+  .fix-x:hover { color: var(--calm-text); background: var(--calm-2); }
+}
 .fix-go:focus-visible, .fix-alt:focus-visible, .fix-x:focus-visible { outline: 2px solid var(--calm-accent); outline-offset: 2px; }
 
 .fix-note { margin: 0; padding: 0 var(--sp-4) var(--sp-3) calc(var(--sp-4) + 40px + var(--sp-3)); font-size: var(--t-sm); color: var(--calm-muted); }
@@ -256,7 +264,9 @@ button.rail-node:focus-visible .rail-dot { outline: 2px solid var(--calm-accent)
   background: none; border: 1px solid var(--calm-line); border-radius: 999px;
   font: var(--w-med) var(--t-sm) / 1 var(--sans); color: var(--calm-dim); letter-spacing: 0; cursor: pointer;
 }
-.home > .attn-bell:hover { color: var(--calm-text); }
+@media (hover: hover) {
+  .home > .attn-bell:hover { color: var(--calm-text); }
+}
 .home > .attn-bell[hidden] { display: none; }
 
 /* app.js's nudge to sell your next meal, in Home's calm dress. */
