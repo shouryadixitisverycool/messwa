@@ -307,9 +307,16 @@ function renderUsers(users) {
     who.append(el('span', 'nm', u.name));
     if (u.role === 'admin') who.append(el('span', 'role', 'ADMIN'));
     const [cls, label] = status(u);
-    const stc = el('td'), sp = el('span', 'st ' + cls);
-    sp.append(el('i'), label);
-    stc.append(sp);
+    const stc = el('td');
+    if (cls === 'ok') {
+      const dash = el('span', 'dim', '—');
+      dash.setAttribute('aria-label', label);
+      stc.append(dash);
+    } else {
+      const sp = el('span', 'st ' + cls);
+      sp.append(el('i'), label);
+      stc.append(sp);
+    }
     const thru = el('td');
     if (st.spare) {
       const r = el('span', 'rate'), f = el('i');

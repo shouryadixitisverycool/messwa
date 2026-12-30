@@ -29,7 +29,6 @@
 .u-users .role { margin-left: 6px; font: 700 7px Pixel; color: var(--gold); letter-spacing: .3px; }
 .u-users .st { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
 .u-users .st i { width: 7px; height: 7px; border-radius: 2px; background: var(--dim); }
-.u-users .st.ok i { background: var(--u-sold); }
 .u-users .st.mid i { background: var(--gold); }
 .u-users .st.bad i { background: var(--u-waste); }
 .u-users .rate i { background: var(--u-sold); }
@@ -127,6 +126,7 @@
 .lv-l2 .neg { color: #80ff20; }
 .lv-l2 .eq { color: var(--dim); }
 .lv-st { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; max-width: 100%; margin-top: 2px; padding: 2px 8px 2px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 600; background: #11151d; color: var(--muted); }
+.lv-st-quiet { margin-top: 2px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lv-st i { flex: none; width: 7px; height: 7px; border-radius: 2px; background: var(--dim); }
 .lv-st span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lv-st.pay { color: #9be7a6; }

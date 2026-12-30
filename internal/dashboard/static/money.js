@@ -483,11 +483,12 @@ function pill(art, bits, cls, onClick, label) {
   return p;
 }
 
-// rulePills draws recurring rules: name, price and whether it is on.
+// rulePills draws recurring rules: name, price and any exception state.
 function rulePills(box) {
   for (const r of recurringRules) {
     const [word, cls] = !r.enabled ? ['off', 'off'] : r.last_error ? ['check', 'warn'] : ['on', 'on'];
-    const p = pill(LOOP, [r.name, ruleListPrice(r), el('span', 'st', word)], 'mp-rule ' + cls,
+    const bits = cls === 'on' ? [r.name, ruleListPrice(r)] : [r.name, ruleListPrice(r), el('span', 'st', word)];
+    const p = pill(LOOP, bits, 'mp-rule ' + cls,
       () => editRecurringRule(r), `Edit rule ${r.name}, ${word}`);
     p.disabled = recurringBusy;
     p.dataset.k = 'r' + r.id;
