@@ -22,6 +22,23 @@ function showErr(id, e) {
 // Keep at most one inline confirmation panel open at a time.
 let activeConfirm = null;
 let confirmSeq = 0;
+let pendingTokensReload = false;
+let pendingSignupsReload = false;
+
+function isBusyConfirmInside(container) {
+  return !!(activeConfirm && activeConfirm.busy && container && container.contains(activeConfirm.node));
+}
+
+function flushPendingReloads() {
+  if (pendingTokensReload) {
+    pendingTokensReload = false;
+    loadTokens().catch(() => {});
+  }
+  if (pendingSignupsReload) {
+    pendingSignupsReload = false;
+    loadSignups().catch(() => {});
+  }
+}
 
 function closeConfirm(restoreFocus) {
   if (!activeConfirm) return;
@@ -117,6 +134,7 @@ function openInlineConfirm({ trigger, anchor, row, colSpan, disableWhileOpen = [
         const shouldRestore = !active || active === document.body || state.node.contains(active);
         closeConfirm(shouldRestore);
       }
+      flushPendingReloads();
     }
   });
 
@@ -131,10 +149,10 @@ async function paintMe() {
   $('keyMeta').replaceChildren(m.mess_key_set ? el('b', '', 'saved') : el('span', 'red', 'not set'));
   $('key').placeholder = m.mess_key_set ? 'Paste a new key to replace it' : 'Paste your mess API key';
   $('keyClear').hidden = !m.mess_key_set;
-  if (!m.mess_key_set && activeConfirm && activeConfirm.trigger === $('keyClear')) closeConfirm(false);
+  if (!m.mess_key_set && activeConfirm && !activeConfirm.busy && activeConfirm.trigger === $('keyClear')) closeConfirm(false);
   $('scopeAdminOpt').hidden = m.role !== 'admin';
   $('resetBox').hidden = m.role !== 'admin';
-  if (m.role !== 'admin' && activeConfirm && activeConfirm.trigger === $('rsGo')) closeConfirm(false);
+  if (m.role !== 'admin' && activeConfirm && !activeConfirm.busy && activeConfirm.trigger === $('rsGo')) closeConfirm(false);
 }
 
 async function refreshMe() {
@@ -172,14 +190,22 @@ $('keyClear').addEventListener('click', () => {
   });
 });
 
-async function loadTokens() {
+async function loadTokens(opts = {}) {
+  const body = $('tokBody');
+  if (!opts.force && isBusyConfirmInside(body)) {
+    pendingTokensReload = true;
+    return;
+  }
   const r = await fetch('api/mcp-tokens', { cache: 'no-store' });
   if (r.status === 401) return toLogin();
   const ts = await r.json();
+  if (!opts.force && isBusyConfirmInside(body)) {
+    pendingTokensReload = true;
+    return;
+  }
   const active = ts.filter((t) => !t.revoked);
   $('tokMeta').replaceChildren(el('b', '', String(active.length)), ` active`);
   $('tokens').hidden = !ts.length;
-  const body = $('tokBody');
   closeConfirmInside(body);
   body.replaceChildren();
   for (const t of ts) {
@@ -208,7 +234,11 @@ async function loadTokens() {
           confirmLabel: 'Revoke',
           onConfirm: async () => {
             showErr('tokErr');
-            try { await send('DELETE', `api/mcp-tokens/${t.id}`); await loadTokens(); } catch (x) { showErr('tokErr', x); }
+            try {
+              await send('DELETE', `api/mcp-tokens/${t.id}`);
+              pendingTokensReload = false;
+              await loadTokens({ force: true });
+            } catch (x) { showErr('tokErr', x); }
           },
         });
       });
@@ -244,7 +274,7 @@ $('tokForm').addEventListener('submit', async (e) => {
 // accounts still setting up.
 let signupEvents = null;
 
-async function loadSignups() {
+async function loadSignups(opts = {}) {
   const m = await me();
   if (m.role !== 'admin') return;
   // The server pushes an event whenever someone signs up, asks, or is
@@ -253,13 +283,21 @@ async function loadSignups() {
     signupEvents = new EventSource('api/account-events');
     signupEvents.addEventListener('account', () => loadSignups().catch(() => {}));
   }
+  const body = $('suBody');
+  if (!opts.force && isBusyConfirmInside(body)) {
+    pendingSignupsReload = true;
+    return;
+  }
   const r = await fetch('api/signups', { cache: 'no-store' });
   if (!r.ok) return;
   const us = await r.json();
+  if (!opts.force && isBusyConfirmInside(body)) {
+    pendingSignupsReload = true;
+    return;
+  }
   $('signupsBox').hidden = false;
   const asked = us.filter((u) => u.status === 'requested').length;
   $('suMeta').replaceChildren(el('b', '', String(asked)), ' waiting');
-  const body = $('suBody');
   closeConfirmInside(body);
   body.replaceChildren();
   if (!us.length) {
@@ -293,7 +331,11 @@ async function loadSignups() {
             confirmLabel: 'Decline',
             onConfirm: async () => {
               showErr('suErr');
-              try { await send('POST', `api/signups/${encodeURIComponent(u.name)}/decline`); await loadSignups(); } catch (x) { showErr('suErr', x); }
+              try {
+                await send('POST', `api/signups/${encodeURIComponent(u.name)}/decline`);
+                pendingSignupsReload = false;
+                await loadSignups({ force: true });
+              } catch (x) { showErr('suErr', x); }
             },
           });
           return;
@@ -373,7 +415,7 @@ async function whatsappStatus() {
     $('waLink').hidden = device.linked;
     $('waLink').disabled = device.pairing;
     $('waUnlink').hidden = !device.linked;
-    if (!device.linked && activeConfirm && activeConfirm.trigger === $('waUnlink')) closeConfirm(false);
+    if (!device.linked && activeConfirm && !activeConfirm.busy && activeConfirm.trigger === $('waUnlink')) closeConfirm(false);
     showErr('waErr', device.error ? new Error(device.error) : null);
     // Poll while the QR is up (it rotates) or the link is settling.
     const busy = device.pairing || (device.linked && !device.connected);

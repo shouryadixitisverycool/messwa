@@ -215,7 +215,24 @@ async function createFixture(overrides = {}) {
     ],
     wa: { linked: true, connected: true, pairing: false, qr: '' },
     sent: [],
+    fetched: [],
+    eventSources: [],
   };
+
+  class MockEventSource {
+    constructor(url) {
+      this.url = url;
+      this.listeners = new Map();
+      state.eventSources.push(this);
+    }
+    addEventListener(name, fn) {
+      if (!this.listeners.has(name)) this.listeners.set(name, []);
+      this.listeners.get(name).push(fn);
+    }
+    emit(name, event = {}) {
+      for (const fn of [...(this.listeners.get(name) || [])]) fn(event);
+    }
+  }
 
   const defaultSend = async (method, url, body) => {
     state.sent.push({ method, url, body });
@@ -225,8 +242,17 @@ async function createFixture(overrides = {}) {
     return {};
   };
 
+  const defaultFetch = async (url) => {
+    state.fetched.push(url);
+    if (url === 'api/mcp-tokens') return { ok: true, status: 200, json: async () => state.tokens.map((t) => ({ ...t })) };
+    if (url === 'api/signups') return { ok: true, status: 200, json: async () => state.signups.map((u) => ({ ...u })) };
+    if (url === 'api/whatsapp') return { ok: true, status: 200, json: async () => ({ ...state.wa }) };
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+
   const ctx = vm.createContext({
     document: doc,
+    EventSource: MockEventSource,
     $: (id) => {
       if (!byId.has(id)) doc.body.append(make('div', id));
       return byId.get(id);
@@ -243,12 +269,7 @@ async function createFixture(overrides = {}) {
     toLogin: () => {},
     signOut: () => {},
     send: overrides.send ? (...args) => overrides.send(...args, state) : defaultSend,
-    fetch: async (url) => {
-      if (url === 'api/mcp-tokens') return { ok: true, status: 200, json: async () => state.tokens.map((t) => ({ ...t })) };
-      if (url === 'api/signups') return { ok: true, status: 200, json: async () => state.signups.map((u) => ({ ...u })) };
-      if (url === 'api/whatsapp') return { ok: true, status: 200, json: async () => ({ ...state.wa }) };
-      return { ok: true, status: 200, json: async () => ({}) };
-    },
+    fetch: overrides.fetch ? (...args) => overrides.fetch(...args, state, defaultFetch) : defaultFetch,
     setInterval,
     clearInterval,
     confirm: () => { throw new Error('window.confirm must never be called'); },
@@ -525,4 +546,115 @@ test('editing rsName or submitting keyForm does not dismiss an in-flight busy co
   await new Promise((r) => setImmediate(r));
   await new Promise((r) => setImmediate(r));
   assert.equal(f.findPanels().length, 0);
+});
+
+test('external loadSignups during busy Decline defers reload until settled', async () => {
+  let rejectDecline;
+  const calls = [];
+  const f = await createFixture({
+    send: (method, url) => {
+      calls.push({ method, url });
+      return new Promise((_, reject) => { rejectDecline = reject; });
+    },
+  });
+
+  const suBody = f.byId.get('suBody');
+  const approveBtn = suBody.findAll((n) => n.tag === 'button' && n.textContent === 'Approve')[0];
+  const declineBtn = suBody.findAll((n) => n.tag === 'button' && n.textContent === 'Decline')[0];
+
+  declineBtn.click();
+  const [confirmBtn, cancelBtn] = f.findButtons(f.findPanels()[0]);
+  confirmBtn.click();
+  assert.equal(approveBtn.disabled, true);
+  assert.equal(confirmBtn.disabled, true);
+  assert.equal(cancelBtn.disabled, true);
+
+  // An SSE account event arrives while the Decline POST is still in flight.
+  const fetchedBefore = f.state.fetched.filter((u) => u === 'api/signups').length;
+  f.state.signups = [
+    { name: 'kabir', status: 'requested', since: '2026-12-29T20:10:00Z', mess_key_set: false },
+    { name: 'mira', status: 'requested', since: '2026-12-30T08:00:00Z', mess_key_set: false },
+  ];
+  f.state.eventSources[0].emit('account');
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+
+  // Panel must stay intact, buttons stay locked, and no mid-flight fetch or rebuild occurred.
+  assert.equal(f.findPanels().length, 1);
+  assert.equal(approveBtn.disabled, true);
+  assert.equal(confirmBtn.disabled, true);
+  assert.equal(f.state.fetched.filter((u) => u === 'api/signups').length, fetchedBefore);
+  assert.equal(calls.length, 1);
+
+  // Once the Decline settles (even on error), the deferred reload runs and refreshes the table.
+  rejectDecline(new Error('temporary error'));
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+
+  assert.equal(f.findPanels().length, 0);
+  assert.equal(f.byId.get('suErr').textContent, 'temporary error');
+  assert.equal(f.state.fetched.filter((u) => u === 'api/signups').length, fetchedBefore + 1);
+  assert.equal(suBody.children.length, 2);
+  assert.equal(suBody.children[1].children[0].textContent, 'mira');
+});
+
+test('external loadTokens during busy Revoke defers reload and prevents second DELETE', async () => {
+  let resolveRevoke;
+  let resolveEarlyFetch;
+  let interceptNextTokensFetch = false;
+  const calls = [];
+  const f = await createFixture({
+    send: (method, url) => {
+      calls.push({ method, url });
+      return new Promise((resolve) => { resolveRevoke = resolve; });
+    },
+    fetch: (url, opts, state, fallback) => {
+      if (url === 'api/mcp-tokens' && interceptNextTokensFetch) {
+        interceptNextTokensFetch = false;
+        state.fetched.push(url);
+        return new Promise((resolve) => {
+          resolveEarlyFetch = () => resolve({
+            ok: true,
+            status: 200,
+            json: async () => state.tokens.map((t) => ({ ...t })),
+          });
+        });
+      }
+      return fallback(url);
+    },
+  });
+
+  const tokBody = f.byId.get('tokBody');
+
+  // Start an external loadTokens() before clicking confirm so its fetch resolves mid-flight.
+  interceptNextTokensFetch = true;
+  const earlyReload = vm.runInContext('loadTokens()', f.ctx);
+
+  const revokeBtn = tokBody.findAll((n) => n.tag === 'button' && n.textContent === 'Revoke')[0];
+  revokeBtn.click();
+  const [confirmBtn, cancelBtn] = f.findButtons(f.findPanels()[0]);
+  confirmBtn.click();
+
+  // Both the earlier fetch resolving AND a new external loadTokens() must not tear down the busy panel.
+  resolveEarlyFetch();
+  await earlyReload;
+  await vm.runInContext('loadTokens()', f.ctx);
+
+  assert.equal(f.findPanels().length, 1);
+  assert.equal(confirmBtn.disabled, true);
+  assert.equal(cancelBtn.disabled, true);
+  confirmBtn.dispatch('click');
+  assert.equal(calls.length, 1);
+
+  // Settle the DELETE and verify the table refreshes cleanly with the revoked token.
+  f.state.tokens[0].revoked = true;
+  resolveRevoke({});
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+
+  assert.equal(f.findPanels().length, 0);
+  assert.equal(f.doc.listenerCount('keydown'), 0);
+  assert.equal(tokBody.children[0].classList.contains('revoked'), true);
 });
