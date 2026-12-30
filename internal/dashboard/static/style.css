@@ -916,13 +916,13 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
 .card.skel .skel-extras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .card.skel .skel-ex-l { width: 60%; height: 8px; margin-bottom: 5px; }
 .card.skel .skel-ex-v { width: 70%; height: 13px; }
-.is-loading .skel { animation: skel-pulse 1.6s ease-in-out infinite; }
+.empty .offline-retry { pointer-events: auto; margin-top: 8px; }
 @keyframes skel-pulse {
   0%, 100% { opacity: .48; }
   50% { opacity: .88; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .skel, .is-loading .skel { animation: none; opacity: .65; }
+  .skel { animation: none; opacity: .65; }
 }
 
 .site-credit {

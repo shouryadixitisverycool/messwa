@@ -589,5 +589,5 @@ function renderMoney() {
   let t = 0;
   $('recapTrack').addEventListener('scroll', () => { cancelAnimationFrame(t); t = requestAnimationFrame(recapDot); }, { passive: true });
   tip($('jarArt'), () => (D ? savedTip() : []));
-  if (typeof D === 'undefined' || !D) renderMoneyLoading();
+  if ((typeof D === 'undefined' || !D) && (typeof failed === 'undefined' || !failed)) renderMoneyLoading();
 })();

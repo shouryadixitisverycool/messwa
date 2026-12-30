@@ -552,6 +552,4 @@ load();
 let resizeT = 0;
 addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(render, 150); });
 // The server rebuilds at most every two minutes.
-setInterval(() => { if (document.visibilityState === 'visible') renderFilters();
-renderLoading();
-load(); }, 2 * 60 * 1000);
+setInterval(() => { if (document.visibilityState === 'visible') load(); }, 2 * 60 * 1000);

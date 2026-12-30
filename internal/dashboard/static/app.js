@@ -109,6 +109,10 @@ async function load() {
     keepScroll(render);
   } catch (e) {
     failed = true;
+    if (!D) {
+      clearBoardLoading();
+      if (typeof homeLoadFailed === 'function') homeLoadFailed();
+    }
     tickLive();
   } finally {
     loading = false;
@@ -197,7 +201,7 @@ function layout() {
   st.setProperty('--gap', gap + 'px');
   st.setProperty('--cols', cols);
   st.setProperty('--rows', rows);
-  if (!D) renderLoading();
+  if (!D && !failed) renderLoading();
 }
 
 function skelCard() {
@@ -241,6 +245,27 @@ function renderLoading() {
     mkSlot('page'),
   );
   $('cards').replaceChildren(skelCard(), skelCard(), skelCard());
+}
+
+function clearBoardLoading() {
+  if (!BOARD || D) return;
+  $('chest').classList.remove('is-loading');
+  $('pulse').classList.remove('is-loading');
+  $('tabs').replaceChildren();
+  $('ctlLeft').replaceChildren();
+  $('ctlRow').replaceChildren();
+  $('cards').replaceChildren();
+  $('headName').textContent = 'Offline';
+  $('headMeta').textContent = '';
+  const box = el('div', 'empty');
+  const inner = el('div');
+  const retry = el('button', 'win offline-retry', 'RETRY');
+  retry.type = 'button';
+  retry.addEventListener('click', () => load());
+  inner.append(el('b', '', 'OFFLINE'), "Couldn't load the board.", el('br'), retry);
+  box.append(inner);
+  const nodes = Array.from({ length: L.cols * L.rows }, () => el('div', 'slot'));
+  $('grid').replaceChildren(...nodes, box);
 }
 
 // ---------- render ----------
@@ -1307,7 +1332,7 @@ function tickLive() {
   if (live) {
     const s = Math.round((Date.now() - lastOK) / 1000);
     live.classList.toggle('off', failed || !lastOK);
-    $('liveText').textContent = !lastOK ? 'connecting' : failed ? `offline, last update ${s}s ago` : streaming || s <= pollEvery() + 2 ? 'live' : `updated ${s}s ago`;
+    $('liveText').textContent = !lastOK ? (failed ? 'offline' : 'connecting') : failed ? `offline, last update ${s}s ago` : streaming || s <= pollEvery() + 2 ? 'live' : `updated ${s}s ago`;
   }
   if (tipFor && tipFn && !tipEl.hidden && document.body.contains(tipFor)) fillTip(tipFn());
 }

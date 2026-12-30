@@ -291,7 +291,7 @@ function lvRenderLoading() {
 
 function lvClearLoading() {
   $('lvKpis').replaceChildren();
-  $('lvMeals').replaceChildren();
+  $('lvMeals').replaceChildren(el('p', 'lv-empty', "Couldn't load live sales."));
 }
 
 $('lvIcon').append(svgEl(icon('clock')));

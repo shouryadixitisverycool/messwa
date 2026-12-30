@@ -671,6 +671,12 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
     drawRail();
     drawCards(); // parked buyers come from the ledger
   };
+  window.homeLoadFailed = () => {
+    if (!N && !D) {
+      railBox.classList.remove('is-loading');
+      railBox.hidden = true;
+    }
+  };
 
   async function loadWhatsApp() {
     try {

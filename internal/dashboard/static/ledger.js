@@ -1061,4 +1061,4 @@ $('pgToday').addEventListener('click', () => { if (!D) return; calWeek = mondayO
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && calPicked.length && $('modal').hidden && !e.target.closest('.modal')) calClear();
 });
-if (typeof D === 'undefined' || !D) renderCalendarLoading();
+if ((typeof D === 'undefined' || !D) && (typeof failed === 'undefined' || !failed)) renderCalendarLoading();
