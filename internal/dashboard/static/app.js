@@ -215,6 +215,10 @@ async function load() {
     }
   } catch (e) {
     failed = true;
+    if (!D) {
+      clearBoardLoading();
+      if (typeof homeLoadFailed === 'function') homeLoadFailed();
+    }
     tickLive();
   } finally {
     loading = false;
@@ -303,6 +307,71 @@ function layout() {
   st.setProperty('--gap', gap + 'px');
   st.setProperty('--cols', cols);
   st.setProperty('--rows', rows);
+  if (!D && !failed) renderLoading();
+}
+
+function skelCard() {
+  const c = el('div', 'card skel');
+  c.setAttribute('aria-hidden', 'true');
+  const kpis = el('div', 'skel-kpis');
+  for (let i = 0; i < 3; i++) {
+    const k = el('div');
+    k.append(el('span', 'skel-bar skel-kpi-v'), el('span', 'skel-bar skel-kpi-l'));
+    kpis.append(k);
+  }
+  const axis = el('div', 'skel-axis');
+  axis.append(el('span', 'skel-bar'), el('span', 'skel-bar'), el('span', 'skel-bar'));
+  const extras = el('div', 'skel-extras');
+  for (let i = 0; i < 3; i++) {
+    const x = el('div');
+    x.append(el('span', 'skel-bar skel-ex-l'), el('span', 'skel-bar skel-ex-v'));
+    extras.append(x);
+  }
+  c.append(el('span', 'skel-bar skel-head'), kpis, el('span', 'skel-block skel-spark'), axis, extras);
+  return c;
+}
+
+function renderLoading() {
+  if (!BOARD || D) return;
+  $('chest').classList.add('is-loading');
+  $('pulse').classList.add('is-loading');
+  const mkSlot = (cls) => {
+    const s = el('div', cls ? `slot skel ${cls}` : 'slot skel');
+    s.setAttribute('aria-hidden', 'true');
+    return s;
+  };
+  $('tabs').replaceChildren(...Array.from({ length: L.rows }, () => mkSlot()));
+  $('grid').replaceChildren(...Array.from({ length: L.cols * L.rows }, () => mkSlot()));
+  $('ctlLeft').replaceChildren(mkSlot());
+  $('ctlRow').replaceChildren(
+    mkSlot('page'),
+    el('span', 'spacer'),
+    ...Array.from({ length: 6 }, () => mkSlot()),
+    el('span', 'spacer'),
+    mkSlot('page'),
+  );
+  $('cards').replaceChildren(skelCard(), skelCard(), skelCard());
+}
+
+function clearBoardLoading() {
+  if (!BOARD || D) return;
+  $('chest').classList.remove('is-loading');
+  $('pulse').classList.remove('is-loading');
+  $('tabs').replaceChildren();
+  $('ctlLeft').replaceChildren();
+  $('ctlRow').replaceChildren();
+  $('cards').replaceChildren();
+  $('headName').textContent = 'Offline';
+  $('headMeta').textContent = '';
+  const box = el('div', 'empty');
+  const inner = el('div');
+  const retry = el('button', 'win offline-retry', 'RETRY');
+  retry.type = 'button';
+  retry.addEventListener('click', () => load());
+  inner.append(el('b', '', 'OFFLINE'), "Couldn't load the board.", el('br'), retry);
+  box.append(inner);
+  const nodes = Array.from({ length: L.cols * L.rows }, () => el('div', 'slot'));
+  $('grid').replaceChildren(...nodes, box);
 }
 
 // ---------- render ----------
@@ -321,6 +390,8 @@ function render() {
   if (N || !D.nudge) renderNudge();
   loadNudge();
   if (BOARD) {
+    $('chest').classList.remove('is-loading');
+    $('pulse').classList.remove('is-loading');
     renderTabs();
     if (renderGrid()) normalized = true;
     renderControls();
@@ -734,7 +805,7 @@ function renderControls() {
   next.disabled = S.page >= pages - 1;
 
   const left = $('ctlLeft');
-  if (!left.firstChild) {
+  if (!left.querySelector('.help')) {
     const help = el('button', 'slot ctl help');
     help.append(el('span', 'q', '?'), el('span', 'lbl', 'KEYS'));
     help.type = 'button';
@@ -758,7 +829,7 @@ function renderControls() {
       [{ t: '  shine: posted in the last 2 minutes', c: 'cd' }],
       [{ t: '  amber dot: someone else ticked it', c: 'c6' }],
     ]);
-    left.append(help);
+    left.replaceChildren(help);
   }
 }
 
@@ -1399,7 +1470,7 @@ function tickLive() {
   if (live) {
     const s = Math.round((Date.now() - lastOK) / 1000);
     live.classList.toggle('off', failed || !lastOK);
-    $('liveText').textContent = !lastOK ? 'connecting' : failed ? `offline, last update ${s}s ago` : streaming || s <= pollEvery() + 2 ? 'live' : `updated ${s}s ago`;
+    $('liveText').textContent = !lastOK ? (failed ? 'offline' : 'connecting') : failed ? `offline, last update ${s}s ago` : streaming || s <= pollEvery() + 2 ? 'live' : `updated ${s}s ago`;
   }
   if (tipFor && tipFn && !tipEl.hidden && document.body.contains(tipFor)) fillTip(tipFn());
 }

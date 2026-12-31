@@ -193,6 +193,7 @@ async function load() {
     $('notice').hidden = true;
   } catch (e) {
     if (!D) {
+      clearLoading();
       $('notice').hidden = false;
       $('notice').textContent = `Couldn't load usage: ${e.message}`;
       return;
@@ -489,6 +490,7 @@ function renderMix(users) {
   const tot = sum(parts.map((p) => p[2].length));
   $('mxMeta').textContent = `${tot} sale${tot === 1 ? '' : 's'}`;
   const box = $('mix');
+  box.classList.remove('skel');
   box.replaceChildren();
   for (const [name, cls, xs] of parts) {
     if (!xs.length) continue;
@@ -540,6 +542,45 @@ function renderPrice(users) {
   });
 }
 
+function renderLoading() {
+  const mk = (tag, cls) => {
+    const n = el(tag, cls);
+    n.setAttribute('aria-hidden', 'true');
+    return n;
+  };
+  $('monthV').replaceChildren(mk('span', 'skel skel-bar skel-collect-v'));
+  $('monthRow').replaceChildren(mk('span', 'skel skel-bar skel-collect-r'));
+  $('kpis').replaceChildren(...Array.from({ length: 6 }, () => {
+    const k = mk('div', 'kpi skel');
+    k.append(mk('span', 'skel-bar skel-kpi-v'), mk('span', 'skel-bar skel-kpi-l'), mk('span', 'skel-bar skel-kpi-s'));
+    return k;
+  }));
+  $('daily').replaceChildren(mk('div', 'skel skel-block skel-chart-lg'));
+  $('users').replaceChildren(...Array.from({ length: 4 }, () => {
+    const tr = mk('tr', 'skel-tbl-row');
+    const td = mk('td');
+    td.colSpan = 7;
+    td.append(mk('span', 'skel skel-bar'));
+    tr.append(td);
+    return tr;
+  }));
+  $('funnel').replaceChildren(...Array.from({ length: 6 }, () => {
+    const r = mk('div', 'u-fr skel-fr');
+    r.append(mk('span', 'skel skel-bar lab-s'), mk('span', 'skel track-s'), mk('span', 'skel skel-bar num-s'));
+    return r;
+  }));
+  $('attention').replaceChildren(...Array.from({ length: 2 }, () => mk('li', 'skel skel-att')));
+  $('mix').classList.add('skel');
+  $('price').replaceChildren(mk('div', 'skel skel-block skel-chart-sm'));
+}
+
+function clearLoading() {
+  $('mix').classList.remove('skel');
+  for (const id of ['monthV', 'monthRow', 'kpis', 'daily', 'users', 'funnel', 'attention', 'mix', 'price']) {
+    $(id).replaceChildren();
+  }
+}
+
 // ---------- boot ----------
 
 $('ovIcon').append(svgEl(icon('paper')));
@@ -550,6 +591,8 @@ $('atIcon').append(svgEl(icon('clock')));
 $('mxIcon').append(svgEl(icon('check')));
 $('pvIcon').append(svgEl(icon('ingot')));
 
+renderFilters();
+renderLoading();
 load();
 if (typeof addEventListener === 'function') {
   addEventListener('popstate', () => {

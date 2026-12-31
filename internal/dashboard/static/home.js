@@ -349,7 +349,9 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
   // ---------- today rail ----------
 
   function drawRail() {
+    if (!N && !D) return;
     const nodes = railNodes(N, D);
+    railBox.classList.remove('is-loading');
     railBox.hidden = !nodes.length;
     if (!nodes.length) return;
     const t = now();
@@ -668,6 +670,12 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
     drawTop();
     drawRail();
     drawCards(); // parked buyers come from the ledger
+  };
+  window.homeLoadFailed = () => {
+    if (!N && !D) {
+      railBox.classList.remove('is-loading');
+      railBox.hidden = true;
+    }
   };
 
   async function loadWhatsApp() {

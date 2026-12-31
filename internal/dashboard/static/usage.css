@@ -159,3 +159,12 @@
   .lv-mh .track { max-width: none; }
   .lv-orow { flex-direction: column; align-items: flex-start; gap: 6px; }
 }
+
+/* ---------- loading placeholders ---------- */
+
+.lv-kpis .kpi.skel { min-height: 76px; display: flex; flex-direction: column; gap: 6px; }
+.skel-lv-meals { height: 92px; }
+.u-fr.skel-fr .lab-s { width: 92px; height: 12px; }
+.u-fr.skel-fr .track-s { height: 16px; border-radius: 4px; }
+.u-fr.skel-fr .num-s { width: 28px; height: 12px; justify-self: end; }
+.u-att li.skel-att { display: block; height: 34px; }

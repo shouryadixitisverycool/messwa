@@ -170,6 +170,7 @@ function jarPractice(amount) {
 function renderJar() {
   const M = jarExtra ? { ...D.month, earned: D.month.earned + jarExtra } : D.month;
   const box = $('jar');
+  box.classList.remove('is-loading');
   let svg = box.querySelector('.jar-svg');
   if (!svg) { svg = jarSvg(); $('jarArt').replaceChildren(svg); }
 
@@ -180,6 +181,7 @@ function renderJar() {
     $('jarK').textContent = `Wasted in ${fmt(M.start, { month: 'long' })}`;
     $('jarV').textContent = rupees(Math.round(M.potential));
     $('jarOf').textContent = M.wasted ? `${M.wasted} meal${M.wasted === 1 ? '' : 's'}` : '';
+    $('jarSpark').replaceChildren();
     return;
   }
   box.classList.remove('member');
@@ -583,6 +585,30 @@ function renderPills() {
   if (back && back.tagName === 'BUTTON') back.focus();
 }
 
+function renderMoneyLoading() {
+  const box = $('jar');
+  box.classList.add('is-loading');
+  const mk = (tag, cls) => {
+    const n = el(tag, cls);
+    n.setAttribute('aria-hidden', 'true');
+    return n;
+  };
+  $('jarArt').replaceChildren(mk('div', 'jar-skel skel'));
+  $('jarK').replaceChildren(mk('span', 'skel skel-bar skel-jar-k'));
+  $('jarV').replaceChildren(mk('span', 'skel skel-bar skel-jar-v'));
+  $('jarOf').replaceChildren(mk('span', 'skel skel-bar skel-jar-of'));
+  $('jarSpark').replaceChildren(mk('span', 'skel skel-block skel-jar-spark'));
+}
+
+function clearMoneyLoading() {
+  $('jar').classList.remove('is-loading');
+  $('jarArt').replaceChildren();
+  $('jarK').replaceChildren();
+  $('jarV').replaceChildren();
+  $('jarOf').replaceChildren();
+  $('jarSpark').replaceChildren();
+}
+
 function renderMoney() {
   renderJar();
   renderPills();
@@ -611,4 +637,5 @@ function renderMoney() {
   let t = 0;
   $('recapTrack').addEventListener('scroll', () => { cancelAnimationFrame(t); t = requestAnimationFrame(recapDot); }, { passive: true });
   tip($('jarArt'), () => (D ? savedTip() : []));
+  if ((typeof D === 'undefined' || !D) && (typeof failed === 'undefined' || !failed)) renderMoneyLoading();
 })();
