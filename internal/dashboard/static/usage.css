@@ -22,7 +22,7 @@
 .u-note { margin: 10px 2px 0; font-size: 11.5px; color: var(--dim); }
 .u-note b { color: var(--text); font-weight: 600; }
 
-.u-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.u-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-5); }
 
 /* ---------- users ---------- */
 
