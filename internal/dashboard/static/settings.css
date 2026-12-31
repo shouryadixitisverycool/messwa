@@ -58,7 +58,7 @@
 @keyframes pop-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
 .pop-h { display: flex; align-items: center; gap: 8px; font: var(--w-med) var(--t-xs) var(--sans); color: var(--calm-muted); }
 .pop-h.sm { font-size: var(--t-xs); }
-.pop-h .val { min-width: 0; text-transform: none; font: 700 13px var(--sans); color: var(--calm-accent); }
+.pop-h .val { min-width: 0; text-transform: none; font: 700 13px var(--sans); color: var(--calm-accent); font-variant-numeric: tabular-nums; }
 
 .opts { display: flex; flex-direction: column; gap: 6px; }
 .opt {

@@ -19,7 +19,7 @@
 .saved { margin: 2px 2px 18px; }
 .saved-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 7px; }
 .saved-k { font: 700 10px Pixel; letter-spacing: .5px; color: var(--muted); }
-.saved-v { font: 400 16px/16px Pixel; color: #80ff20; text-shadow: 2px 0 0 #000, -2px 0 0 #000, 0 2px 0 #000, 0 -2px 0 #000; white-space: nowrap; }
+.saved-v { font: 400 16px/16px Pixel; color: #80ff20; text-shadow: 2px 0 0 #000, -2px 0 0 #000, 0 2px 0 #000, 0 -2px 0 #000; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .saved-v small { font-size: 8px; color: var(--muted); text-shadow: none; margin-left: 4px; }
 .xp-bar { position: relative; height: 12px; border-radius: 2px; background: #0c0f08; border: 1px solid #000; box-shadow: 0 0 0 1px #2a3320; overflow: hidden; }
 .xp-bar i { position: absolute; top: 0; bottom: 0; left: 0; width: 0; }
