@@ -15,7 +15,7 @@ code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--t
 .account a.nav-link { color: var(--muted); }
 .account a.btn:not(.primary) { color: var(--text); }
 
-.form { display: flex; flex-direction: column; gap: var(--sp-4); padding: 4px 2px 2px; }
+.form { display: flex; flex-direction: column; gap: var(--sp-4); padding: 4px 0 2px; }
 .form label { display: flex; flex-direction: column; gap: var(--sp-2); font: 700 9px Pixel; letter-spacing: .5px; color: var(--muted); text-transform: uppercase; }
 .form input {
   height: 40px; padding: 0 12px; border-radius: var(--r-sm);
@@ -67,6 +67,8 @@ code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--t
 .tokens { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tokens th { text-align: left; font: 700 9px Pixel; letter-spacing: .5px; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .tokens td { padding: 8px; border-bottom: 1px solid #1c2230; vertical-align: middle; }
+.tokens th:first-child, .tokens td:first-child { padding-left: 0; }
+.tokens th:last-child, .tokens td:last-child { padding-right: 0; }
 .tokens td:last-child { text-align: right; }
 .tokens .mono { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
 .tokens tr.revoked td { opacity: .5; }
@@ -122,7 +124,8 @@ code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--t
 
 .signups { width: 100%; border-collapse: collapse; font-size: 13px; }
 .signups td { padding: 8px; border-bottom: 1px solid #1c2230; vertical-align: middle; }
-.signups td:last-child { text-align: right; white-space: nowrap; }
+.signups td:first-child { padding-left: 0; }
+.signups td:last-child { padding-right: 0; text-align: right; white-space: nowrap; }
 .signups td:last-child .btn + .btn { margin-left: 6px; }
 
 .wa-status { margin: 0; font-size: 14px; color: var(--text); }

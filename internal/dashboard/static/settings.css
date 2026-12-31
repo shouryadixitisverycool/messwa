@@ -8,7 +8,7 @@
 .h { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); font: var(--w-med) var(--t-xs) var(--sans); color: var(--calm-muted); }
 .h:not(:first-child) { margin-top: var(--sp-4); }
 .sp { flex: 1; }
-.grp-h { margin: var(--sp-2) 2px calc(var(--sp-2) - var(--sp-5)); font: var(--w-med) var(--t-xs) var(--sans); color: var(--calm-dim); }
+.grp-h { margin: var(--sp-2) 0 calc(var(--sp-2) - var(--sp-5)); font: var(--w-med) var(--t-xs) var(--sans); color: var(--calm-dim); }
 .grp-h:first-child { margin-top: 0; }
 .dimmed { opacity: .4; pointer-events: none; filter: grayscale(.6); transition: opacity .2s, filter .2s; }
 
@@ -204,7 +204,7 @@ button.chip { font: inherit; font-size: 13px; cursor: pointer; }
 /* ---------- advanced ---------- */
 
 .adv > summary {
-  list-style: none; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-1); cursor: pointer;
+  list-style: none; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) 0; cursor: pointer;
   font: var(--w-med) var(--t-xs) var(--sans); color: var(--calm-muted);
 }
 .adv > summary::-webkit-details-marker { display: none; }

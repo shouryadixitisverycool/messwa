@@ -267,7 +267,7 @@ button.mpill:active:not(:disabled) { transform: scale(.97); }
   .money .recap { padding: var(--sp-3) 0; }
   .recap-head, .rslide { padding-left: var(--sp-3); padding-right: var(--sp-3); }
   /* Seven days and the meal icons fit inside the card. */
-  .app.sales.money { --s: min(52px, calc((100vw - 104px) / 7)); }
+  .app.sales.money { --s: min(52px, calc((100vw - 108px) / 7)); }
   .money .lgrid { --gap: 4px; grid-template-columns: 18px repeat(7, var(--s)); }
   .money .lgrid .dh, .money .lgrid button.dh { font-size: 10px; line-height: 1.2; }
   .money .lgrid .dh .dn { display: block; }
