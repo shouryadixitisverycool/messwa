@@ -132,7 +132,7 @@
 
 @media (max-width: 760px) {
   /* Seven columns plus the meal icons must fit the phone's width. */
-  .app.sales { --s: min(52px, calc((100vw - 96px) / 7)); }
+  .app.sales { --s: min(52px, calc((100vw - 116px) / 7)); }
   .lgrid { grid-template-columns: 20px repeat(7, var(--s)); }
   .dh { font-size: 7px; letter-spacing: 0; }
   .cell .stamp { font-size: 6px; letter-spacing: 0; padding: 1px 3px 2px; }

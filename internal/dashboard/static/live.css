@@ -111,7 +111,7 @@
 .live-more { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--dur-3) var(--ease-out); }
 .live-buyer.open .live-more { grid-template-rows: 1fr; }
 .live-more > div { overflow: hidden; min-height: 0; }
-.live-inner { padding: 0 var(--sp-3) var(--sp-4) calc(var(--sp-4) + 38px + var(--sp-3)); }
+.live-inner { padding: 0 var(--sp-4) var(--sp-4) calc(var(--sp-4) + 38px + var(--sp-3)); }
 
 .live-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 var(--sp-3); font-size: var(--t-sm); color: var(--calm-muted); }
 .live-steps[hidden] { display: none; }

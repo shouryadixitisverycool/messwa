@@ -797,7 +797,7 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
   background: none; color: var(--gold); font: 400 18px/1 Pixel; text-shadow: 2px 2px 0 rgba(0, 0, 0, .5);
 }
 
-.sell-axis { display: flex; justify-content: space-between; margin: 4px 2px 0; font-size: 11px; color: var(--dim); }
+.sell-axis { display: flex; justify-content: space-between; margin: 4px 0 0; font-size: 11px; color: var(--dim); }
 .sell-axis .med-l { color: var(--muted); }
 .sell-note { margin: 16px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
 .sell-when {
@@ -824,7 +824,7 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
 .sell-sum b { font: 600 14px var(--sans); }
 .sell-sum b.gold { color: var(--gold); }
 .sell-buyers { list-style: none; margin: 12px 0 0; padding: 0; max-height: 150px; overflow: auto; font-size: 12.5px; }
-.sell-buyers li { display: grid; grid-template-columns: minmax(0, 1fr) auto 52px; gap: 10px; padding: 5px 2px; border-bottom: 1px dashed var(--line); }
+.sell-buyers li { display: grid; grid-template-columns: minmax(0, 1fr) auto 52px; gap: 10px; padding: 5px 0; border-bottom: 1px dashed var(--line); }
 .sell-buyers li.none { display: block; color: var(--dim); border: 0; }
 .sell-buyers .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sell-buyers .what { color: var(--muted); }

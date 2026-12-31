@@ -98,9 +98,8 @@ code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--t
 
 .signups { width: 100%; border-collapse: collapse; font-size: 13px; }
 .signups td { padding: 8px; border-bottom: 1px solid #1c2230; vertical-align: middle; }
-.signups th:first-child, .signups td:first-child { padding-left: 0; }
-.signups th:last-child, .signups td:last-child { padding-right: 0; }
-.signups td:last-child { text-align: right; white-space: nowrap; }
+.signups td:first-child { padding-left: 0; }
+.signups td:last-child { padding-right: 0; text-align: right; white-space: nowrap; }
 .signups td:last-child .btn + .btn { margin-left: 6px; }
 
 .wa-status { margin: 0; font-size: 14px; color: var(--text); }

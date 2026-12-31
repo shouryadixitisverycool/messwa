@@ -277,7 +277,7 @@ button.rail-node:focus-visible .rail-dot { outline: 2px solid var(--calm-accent)
 
 .fix-panel {
   display: flex; flex-direction: column; align-items: center; gap: var(--sp-3);
-  margin: 0 var(--sp-3) var(--sp-3); padding: var(--sp-4);
+  margin: 0 var(--sp-4) var(--sp-4); padding: var(--sp-4);
   border-radius: var(--r-md); background: var(--calm-2);
 }
 .fix-qr { width: min(240px, 100%); aspect-ratio: 1; border-radius: var(--r-sm); background: #fff; padding: var(--sp-2); }
