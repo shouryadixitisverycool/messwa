@@ -45,6 +45,8 @@ function makeSellFixture() {
   }
   const matches = (n, sel) => {
     if (sel === '[data-focus]') return !!n.dataset.focus;
+    const m = /^\[data-setting="([^"]+)"\]$/.exec(sel);
+    if (m) return n.dataset.setting === m[1];
     if (sel.startsWith('.')) return n.className.split(/\s+/).includes(sel.slice(1));
     return n.tag === sel;
   };
@@ -106,10 +108,53 @@ test('scheduleView omits ignore-unregistered toggle for regular meals and friend
     schedule: { id: 42, revision: 2, at: 1794809100, min: 45, max: 70, autopilot: false, ignore_unregistered: true },
   };
   f.sell.open('2026-11-16', base);
-  assert.equal(f.sheet.querySelector('.sell-sw'), null);
+  assert.equal(f.sheet.querySelector('[data-setting="ignore-unregistered"]'), null);
+  assert.ok(f.sheet.querySelector('[data-setting="autopilot"]'));
 
   f.sell.open('2026-11-16', { ...base, friend: 'Ravi' });
-  assert.equal(f.sheet.querySelector('.sell-sw'), null);
+  assert.equal(f.sheet.querySelector('[data-setting="ignore-unregistered"]'), null);
+  assert.ok(f.sheet.querySelector('[data-setting="autopilot"]'));
+});
+
+test('scheduleView renders autopilot as a switch row and saves action autopilot', async () => {
+  const f = makeSellFixture();
+  const cell = {
+    meal: 'lunch',
+    mess: 'kadamba',
+    diet: 'veg',
+    start: 1794810000,
+    end: 1794817200,
+    state: 'scheduled',
+    schedule: { id: 42, revision: 2, at: 1794809100, min: 45, max: 70, autopilot: false, ignore_unregistered: true },
+  };
+  f.sell.open('2026-11-16', cell);
+  const tools = f.sheet.querySelector('.sell-tools');
+  assert.ok(tools);
+  assert.equal(tools.className.split(/\s+/).includes('pairs'), false);
+  assert.equal(tools.children.length, 3);
+
+  const switches = f.sheet.querySelector('.sell-switches');
+  assert.ok(switches);
+  const sw = switches.querySelector('[data-setting="autopilot"]');
+  assert.ok(sw);
+  assert.ok(sw.className.split(/\s+/).includes('sell-sw'));
+  assert.equal(sw.attrs.role, 'switch');
+  assert.equal(sw.attrs['aria-label'], 'Autopilot');
+  assert.equal(sw.attrs['aria-describedby'], 'sell-sw-sub-autopilot');
+  assert.equal(sw.attrs['aria-checked'], 'false');
+
+  await sw.listeners.click();
+  assert.equal(f.calls.length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(f.calls[0].body)), {
+    action: 'autopilot',
+    id: 42,
+    autopilot: true,
+  });
+  assert.equal(cell.schedule.autopilot, true);
+  assert.equal(cell.schedule.revision, 3);
+  assert.equal(f.reloaded(), 1);
+  const swAfter = f.sheet.querySelector('[data-setting="autopilot"]');
+  assert.equal(swAfter.attrs['aria-checked'], 'true');
 });
 
 test('scheduleView shows ignore-unregistered toggle for scheduled extras and bumps revision', async () => {
@@ -126,8 +171,12 @@ test('scheduleView shows ignore-unregistered toggle for scheduled extras and bum
     schedule: { id: 44, revision: 1, at: 1794834300, min: 8, max: 12, autopilot: false, ignore_unregistered: true },
   };
   f.sell.open('2026-11-16', cell);
-  const sw = f.sheet.querySelector('.sell-sw');
+  const switches = f.sheet.querySelector('.sell-switches');
+  assert.ok(switches);
+  assert.ok(switches.querySelector('[data-setting="autopilot"]'));
+  const sw = switches.querySelector('[data-setting="ignore-unregistered"]');
   assert.ok(sw);
+  assert.ok(sw.className.split(/\s+/).includes('sell-sw'));
   assert.equal(sw.attrs.role, 'switch');
   assert.equal(sw.attrs['aria-checked'], 'true');
 
@@ -141,7 +190,7 @@ test('scheduleView shows ignore-unregistered toggle for scheduled extras and bum
   assert.equal(cell.schedule.ignore_unregistered, false);
   assert.equal(cell.schedule.revision, 2);
   assert.equal(f.reloaded(), 1);
-  const swAfter = f.sheet.querySelector('.sell-sw');
+  const swAfter = f.sheet.querySelector('[data-setting="ignore-unregistered"]');
   assert.equal(swAfter.attrs['aria-checked'], 'false');
 });
 
