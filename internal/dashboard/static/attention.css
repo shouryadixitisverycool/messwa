@@ -46,9 +46,9 @@
   color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); white-space: nowrap;
 }
 .attn-copy { min-width: 0; }
-.attn-copy b { display: block; font-size: 13px; font-weight: 600; color: var(--text); }
-.attn-copy b small { font-size: 12px; font-weight: 400; color: var(--muted); }
-.attn-copy p { margin: 2px 0 0; font-size: 12px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.attn-copy b { display: block; font-size: var(--t-sm); font-weight: 600; color: var(--text); }
+.attn-copy b small { font-size: var(--t-xs); font-weight: 400; color: var(--muted); }
+.attn-copy p { margin: 2px 0 0; font-size: var(--t-xs); line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
 
 .attn-acts { display: flex; gap: 6px; }
 .attn-btn {
@@ -65,12 +65,12 @@
 }
 .attn-btn:disabled { opacity: .45; cursor: wait; }
 
-.attn-more { align-self: flex-start; padding: 2px 0; border: none; background: none; color: var(--dim); font: inherit; font-size: 11.5px; cursor: pointer; }
+.attn-more { align-self: flex-start; padding: 2px 0; border: none; background: none; color: var(--dim); font: inherit; font-size: var(--t-xs); cursor: pointer; }
 @media (hover: hover) {
   .attn-more:hover { color: var(--muted); }
 }
 .attn-more[hidden] { display: none; }
-.attn-note { margin: 0; font-size: 12px; color: var(--red); }
+.attn-note { margin: 0; font-size: var(--t-xs); color: var(--red); }
 .attn-note:empty { display: none; }
 
 .attn button:focus-visible, .attn a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }

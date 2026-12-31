@@ -18,7 +18,7 @@
 .kpis.six { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 4px; }
 .kpis.six .kpi { padding: 10px 12px; border-radius: var(--r-sm); background: var(--slot); border: 1px solid #1e2431; container-type: inline-size; }
 .kpis.six .kpi b { font-size: 16px; }
-.kpis.six .kpi em { display: block; margin-top: 4px; font-size: 11px; font-style: normal; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpis.six .kpi em { display: block; margin-top: 4px; font-size: var(--t-xs); font-style: normal; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .insights .saved-row .warn { color: var(--egg); }
 
@@ -33,13 +33,13 @@
 /* ---------- gala dinners ---------- */
 
 .gala-mark { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
-.gala-mark input { height: 26px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--slot); color: var(--text); font: 12.5px var(--sans); color-scheme: dark; }
+.gala-mark input { height: 26px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--slot); color: var(--text); font: var(--t-sm) var(--sans); color-scheme: dark; }
 .gala-mark .win { height: 26px; }
-.gala-err { font-size: 12px; color: #ff6b5b; }
+.gala-err { font-size: var(--t-xs); color: #ff6b5b; }
 .gala-dates { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .gala-dates:empty { display: none; }
-.gala-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 9px; border-radius: 7px; background: color-mix(in srgb, var(--gold) 12%, transparent); border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); font-size: 12px; color: var(--gold); }
-.gala-x { width: 18px; height: 18px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted); font-size: 14px; line-height: 1; cursor: pointer; }
+.gala-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 9px; border-radius: 7px; background: color-mix(in srgb, var(--gold) 12%, transparent); border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); font-size: var(--t-xs); color: var(--gold); }
+.gala-x { width: 18px; height: 18px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted); font-size: var(--t-sm); line-height: 1; cursor: pointer; }
 @media (hover: hover) {
   .gala-x:hover { background: var(--slot-hi); color: var(--text); }
 }
@@ -52,7 +52,7 @@ table.gala tr.base td { color: var(--muted); border-bottom: 0; }
 .board-head { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-2); }
 .board-head svg { width: 16px; height: 16px; }
 .board-head b { font: 700 11px Pixel; letter-spacing: .3px; }
-.board-stats { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 2px 12px; margin-left: auto; font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.board-stats { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 2px 12px; margin-left: auto; font-size: var(--t-xs); color: var(--dim); font-variant-numeric: tabular-nums; }
 .board-stats span { white-space: nowrap; }
 .wgrid { display: grid; grid-template-columns: 22px repeat(7, minmax(0, 1fr)); gap: 4px; }
 .wgrid .dh { padding-bottom: 0; }
@@ -77,7 +77,7 @@ table.gala tr.base td { color: var(--muted); border-bottom: 0; }
 .wc .pips { position: absolute; left: 4px; bottom: 4px; display: flex; gap: 2px; }
 .wc .pips i { width: 3px; height: 3px; border-radius: 1px; background: rgba(255, 255, 255, .55); }
 .wc.hi .pips i { background: rgba(0, 0, 0, .45); }
-.wkey { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 11.5px; color: var(--dim); flex-wrap: wrap; }
+.wkey { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: var(--t-xs); color: var(--dim); flex-wrap: wrap; }
 .wkey .ramp { display: inline-flex; gap: 2px; }
 .wkey .ramp i { width: 14px; height: 10px; border-radius: 2px; }
 .wkey .pipk { display: inline-flex; gap: 2px; margin-right: 4px; }
@@ -89,7 +89,7 @@ table.gala tr.base td { color: var(--muted); border-bottom: 0; }
 .ranks { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
 .rank {
   display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; cursor: pointer;
-  background: var(--slot); border: 1px solid #1e2431; font-size: 12.5px; text-align: left; color: var(--text);
+  background: var(--slot); border: 1px solid #1e2431; font-size: var(--t-sm); text-align: left; color: var(--text);
 }
 @media (hover: hover) {
   .rank:hover { background: var(--slot-hi); border-color: color-mix(in srgb, var(--m) 45%, transparent); }
@@ -98,7 +98,7 @@ table.gala tr.base td { color: var(--muted); border-bottom: 0; }
 .rank .w { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rank .v { font: 400 8px Pixel; color: var(--gold); font-variant-numeric: tabular-nums; }
 .rank .v.lo { color: #ff6b5b; }
-.ranks .none { font-size: 12px; color: var(--dim); }
+.ranks .none { font-size: var(--t-xs); color: var(--dim); }
 #slot { min-height: 150px; }
 #slot .hist { margin-top: 10px; }
 #slot .hist svg { width: 100%; overflow: visible; }
@@ -127,7 +127,7 @@ table.gala tr.base td { color: var(--muted); border-bottom: 0; }
 
 .tophead { margin: var(--sp-4) 0 var(--sp-2); }
 .tablewrap { overflow-x: auto; scrollbar-width: thin; }
-table.sellers { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+table.sellers { width: 100%; border-collapse: collapse; font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
 table.sellers th { text-align: left; font: 700 8px Pixel; letter-spacing: .3px; color: var(--dim); padding: 0 8px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 table.sellers td { padding: 6px 8px; border-bottom: 1px solid #1b202b; white-space: nowrap; }
 table.sellers th:first-child, table.sellers td:first-child { padding-left: 0; }
@@ -216,8 +216,8 @@ table.sellers .slot-when { color: var(--muted); margin-left: 4px; }
 .ftile svg { display: block; }
 .ftext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .ftext b { font: 700 8px Pixel; letter-spacing: .7px; color: var(--dim); }
-.ftext span { font: 14px/1.2 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ftext small { font-size: 12px; color: var(--muted); }
+.ftext span { font: var(--t-md)/1.2 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ftext small { font-size: var(--t-xs); color: var(--muted); }
 /* A group off its default, and the picked choice, highlight gold. */
 .fitem.set .ftext span, .fopt.on .ftext span { color: var(--gold); }
 .fitem.set .ftile, .fopt.on .ftile {

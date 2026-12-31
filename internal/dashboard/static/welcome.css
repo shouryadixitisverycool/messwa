@@ -26,7 +26,7 @@ body.welcome { display: flex; flex-direction: column; min-height: 100dvh; }
 .bot-av svg { width: 24px; height: 24px; }
 .chat-who { flex: 1; min-width: 0; }
 .chat-who h1 { margin: 0; font: 700 15px Pixel, var(--sans); letter-spacing: .5px; }
-.chat-state { margin: 1px 0 0; font-size: 12px; color: var(--veg); }
+.chat-state { margin: 1px 0 0; font-size: var(--t-xs); color: var(--veg); }
 .chat-progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: transparent; }
 .chat-progress span {
   display: block; height: 100%; width: 0; border-radius: 0 2px 2px 0;
@@ -54,7 +54,7 @@ body.welcome { display: flex; flex-direction: column; min-height: 100dvh; }
 
 .bubble {
   position: relative; min-width: 0; padding: 8px 12px; border-radius: 16px;
-  font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere;
+  font-size: var(--t-md); line-height: 1.45; overflow-wrap: anywhere;
 }
 .bubble .b-text { margin: 0; }
 .msg.bot .bubble { background: var(--bot); border: 1px solid var(--line); border-top-left-radius: 16px; }
@@ -67,20 +67,20 @@ body.welcome { display: flex; flex-direction: column; min-height: 100dvh; }
 }
 .tick {
   width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--veg); color: #0b0d12; font: 700 12px var(--sans);
+  background: var(--veg); color: #0b0d12; font: 700 var(--t-xs) var(--sans);
 }
 .bubble.wide { width: min(380px, 100%); }
 .msg .bubble.warn { background: color-mix(in srgb, var(--egg) 9%, var(--bot)); border-color: color-mix(in srgb, var(--egg) 32%, transparent); }
 .msg .bubble.err { background: color-mix(in srgb, var(--nonveg) 12%, var(--bot)); border-color: color-mix(in srgb, var(--nonveg) 45%, transparent); color: #ffd3cc; }
-.msg .bubble.dim { color: var(--muted); font-size: 13px; }
+.msg .bubble.dim { color: var(--muted); font-size: var(--t-sm); }
 .msg .bubble.ok { border-color: color-mix(in srgb, var(--veg) 45%, transparent); }
 .bubble.secret .b-text { letter-spacing: 2px; color: var(--muted); }
-.bubble code { font-size: 12px; }
+.bubble code { font-size: var(--t-xs); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .b-edit {
   margin: 2px 0 0 10px; padding: 0; background: none; border: 0; cursor: pointer;
-  color: var(--gold); font: 12px var(--sans); text-decoration: underline; text-underline-offset: 2px;
+  color: var(--gold); font: var(--t-xs) var(--sans); text-decoration: underline; text-underline-offset: 2px;
 }
 .msg.me .bubble:has(.b-edit) { display: flex; align-items: baseline; flex-wrap: wrap; }
 
@@ -133,7 +133,7 @@ body.welcome { display: flex; flex-direction: column; min-height: 100dvh; }
 .g-pick { display: flex; flex-direction: column; gap: 6px; }
 .g-chip {
   display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px 6px 8px; border-radius: 12px;
-  background: #10141c; border: 1px solid var(--line); color: var(--text); font: 14px var(--sans); text-align: left; cursor: pointer;
+  background: #10141c; border: 1px solid var(--line); color: var(--text); font: var(--t-md) var(--sans); text-align: left; cursor: pointer;
   transition: border-color .15s, background .15s, transform .1s;
 }
 .g-chip:active:not(:disabled) { transform: scale(.98); }
@@ -166,12 +166,12 @@ body.welcome { display: flex; flex-direction: column; min-height: 100dvh; }
 
 .msg .bubble.demo-wrap { padding: 6px; background: transparent; border: 0; width: min(300px, 100%); }
 .demo-phone { margin: 0; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: #0b141a; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
-.demo-head { display: flex; gap: 8px; align-items: center; padding: 8px 10px; background: #202c33; color: #e9edef; font-size: 12.5px; line-height: 1.2; }
-.demo-head small { display: block; color: #8696a0; font-size: 10.5px; }
-.demo-av { width: 26px; height: 26px; border-radius: 50%; background: #53bdeb; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 12px; flex: none; }
+.demo-head { display: flex; gap: 8px; align-items: center; padding: 8px 10px; background: #202c33; color: #e9edef; font-size: var(--t-sm); line-height: 1.2; }
+.demo-head small { display: block; color: #8696a0; font-size: var(--t-xs); }
+.demo-av { width: 26px; height: 26px; border-radius: 50%; background: #53bdeb; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: var(--t-xs); flex: none; }
 .demo-log { display: flex; flex-direction: column; gap: 4px; padding: 10px 8px 12px;
   background-image: radial-gradient(rgba(134, 150, 160, .12) 1px, transparent 1px); background-size: 14px 14px; }
-.demo-b { max-width: 88%; padding: 5px 8px; border-radius: 8px; font-size: 12px; line-height: 1.35; color: #e9edef; }
+.demo-b { max-width: 88%; padding: 5px 8px; border-radius: 8px; font-size: var(--t-xs); line-height: 1.35; color: #e9edef; }
 .demo-b.in { align-self: flex-start; background: #202c33; }
 .demo-b.out { align-self: flex-end; background: #005c4b; }
 .demo-img { padding: 4px 4px 6px; }
@@ -202,10 +202,10 @@ body.welcome { display: flex; flex-direction: column; min-height: 100dvh; }
   display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px;
   min-height: 40px; padding: 8px 16px; border-radius: 20px; cursor: pointer; text-align: left;
   background: transparent; border: 1.5px solid color-mix(in srgb, var(--gold) 60%, transparent); color: var(--gold);
-  font: 14px var(--sans); transition: background .15s, transform .1s;
+  font: var(--t-md) var(--sans); transition: background .15s, transform .1s;
 }
 .chip b { font-weight: 600; }
-.chip small { color: var(--muted); font-size: 12px; }
+.chip small { color: var(--muted); font-size: var(--t-xs); }
 .chip.two { border-radius: 14px; flex: 1 1 200px; max-width: 280px; }
 @media (hover: hover) {
   .chip:hover:not(:disabled) { background: color-mix(in srgb, var(--gold) 12%, transparent); }
@@ -224,7 +224,7 @@ body.welcome { display: flex; flex-direction: column; min-height: 100dvh; }
 .say:focus-within { border-color: color-mix(in srgb, var(--gold) 55%, transparent); }
 .say input {
   flex: 1; min-width: 0; height: 38px; padding: 0 12px; background: none; border: 0; outline: none;
-  color: var(--text); font: 15px var(--sans);
+  color: var(--text); font: var(--t-md) var(--sans);
 }
 .say-send, .say-pick {
   flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; padding: 0;
