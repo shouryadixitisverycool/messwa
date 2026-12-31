@@ -6,6 +6,35 @@
 // Buyers arrive as counts only.
 
 const LV = { data: null, at: 0, filter: 'all', streaming: false, busy: false, again: false, last: 0 };
+const LV_MEALS = typeof MEALS !== 'undefined' ? MEALS : ['breakfast', 'lunch', 'snacks', 'dinner'];
+
+function parseLiveUrl(search) {
+  if (typeof URLSearchParams !== 'function') return 'all';
+  const v = new URLSearchParams(search || '').get('live');
+  if (!v || v === 'all') return 'all';
+  if (v === 'problems') return 'problems';
+  if (LV.data) {
+    const meals = new Set((LV.data.tasks || []).map((t) => lvBase(t.meal)));
+    return meals.has(v) ? v : 'all';
+  }
+  return LV_MEALS.includes(v) ? v : 'all';
+}
+function syncLiveUrl(replace) {
+  if (typeof location === 'undefined' || typeof history === 'undefined' || typeof URLSearchParams !== 'function') return;
+  const cur = location.search || '';
+  const p = new URLSearchParams(cur);
+  if (LV.filter && LV.filter !== 'all') p.set('live', LV.filter); else p.delete('live');
+  const qs = p.toString();
+  const next = qs ? '?' + qs : '';
+  if (next === cur) return;
+  const url = (location.pathname || '') + next + (location.hash || '');
+  if (replace) history.replaceState?.(null, '', url);
+  else history.pushState?.(null, '', url);
+}
+if (typeof location !== 'undefined' && typeof URLSearchParams === 'function') {
+  LV.filter = parseLiveUrl(location.search);
+  if (new URLSearchParams(location.search || '').has('live')) syncLiveUrl(true);
+}
 
 // Server time now, moved on by the time since the last fetch.
 const lvNow = () => LV.data.now + Math.round((Date.now() - LV.at) / 1000);
@@ -34,8 +63,12 @@ async function lvLoad() {
       LV.data = await r.json();
       LV.at = Date.now();
       keepScroll(lvRender);
+    } else if (!LV.data) {
+      lvClearLoading();
     }
-  } catch { /* the stream's error handler shows it */ }
+  } catch {
+    if (!LV.data) lvClearLoading();
+  }
   LV.busy = false;
   if (LV.again) lvLoad();
 }
@@ -147,7 +180,7 @@ function lvHead() {
   const users = new Set(LV.data.tasks.map((t) => t.user)).size;
   const bits = [LV.data.tasks.length ? `${LV.data.tasks.length} ${LV.data.tasks.length === 1 ? 'meal' : 'meals'} on sale by ${users} ${users === 1 ? 'user' : 'users'}` : 'Nothing on sale'];
   if (!LV.streaming) bits.push(`reconnecting, updated ${lvDur((Date.now() - LV.at) / 1000)} ago`);
-  meta.textContent = bits.join(' · ');
+  meta.replaceChildren(...bits.map((t) => el('span', '', t)));
 }
 
 function lvRender() {
@@ -169,11 +202,14 @@ function lvRender() {
     g.rows.sort((a, b) => ((a.queue && a.queue.bucket) || '').localeCompare((b.queue && b.queue.bucket) || '') || lvRank(a) - lvRank(b));
   }
   const opts = [['all', 'ALL'], ...[...new Set(groups.map((g) => g.meal))].map((m) => [m, m.toUpperCase()]), ['problems', 'PROBLEMS']];
-  if (!opts.some(([v]) => v === LV.filter)) LV.filter = 'all';
+  if (!opts.some(([v]) => v === LV.filter)) {
+    LV.filter = 'all';
+    syncLiveUrl(true);
+  }
   $('lvWins').replaceChildren(...opts.map(([v, label]) => {
     const b = el('button', 'win' + (LV.filter === v ? ' on' : ''), label);
     b.type = 'button';
-    b.addEventListener('click', () => { LV.filter = v; lvRender(); });
+    b.addEventListener('click', () => { LV.filter = v; syncLiveUrl(false); lvRender(); });
     return b;
   }));
 
@@ -246,23 +282,38 @@ function lvCard(t, frac) {
   mn.style.setProperty('color', messColor(t.mess));
   l1.append(el('span', 'who', t.user), mn, el('span', 'ago', t.first_post ? `${lvDur(lvNow() - t.first_post)} ago` : 'new'));
 
-  const l2 = el('div', 'lv-l2');
+  const l2 = el('div', 'lv-l2 lv-prices');
   const range = t.min === t.max ? `ask ₹${t.min}` : `ask ₹${t.min}–${t.max}`;
-  l2.append(range);
+  l2.append(el('span', 'lv-ask', range));
   if (t.market != null) {
     const d = Math.round(t.max - t.market);
-    l2.append(` · market ₹${Math.round(t.market)} `, el('span', d > 0 ? 'pos' : d < 0 ? 'neg' : 'eq', d === 0 ? '(same)' : `(${d > 0 ? '+' : ''}${d})`));
+    const mkt = el('span', 'lv-mkt');
+    mkt.append(`market ₹${Math.round(t.market)} `, el('span', d > 0 ? 'pos' : d < 0 ? 'neg' : 'eq', d === 0 ? '(same)' : `(${d > 0 ? '+' : ''}${d})`));
+    l2.append(mkt);
   }
-  const st = el('span', 'lv-st ' + t.st[0]);
-  st.append(el('i'), el('span', '', t.st[1]));
+  let st;
+  if (t.st[0]) {
+    st = el('span', 'lv-st ' + t.st[0]);
+    const dot = el('i');
+    dot.setAttribute('aria-hidden', 'true');
+    st.append(dot, el('span', '', t.st[1]));
+  } else {
+    st = el('span', 'lv-l2 lv-st-quiet', t.st[1]);
+  }
   const reposts = t.reposts ? `${t.reposts} ${t.reposts === 1 ? 'repost' : 'reposts'}` : 'no reposts';
   const posts = t.failed ? `${t.groups} of ${t.groups + t.failed} groups` : `${t.groups} ${t.groups === 1 ? 'group' : 'groups'}`;
-  const l3 = el('div', 'lv-l2', `${posts} · ${reposts}${t.handoff === 'on_reply' ? ' · hands off on reply' : ''}`);
+  const l3 = el('div', 'lv-l2 lv-meta');
+  l3.append(el('span', '', posts), el('span', '', reposts));
+  if (t.handoff === 'on_reply') l3.append(el('span', '', 'hands off on reply'));
   b.append(l1, l2, st, l3);
   const q = t.queue;
   if (q && q.rank && q.total > 1) {
     const why = lvWhy(q);
-    const line = el('div', 'lv-l2 lv-q', [`#${q.rank} of ${q.total} in posting order`, ...why.map((w) => w[0])].join(' · '));
+    const line = el('div', 'lv-l2 lv-q');
+    line.append(
+      el('span', '', `#${q.rank} of ${q.total} in posting order`),
+      ...why.map((w) => el('span', '', w[0])),
+    );
     if (why.length) line.title = why.map((w) => w[1]).join('; ');
     b.append(line);
   }
@@ -271,10 +322,36 @@ function lvCard(t, frac) {
   return c;
 }
 
+function lvRenderLoading() {
+  const mk = (tag, cls) => {
+    const n = el(tag, cls);
+    n.setAttribute('aria-hidden', 'true');
+    return n;
+  };
+  $('lvKpis').replaceChildren(...Array.from({ length: 5 }, () => {
+    const k = mk('div', 'kpi skel');
+    k.append(mk('span', 'skel-bar skel-kpi-v'), mk('span', 'skel-bar skel-kpi-l'), mk('span', 'skel-bar skel-kpi-s'));
+    return k;
+  }));
+  $('lvMeals').replaceChildren(mk('div', 'skel skel-block skel-lv-meals'));
+}
+
+function lvClearLoading() {
+  $('lvKpis').replaceChildren();
+  $('lvMeals').replaceChildren(el('p', 'lv-empty', "Couldn't load live sales."));
+}
+
 $('lvIcon').append(svgEl(icon('clock')));
 lvHead();
+lvRenderLoading();
 lvLoad();
 lvConnect();
+if (typeof addEventListener === 'function') {
+  addEventListener('popstate', () => {
+    LV.filter = parseLiveUrl(typeof location !== 'undefined' ? location.search : '');
+    lvRender();
+  });
+}
 // Countdowns move without a fetch; without the stream, poll once a minute.
 setInterval(() => {
   if (document.visibilityState !== 'visible') return;

@@ -8,11 +8,11 @@ const win = (meal, a, b) => ({ meal, start: at(`2026-11-26T${a}:00+05:30`), end:
 const WINS = [win('breakfast', '07:15', '10:30'), win('lunch', '12:15', '14:45'), win('dinner', '19:15', '21:45')];
 
 test('the verdict counts what needs you, else says the week', () => {
-  assert.equal(H.verdictText(1, 340), '1 thing needs you.');
-  assert.equal(H.verdictText(3, 0), '3 things need you.');
-  assert.equal(H.verdictText(0, 340), 'All good. ₹340 this week.');
-  assert.equal(H.verdictText(0, 1250.5), 'All good. ₹1,251 this week.');
-  assert.equal(H.verdictText(0, 0), 'All good.');
+  assert.equal(H.verdictText(1, 340), '1 thing needs you');
+  assert.equal(H.verdictText(3, 0), '3 things need you');
+  assert.equal(H.verdictText(0, 340), 'All good, ₹340 this week');
+  assert.equal(H.verdictText(0, 1250.5), 'All good, ₹1,251 this week');
+  assert.equal(H.verdictText(0, 0), 'All good');
 });
 
 test('the since line says when, and only what happened', () => {

@@ -76,8 +76,8 @@ function weekTotal(N) {
 }
 
 function verdictText(needs, week) {
-  if (needs > 0) return needs === 1 ? '1 thing needs you.' : `${needs} things need you.`;
-  return week > 0 ? `All good. ${homeInr(week)} this week.` : 'All good.';
+  if (needs > 0) return needs === 1 ? '1 thing needs you' : `${needs} things need you`;
+  return week > 0 ? `All good, ${homeInr(week)} this week` : 'All good';
 }
 
 // sinceWord names a past moment the way you'd say it: a time today,
@@ -349,7 +349,9 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
   // ---------- today rail ----------
 
   function drawRail() {
+    if (!N && !D) return;
     const nodes = railNodes(N, D);
+    railBox.classList.remove('is-loading');
     railBox.hidden = !nodes.length;
     if (!nodes.length) return;
     const t = now();
@@ -668,6 +670,12 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
     drawTop();
     drawRail();
     drawCards(); // parked buyers come from the ledger
+  };
+  window.homeLoadFailed = () => {
+    if (!N && !D) {
+      railBox.classList.remove('is-loading');
+      railBox.hidden = true;
+    }
   };
 
   async function loadWhatsApp() {

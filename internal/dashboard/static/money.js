@@ -168,6 +168,7 @@ function jarPractice(amount) {
 function renderJar() {
   const M = jarExtra ? { ...D.month, earned: D.month.earned + jarExtra } : D.month;
   const box = $('jar');
+  box.classList.remove('is-loading');
   let svg = box.querySelector('.jar-svg');
   if (!svg) { svg = jarSvg(); $('jarArt').replaceChildren(svg); }
 
@@ -178,6 +179,7 @@ function renderJar() {
     $('jarK').textContent = `Wasted in ${fmt(M.start, { month: 'long' })}`;
     $('jarV').textContent = rupees(Math.round(M.potential));
     $('jarOf').textContent = M.wasted ? `${M.wasted} meal${M.wasted === 1 ? '' : 's'}` : '';
+    $('jarSpark').replaceChildren();
     return;
   }
   box.classList.remove('member');
@@ -249,6 +251,36 @@ let recapLoaded = 0;
 let recapSales = '';     // D.sales when the recap was fetched
 let recapSeq = 0;        // the newest fetch; older answers are dropped
 
+function recapValidDate(v) {
+  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(v + 'T12:00:00Z');
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+function parseRecapUrl(search) {
+  if (typeof URLSearchParams !== 'function') return null;
+  const v = new URLSearchParams(search || '').get('recap');
+  return v && recapValidDate(v) ? v : null;
+}
+function syncRecapUrl(replace) {
+  if (typeof location === 'undefined' || typeof history === 'undefined' || typeof URLSearchParams !== 'function') return;
+  const cur = location.search || '';
+  const p = new URLSearchParams(cur);
+  const ws = recapWeeks || [];
+  const val = recapStart && (!ws.length || (ws[0].start !== recapStart && ws.some((w) => w.start === recapStart))) ? recapStart : null;
+  if (val) p.set('recap', val); else p.delete('recap');
+  const qs = p.toString();
+  const next = qs ? '?' + qs : '';
+  if (next === cur) return;
+  const url = (location.pathname || '') + next + (location.hash || '');
+  if (replace) history.replaceState?.(null, '', url);
+  else history.pushState?.(null, '', url);
+}
+if (typeof location !== 'undefined' && typeof URLSearchParams === 'function') {
+  const raw = new URLSearchParams(location.search || '').get('recap');
+  recapStart = parseRecapUrl(location.search);
+  if (raw != null && raw !== recapStart) syncRecapUrl(true);
+}
+
 // loadRecap fetches the recap every 5 minutes, or sooner when a sale changed.
 async function loadRecap() {
   if (!D || !D.owner) return;
@@ -268,7 +300,6 @@ async function loadRecap() {
     if (seq !== recapSeq) return;
     recapLoaded = 0;
     recapSales = '';
-    recapWeeks = recapWeeks || [];
   }
   renderRecap();
 }
@@ -367,8 +398,18 @@ function renderRecap() {
   const card = $('recap');
   const ws = recapWeeks || [];
   card.hidden = !D.owner || !ws.length;
-  if (card.hidden) return;
+  if (card.hidden) {
+    if (recapStart && (!D.owner || (Array.isArray(recapWeeks) && !recapWeeks.length))) {
+      recapStart = null;
+      syncRecapUrl(true);
+    }
+    return;
+  }
   const recapAt = recapIndex(ws);
+  if (recapStart && recapAt === 0) {
+    recapStart = null;
+    syncRecapUrl(true);
+  }
   const w = ws[recapAt];
   $('recapWeek').textContent = recapAt === 0 ? 'Last week' : weekLabel(w);
   $('recapWeek').title = weekLabel(w);
@@ -481,11 +522,12 @@ function pill(art, bits, cls, onClick, label) {
   return p;
 }
 
-// rulePills draws recurring rules: name, price and whether it is on.
+// rulePills draws recurring rules: name, price and any exception state.
 function rulePills(box) {
   for (const r of recurringRules) {
     const [word, cls] = !r.enabled ? ['off', 'off'] : r.last_error ? ['check', 'warn'] : ['on', 'on'];
-    const p = pill(LOOP, [r.name, ruleListPrice(r), el('span', 'st', word)], 'mp-rule ' + cls,
+    const bits = [r.name, ruleListPrice(r), cls !== 'on' && el('span', 'st', word)];
+    const p = pill(LOOP, bits, 'mp-rule ' + cls,
       () => editRecurringRule(r), `Edit rule ${r.name}, ${word}`);
     p.disabled = recurringBusy;
     p.dataset.k = 'r' + r.id;
@@ -541,24 +583,57 @@ function renderPills() {
   if (back && back.tagName === 'BUTTON') back.focus();
 }
 
+function renderMoneyLoading() {
+  const box = $('jar');
+  box.classList.add('is-loading');
+  const mk = (tag, cls) => {
+    const n = el(tag, cls);
+    n.setAttribute('aria-hidden', 'true');
+    return n;
+  };
+  $('jarArt').replaceChildren(mk('div', 'jar-skel skel'));
+  $('jarK').replaceChildren(mk('span', 'skel skel-bar skel-jar-k'));
+  $('jarV').replaceChildren(mk('span', 'skel skel-bar skel-jar-v'));
+  $('jarOf').replaceChildren(mk('span', 'skel skel-bar skel-jar-of'));
+  $('jarSpark').replaceChildren(mk('span', 'skel skel-block skel-jar-spark'));
+}
+
+function clearMoneyLoading() {
+  $('jar').classList.remove('is-loading');
+  $('jarArt').replaceChildren();
+  $('jarK').replaceChildren();
+  $('jarV').replaceChildren();
+  $('jarOf').replaceChildren();
+  $('jarSpark').replaceChildren();
+}
+
 function renderMoney() {
   renderJar();
   renderPills();
-  if (recapWeeks) renderRecap();
+  if (recapWeeks || !D.owner) renderRecap();
   loadRecap();
 }
 
 (() => {
   const step = (d) => {
     const ws = recapWeeks || [];
-    const w = ws[recapIndex(ws) + d];
+    const nextIdx = recapIndex(ws) + d;
+    const w = ws[nextIdx];
     if (!w) return;
-    recapStart = d < 0 && recapIndex(ws) + d === 0 ? null : w.start;
+    recapStart = nextIdx === 0 ? null : w.start;
+    syncRecapUrl(false);
     renderRecap();
   };
   $('recapOlder').addEventListener('click', () => step(1));
   $('recapNewer').addEventListener('click', () => step(-1));
+  if (typeof addEventListener === 'function') {
+    addEventListener('popstate', () => {
+      recapStart = parseRecapUrl(typeof location !== 'undefined' ? location.search : '');
+      if (D && (recapWeeks || !D.owner)) renderRecap();
+    });
+  }
   let t = 0;
   $('recapTrack').addEventListener('scroll', () => { cancelAnimationFrame(t); t = requestAnimationFrame(recapDot); }, { passive: true });
   tip($('jarArt'), () => (D ? savedTip() : []));
+  if ((typeof D === 'undefined' || !D) && (typeof failed === 'undefined' || !failed)) renderMoneyLoading();
 })();

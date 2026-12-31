@@ -7,12 +7,50 @@
 let D = null; // last /api/usage
 
 const PREFS = 'messwa.usage';
-const F = { range: '28d', who: 'all' };
-try { Object.assign(F, JSON.parse(localStorage.getItem(PREFS) || '{}')); } catch { /* private mode */ }
-const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(F)); } catch { /* ignore */ } };
-
 const RANGES = [['7d', '7 DAYS'], ['28d', '28 DAYS'], ['month', 'THIS MONTH']];
 const WHO = [['all', 'ALL USERS'], ['active', 'SELLING'], ['stuck', 'NEED HELP']];
+const FDEF = { range: '28d', who: 'all' };
+const USAGE_URL_KEYS = ['range', 'who'];
+
+function hasUsageUrlParams(search) {
+  if (typeof URLSearchParams !== 'function') return false;
+  const p = new URLSearchParams(search || '');
+  return USAGE_URL_KEYS.some((k) => p.has(k));
+}
+function parseUsageUrl(search) {
+  const out = { ...FDEF };
+  if (typeof URLSearchParams !== 'function') return out;
+  const p = new URLSearchParams(search || '');
+  const range = p.get('range');
+  if (range && RANGES.some(([v]) => v === range)) out.range = range;
+  const who = p.get('who');
+  if (who && WHO.some(([v]) => v === who)) out.who = who;
+  return out;
+}
+function syncUsageUrl(replace) {
+  if (typeof location === 'undefined' || typeof history === 'undefined' || typeof URLSearchParams !== 'function') return;
+  const cur = location.search || '';
+  const p = new URLSearchParams(cur);
+  if (F.range && F.range !== FDEF.range) p.set('range', F.range); else p.delete('range');
+  if (F.who && F.who !== FDEF.who) p.set('who', F.who); else p.delete('who');
+  const qs = p.toString();
+  const next = qs ? '?' + qs : '';
+  if (next === cur) return;
+  const url = (location.pathname || '') + next + (location.hash || '');
+  if (replace) history.replaceState?.(null, '', url);
+  else history.pushState?.(null, '', url);
+}
+
+const F = { ...FDEF };
+try { Object.assign(F, JSON.parse(localStorage.getItem(PREFS) || '{}')); } catch { /* private mode */ }
+if (!RANGES.some(([v]) => v === F.range)) F.range = FDEF.range;
+if (!WHO.some(([v]) => v === F.who)) F.who = FDEF.who;
+if (typeof location !== 'undefined') {
+  if (hasUsageUrlParams(location.search)) Object.assign(F, parseUsageUrl(location.search));
+  syncUsageUrl(true);
+}
+const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(F)); } catch { /* ignore */ } };
+
 const COL = { sold: '#35a848', hand: '#4a8fe8', lapse: '#c99322', waste: '#d9503f', man: '#c94fd0' };
 const STACK = [['sold', 'Sold', COL.sold], ['handoff', 'Handed off', COL.hand], ['lapsed', 'Lapsed', COL.lapse], ['wasted', 'Wasted', COL.waste]];
 
@@ -155,6 +193,7 @@ async function load() {
     $('notice').hidden = true;
   } catch (e) {
     if (!D) {
+      clearLoading();
       $('notice').hidden = false;
       $('notice').textContent = `Couldn't load usage: ${e.message}`;
       return;
@@ -170,7 +209,7 @@ function renderFilters() {
     for (const [v, label] of items) {
       const b = el('button', 'win' + (on(v) ? ' on' : ''), label);
       b.type = 'button';
-      b.addEventListener('click', () => { set(v); savePrefs(); renderFilters(); render(); });
+      b.addEventListener('click', () => { set(v); savePrefs(); syncUsageUrl(false); renderFilters(); render(); });
       box.append(b);
     }
   };
@@ -307,9 +346,16 @@ function renderUsers(users) {
     who.append(el('span', 'nm', u.name));
     if (u.role === 'admin') who.append(el('span', 'role', 'ADMIN'));
     const [cls, label] = status(u);
-    const stc = el('td'), sp = el('span', 'st ' + cls);
-    sp.append(el('i'), label);
-    stc.append(sp);
+    const stc = el('td');
+    if (cls === 'ok') {
+      stc.append(el('span', 'sr-only', label));
+    } else {
+      const sp = el('span', 'st ' + cls);
+      const dot = el('i');
+      dot.setAttribute('aria-hidden', 'true');
+      sp.append(dot, label);
+      stc.append(sp);
+    }
     const thru = el('td');
     if (st.spare) {
       const r = el('span', 'rate'), f = el('i');
@@ -444,6 +490,7 @@ function renderMix(users) {
   const tot = sum(parts.map((p) => p[2].length));
   $('mxMeta').textContent = `${tot} sale${tot === 1 ? '' : 's'}`;
   const box = $('mix');
+  box.classList.remove('skel');
   box.replaceChildren();
   for (const [name, cls, xs] of parts) {
     if (!xs.length) continue;
@@ -495,6 +542,45 @@ function renderPrice(users) {
   });
 }
 
+function renderLoading() {
+  const mk = (tag, cls) => {
+    const n = el(tag, cls);
+    n.setAttribute('aria-hidden', 'true');
+    return n;
+  };
+  $('monthV').replaceChildren(mk('span', 'skel skel-bar skel-collect-v'));
+  $('monthRow').replaceChildren(mk('span', 'skel skel-bar skel-collect-r'));
+  $('kpis').replaceChildren(...Array.from({ length: 6 }, () => {
+    const k = mk('div', 'kpi skel');
+    k.append(mk('span', 'skel-bar skel-kpi-v'), mk('span', 'skel-bar skel-kpi-l'), mk('span', 'skel-bar skel-kpi-s'));
+    return k;
+  }));
+  $('daily').replaceChildren(mk('div', 'skel skel-block skel-chart-lg'));
+  $('users').replaceChildren(...Array.from({ length: 4 }, () => {
+    const tr = mk('tr', 'skel-tbl-row');
+    const td = mk('td');
+    td.colSpan = 7;
+    td.append(mk('span', 'skel skel-bar'));
+    tr.append(td);
+    return tr;
+  }));
+  $('funnel').replaceChildren(...Array.from({ length: 6 }, () => {
+    const r = mk('div', 'u-fr skel-fr');
+    r.append(mk('span', 'skel skel-bar lab-s'), mk('span', 'skel track-s'), mk('span', 'skel skel-bar num-s'));
+    return r;
+  }));
+  $('attention').replaceChildren(...Array.from({ length: 2 }, () => mk('li', 'skel skel-att')));
+  $('mix').classList.add('skel');
+  $('price').replaceChildren(mk('div', 'skel skel-block skel-chart-sm'));
+}
+
+function clearLoading() {
+  $('mix').classList.remove('skel');
+  for (const id of ['monthV', 'monthRow', 'kpis', 'daily', 'users', 'funnel', 'attention', 'mix', 'price']) {
+    $(id).replaceChildren();
+  }
+}
+
 // ---------- boot ----------
 
 $('ovIcon').append(svgEl(icon('paper')));
@@ -505,7 +591,17 @@ $('atIcon').append(svgEl(icon('clock')));
 $('mxIcon').append(svgEl(icon('check')));
 $('pvIcon').append(svgEl(icon('ingot')));
 
+renderFilters();
+renderLoading();
 load();
+if (typeof addEventListener === 'function') {
+  addEventListener('popstate', () => {
+    Object.assign(F, parseUsageUrl(typeof location !== 'undefined' ? location.search : ''));
+    savePrefs();
+    renderFilters();
+    render();
+  });
+}
 let resizeT = 0;
 addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(render, 150); });
 // The server rebuilds at most every two minutes.

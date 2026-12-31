@@ -31,8 +31,7 @@
 .attn-row {
   --c: var(--egg);
   display: grid; grid-template-columns: 74px 1fr auto; align-items: center; gap: 10px;
-  padding: 8px 8px 8px 12px; border-radius: 8px; background: var(--slot);
-  box-shadow: inset 3px 0 0 var(--c);
+  padding: 8px 10px; border-radius: 8px; background: var(--slot);
 }
 .attn-row.red { --c: var(--red); }
 .attn-tag {
@@ -52,7 +51,6 @@
 }
 .attn-btn:hover { background: var(--slot-hi); color: var(--text); }
 .attn-btn.go { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 55%, transparent); }
-.attn-btn.go::after { content: "\203A"; margin-left: 5px; }
 .attn-btn.go:hover { color: var(--gold); }
 .attn-btn:disabled { opacity: .45; cursor: wait; }
 
@@ -66,6 +64,6 @@
 
 @media (max-width: 640px) {
   .attn { padding: 10px 8px 10px 12px; }
-  .attn-row { grid-template-columns: 1fr; gap: 6px; padding: 9px 9px 9px 12px; }
+  .attn-row { grid-template-columns: 1fr; gap: 6px; padding: 9px 10px; }
   .attn-acts .attn-btn { flex: 1; justify-content: center; padding: 9px 10px; }
 }

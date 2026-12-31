@@ -13,12 +13,12 @@ const lunch = (date, extra = {}) => {
 
 function ledger(send = async () => ({}), fetch = undefined) {
   class Element {
-    constructor() { this.children = []; this.dataset = {}; this.classList = { toggle() {}, add() {}, remove() {}, contains() { return false; } }; this.style = { setProperty() {} }; }
+    constructor() { this.children = []; this.dataset = {}; this.attrs = {}; this.classList = { toggle() {}, add() {}, remove() {}, contains() { return false; } }; this.style = { setProperty() {} }; }
     append(...items) { this.children.push(...items); }
     prepend(item) { this.children.unshift(item); }
     replaceChildren(...items) { this.children = items; }
-    setAttribute() {}
-    removeAttribute() {}
+    setAttribute(k, v) { this.attrs[k] = v; }
+    removeAttribute(k) { delete this.attrs[k]; }
     focus() {}
     addEventListener() {}
     scrollIntoView() {}
@@ -314,4 +314,33 @@ test('ignore unregistered meals defaults on and round-trips through plan bodies'
   p.run('calForm.ignoreUnregistered = true');
   assert.equal(p.run('calUnchanged(D.upcoming[1].cells[0], calForm)'), false);
   assert.equal(p.run("calPlanBody('2026-11-17', D.upcoming[1].cells[0], calForm).ignore_unregistered"), true);
+});
+
+test('calPlanPanel renders autopilot and ignore-unregistered as unified sell-sw switches', () => {
+  const p = ledger();
+  p.run("calPicked = ['2026-11-17|lunch']; calForm = null; renderCalendar()");
+  const group = find(p, (e) => e.className === 'sell-switches');
+  assert.ok(group);
+  const autoSw = all(group).find((e) => e.dataset?.setting === 'autopilot');
+  const ignSw = all(group).find((e) => e.dataset?.setting === 'ignore-unregistered');
+  assert.ok(autoSw && ignSw);
+  assert.equal(autoSw.className, 'sell-sw');
+  assert.equal(autoSw.attrs.role, 'switch');
+  assert.equal(autoSw.attrs['aria-label'], 'Autopilot');
+  assert.equal(autoSw.attrs['aria-describedby'], 'cal-sw-sub-autopilot');
+  assert.equal(autoSw.attrs['aria-checked'], 'false');
+  assert.equal(ignSw.className, 'sell-sw');
+  assert.equal(ignSw.attrs.role, 'switch');
+  assert.equal(ignSw.attrs['aria-label'], 'Ignore unregistered meals');
+  assert.equal(ignSw.attrs['aria-describedby'], 'cal-sw-sub-ignore-unregistered');
+  assert.equal(ignSw.attrs['aria-checked'], 'true');
+
+  autoSw.onclick();
+  assert.equal(p.run('calForm.autopilot'), true);
+  assert.equal(p.run('calForm.touched'), true);
+  assert.equal(autoSw.attrs['aria-checked'], 'true');
+
+  ignSw.onclick();
+  assert.equal(p.run('calForm.ignoreUnregistered'), false);
+  assert.equal(ignSw.attrs['aria-checked'], 'false');
 });
