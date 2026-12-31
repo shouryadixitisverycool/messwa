@@ -76,8 +76,8 @@ function weekTotal(N) {
 }
 
 function verdictText(needs, week) {
-  if (needs > 0) return needs === 1 ? '1 thing needs you.' : `${needs} things need you.`;
-  return week > 0 ? `All good. ${homeInr(week)} this week.` : 'All good.';
+  if (needs > 0) return needs === 1 ? '1 thing needs you' : `${needs} things need you`;
+  return week > 0 ? `All good, ${homeInr(week)} this week` : 'All good';
 }
 
 // sinceWord names a past moment the way you'd say it: a time today,

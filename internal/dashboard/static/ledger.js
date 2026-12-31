@@ -759,7 +759,7 @@ function calXMealNote(c) {
   if (!xs.length) return null;
   const names = xs.map((x) => (x.name.includes(' ') ? x.name : calXPlural(x.name))).join(' and ');
   const p = el('p', 'sell-note cal-xmeal');
-  p.append(svgEl(extraIcon()), `Sell ${names} on their own under Extras. Mess and extras share your account QR — tell buyers what they're scanning for.`);
+  p.append(svgEl(extraIcon()), `Sell ${names} on their own under Extras. Mess and extras share your account QR, so tell buyers what they're scanning for.`);
   return p;
 }
 
