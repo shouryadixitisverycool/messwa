@@ -76,8 +76,8 @@ function weekTotal(N) {
 }
 
 function verdictText(needs, week) {
-  if (needs > 0) return needs === 1 ? '1 thing needs you.' : `${needs} things need you.`;
-  return week > 0 ? `All good. ${homeInr(week)} this week.` : 'All good.';
+  if (needs > 0) return needs === 1 ? '1 thing needs you' : `${needs} things need you`;
+  return week > 0 ? `All good, ${homeInr(week)} this week` : 'All good';
 }
 
 // sinceWord names a past moment the way you'd say it: a time today,
@@ -349,7 +349,9 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
   // ---------- today rail ----------
 
   function drawRail() {
+    if (!N && !D) return;
     const nodes = railNodes(N, D);
+    railBox.classList.remove('is-loading');
     railBox.hidden = !nodes.length;
     if (!nodes.length) return;
     const t = now();
@@ -494,7 +496,7 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
     } catch (err) {
       b.disabled = false;
       if (kind === 'retry') b.textContent = 'Retry';
-      say(c, err.message, true);
+      say(c, plainError(err).message, true);
     }
   }
 
@@ -516,15 +518,21 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
     let busy = false;
     const stop = (why) => {
       clearInterval(c._timer);
-      status.textContent = why + ' Close and tap Relink to try again.';
+      const text = String(why || 'WhatsApp status is unavailable.').trim();
+      const ended = /[.!?]$/.test(text) ? text : `${text}.`;
+      status.textContent = `${ended} Close and tap Relink to try again.`;
     };
     const tick = async () => {
       if (busy || document.visibilityState !== 'visible') return;
       busy = true;
       try {
         const r = await fetch('api/whatsapp', { cache: 'no-store' });
-        const d = await r.json();
-        if (!r.ok) throw new Error(d.error || 'WhatsApp status is unavailable.');
+        if (r.status === 401) { clearInterval(c._timer); return toLogin(); }
+        if (!r.ok) {
+          const d = await r.json().catch(() => ({}));
+          throw new Error((d && d.error) || httpError(r.status, 'WhatsApp status is unavailable.'));
+        }
+        const d = await parseJSON(r, 'WhatsApp status is unavailable.');
         if (!p.isConnected) return;
         // Mid-pairing the socket can be up before the phone has linked.
         if (d.linked && d.connected) {
@@ -554,7 +562,8 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
           await send('POST', 'api/whatsapp', {});
         }
       } catch (err) {
-        if (p.isConnected) stop(err.message);
+        if (err && err.message === 'signed out') { clearInterval(c._timer); return; }
+        if (p.isConnected) stop(plainError(err, 'WhatsApp status is unavailable.').message);
       } finally { busy = false; }
     };
     tick();
@@ -668,6 +677,12 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
     drawTop();
     drawRail();
     drawCards(); // parked buyers come from the ledger
+  };
+  window.homeLoadFailed = () => {
+    if (!N && !D) {
+      railBox.classList.remove('is-loading');
+      railBox.hidden = true;
+    }
   };
 
   async function loadWhatsApp() {
