@@ -323,14 +323,14 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
     try {
       await saveSettings(async () => {
         const r = await fetch('api/settings', { cache: 'no-store' });
-        if (!r.ok) throw new Error('Couldn\'t load settings.');
-        const fresh = await r.json();
+        if (!r.ok) throw new Error("Couldn't load settings.");
+        const fresh = await parseJSON(r, "Couldn't load settings.");
         S = await send('PUT', 'api/settings', { values: changedValues(fresh, edits) });
         document.dispatchEvent(new CustomEvent('notify-saved', { detail: { state: S, keys: Object.keys(edits) } }));
       });
       say('');
     } catch (e) {
-      say(e.message, true);
+      say(plainError(e).message, true);
     } finally {
       busy = false;
       draw();
@@ -431,7 +431,7 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
           await sub.unsubscribe();
         }
         push = 'off';
-      } catch (e) { say(e.message, true); }
+      } catch (e) { say(plainError(e).message, true); }
       busy = false;
       draw();
       return;
@@ -491,7 +491,7 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
         }
         await loadPush();
       }
-    } catch (e) { say(e.message, true); }
+    } catch (e) { say(plainError(e).message, true); }
     test.disabled = false;
   };
 

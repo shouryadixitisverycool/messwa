@@ -49,7 +49,7 @@ html:has(body.has-shell) { scroll-padding-top: calc(var(--shell-h) + 8px); }
 }
 .shell-tab[aria-current="page"]::after { transform: scaleX(1); }
 .shell-tab[data-tab="buy"][aria-current="page"] { color: var(--gold); }
-.shell-tab[data-tab="buy"][aria-current="page"]::after { background: var(--gold); box-shadow: 0 0 10px rgba(255, 197, 61, .5); }
+.shell-tab[data-tab="buy"][aria-current="page"]::after { background: var(--gold); }
 /* Alerts on Home, set by shellBadge. */
 .shell-tab.has-dot::before {
   content: ""; position: absolute; top: 6px; left: 22px; width: 7px; height: 7px; border-radius: 50%;

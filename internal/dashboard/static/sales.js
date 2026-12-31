@@ -82,6 +82,13 @@ async function load() {
     openFromHash();
   } catch (e) {
     failed = true;
+    if (!D) {
+      if (typeof clearMoneyLoading === 'function') clearMoneyLoading();
+      if (typeof clearCalendarLoading === 'function') clearCalendarLoading();
+      const n = $('notice');
+      n.hidden = false;
+      n.replaceChildren(el('b', '', "Couldn't load sales. "), String(e.message || 'Check your connection and try again.'));
+    }
   }
   tickLive();
 }
@@ -158,7 +165,7 @@ function savedTip() {
     D.owner ? [{ t: 'Earned ', c: 'c7' }, { t: rupees(M.earned), c: 'ca' }, { t: ` from ${M.sold} sold`, c: 'c8' }] : null,
     D.owner && M.extras_sold ? [{ t: 'Extras ', c: 'c7' }, { t: rupees(M.extras_earned || 0), c: 'ca' }, { t: ` from ${M.extras_sold} sold, included above`, c: 'c8' }] : null,
     M.wasted ? [{ t: 'Left on the table ', c: 'c7' }, { t: rupees(Math.round(M.potential)), c: 'c6' }, { t: ` from ${M.wasted} wasted`, c: 'c8' }] : null,
-    M.fee > 0 ? [{ t: 'Mess bill ', c: 'c7' }, { t: rupees(M.fee), c: 'cf' }, { t: M.bill ? '' : ' from config.toml', c: 'c8' }] : null,
+    M.fee > 0 ? [{ t: 'Mess bill ', c: 'c7' }, { t: rupees(M.fee), c: 'cf' }, { t: M.bill ? '' : ' from settings', c: 'c8' }] : null,
     ...(M.bill ? [[{ t: 'Availed ', c: 'c7' }, { t: rupees(M.bill.availed), c: 'cf' }, { t: ' + projected ', c: 'c7' }, { t: rupees(M.bill.projected), c: 'cf' }]] : []),
   ];
 }
@@ -178,9 +185,8 @@ function cellNode(date, c) {
     p.append(el('span', 'r', '₹'), Number.isInteger(v) ? String(v) : v.toFixed(2));
     n.append(p);
     if (c.state === 'sending') n.append(el('span', 'ticked'));
-    if (c.state === 'handoff') n.append(el('span', 'stamp long', 'HANDOFF'));
+    if (c.state === 'handoff') n.append(el('span', 'stamp long', 'YOURS'));
     if (c.state === 'armed') {
-      n.append(el('div', 'glint'));
       const bar = el('div', 'bar'), i = el('i');
       i.style.setProperty('width', `${Math.max(0, Math.min(1, (c.end - now()) / (c.end - c.start))) * 100}%`);
       i.style.setProperty('background', messColor(c.mess));
@@ -192,7 +198,7 @@ function cellNode(date, c) {
     const p = el('div', 'price range');
     p.append(el('span', 'r', '₹'), t.min === t.max ? String(t.min) : `${t.min}-${t.max}`);
     if (c.diet) n.append(span('diet', dietMark(c.diet)));
-    n.append(span('messg', messIcon(c.mess)), p, el('div', 'glint'), el('span', 'live-dot'));
+    n.append(span('messg', messIcon(c.mess)), p, el('span', 'live-dot'));
     if (t.autopilot) n.append(el('span', 'auto-tag', '✈'));
   } else if (c.state === 'scheduled') {
     const sc = c.schedule;
@@ -279,17 +285,19 @@ function cellLines(date, c, opts = {}) {
       lines.push({ rar: 'SOLD' + (['image', 'unreadable'].includes(s.paid_by) ? ' · UNVERIFIED' : ''), c: 'ca' });
     }
   } else if (c.state === 'armed') {
-    lines.push([{ t: 'Armed for ', c: 'c7' }, who(s)]);
+    lines.push([{ t: 'Buyer ', c: 'c7' }, who(s)]);
     lines.push([{ t: 'Waiting for ', c: 'c7' }, { t: rupees(s.amount), c: 'c6' }, { t: ' on WhatsApp Pay', c: 'c8' }]);
     if (s.offer_at) lines.push([{ t: 'Offer sent ', c: 'c7' }, { t: hm(s.offer_at), c: 'c8' }]);
     lines.push([{ t: 'Window closes ', c: 'c7' }, { t: hm(c.end), c: 'ce' }, { t: ` (in ${dur(c.end - now())})`, c: 'c8' }]);
     if (c.task) lines.push(null, [{ t: 'Click to mark it sold, edit the prices or stop selling.', c: 'lore' }]);
-    lines.push({ rar: 'ARMED', c: 'ce' });
+    lines.push({ rar: 'WAITING FOR PAYMENT', c: 'ce' });
   } else if (c.state === 'handoff') {
     lines.push([{ t: 'Handed to you ', c: 'c7' }, { t: hm(s.armed_at), c: 'c8' }, { t: ' when ', c: 'c7' }, who(s), { t: ' replied', c: 'c7' }]);
     if (s.phone && s.name) lines.push([{ t: 'Phone ', c: 'c7' }, { t: fmtPhone(s.phone), c: 'c8' }]);
     lines.push([{ t: 'Offer asked ', c: 'c7' }, { t: rupees(s.amount), c: 'c6' }]);
-    lines.push(null, [{ t: 'The bot sent this buyer nothing. Finish with deliver-qr -peer, or free the meal with release-handoff.', c: 'c8' }]);
+    lines.push(null, [{ t: c.task
+      ? 'The bot sent this buyer nothing. Agree in WhatsApp, then use Manage sale to mark it sold and send the QR.'
+      : 'The bot sent this buyer nothing. Handle the payment and QR with them in WhatsApp.', c: 'c8' }]);
     lines.push({ rar: 'HANDED OFF', c: 'c6' });
   } else if (c.state === 'ate') {
     lines.push([{ t: 'You ate this one.', c: 'c7' }], { rar: 'EATEN', c: 'c7' });
@@ -489,18 +497,25 @@ function openFriendForm() {
     body.append('qr', qr);
     submit.disabled = cancel.disabled = true;
     error.textContent = '';
+    const confirmMsg = "Couldn't confirm the sale. It may have started, so check your sales before trying again.";
+    let sent = false;
     try {
       const m = await me();
+      sent = true;
       const r = await fetch('api/friend-sale', { method: 'POST', cache: 'no-store', headers: { 'X-CSRF-Token': m.csrf }, body });
       if (r.status === 401) return toLogin();
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+      if (!r.ok) {
+        const data = await r.json().catch(() => ({}));
+        throw new Error((data && data.error) || (r.status >= 500 ? confirmMsg : httpError(r.status, "Couldn't start the sale. Try again.")));
+      }
+      const data = await parseJSON(r, confirmMsg);
       closeModal();
       const whose = friend.value.trim() ? `${friend.value.trim()}'s` : "your friend's";
       toast(data.at ? `Scheduled. ${cap(whose)} ${w.meal} goes up at ${hm(data.at)}` : `Selling ${whose} ${w.meal}`);
       load();
     } catch (err) {
-      error.textContent = err.message;
+      const msg = plainError(err, "Couldn't start the sale. Try again.").message;
+      error.textContent = sent && /Couldn't reach the server/i.test(msg) ? confirmMsg : msg;
       submit.disabled = cancel.disabled = false;
     }
   });

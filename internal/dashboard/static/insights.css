@@ -4,15 +4,19 @@
 
 .wins .win.dim { opacity: .35; }
 .chest-head .wins { border-left: 0; padding-left: 0; }
-.insights .head-meta { white-space: normal; }
+.insights .chest-head { flex-wrap: wrap; row-gap: 6px; }
+.insights .chest-head > :is(.wins, .pleg) { margin-left: auto; }
+.insights .chest-head > :is(.wins, .pleg) + .keybtn { margin-left: 0; }
+.insights .head-meta { flex: 1 0 100%; order: 10; white-space: normal; }
+.insights .head-meta:empty { display: none; }
 
 /* ---------- overview ---------- */
 
 .insights .saved-v { color: var(--gold); }
-#collectBar .earned { background: linear-gradient(180deg, #ffe08a 0, var(--gold) 35%, #c98a00 100%); }
+#collectBar .earned { background: var(--gold); }
 #collectBar::after { background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--days, 28) - 2px), rgba(0, 0, 0, .75) calc(100% / var(--days, 28) - 2px) calc(100% / var(--days, 28))); }
 .kpis.six { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 4px; }
-.kpis.six .kpi { padding: 10px 12px; border-radius: 12px; background: var(--slot); border: 1px solid #1e2431; container-type: inline-size; }
+.kpis.six .kpi { padding: 10px 12px; border-radius: var(--r-sm); background: var(--slot); border: 1px solid #1e2431; container-type: inline-size; }
 .kpis.six .kpi b { font-size: 16px; }
 .kpis.six .kpi em { display: block; margin-top: 4px; font-size: 11px; font-style: normal; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -46,7 +50,8 @@ table.gala tr.base td { color: var(--muted); border-bottom: 0; }
 .board-head { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
 .board-head svg { width: 16px; height: 16px; }
 .board-head b { font: 700 11px Pixel; letter-spacing: .3px; }
-.board-head span { margin-left: auto; font-size: 11.5px; color: var(--dim); }
+.board-stats { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 2px 12px; margin-left: auto; font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.board-stats span { white-space: nowrap; }
 .wgrid { display: grid; grid-template-columns: 22px repeat(7, minmax(0, 1fr)); gap: 4px; }
 .wgrid .dh { padding-bottom: 0; }
 .wgrid .dh.today { color: var(--gold); }
@@ -64,7 +69,7 @@ table.gala tr.base td { color: var(--muted); border-bottom: 0; }
 .wc.none { background: transparent; border-style: dashed; border-color: #262d3b; cursor: default; color: var(--dim); }
 .wc.thin { color: var(--muted); }
 .wc:not(.none):hover { border-color: color-mix(in srgb, var(--m) 70%, transparent); }
-.wc.on { border-color: var(--text); box-shadow: 0 0 0 1px var(--text), 0 0 16px color-mix(in srgb, var(--m) 40%, transparent); }
+.wc.on { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
 .wc .pips { position: absolute; left: 4px; bottom: 4px; display: flex; gap: 2px; }
 .wc .pips i { width: 3px; height: 3px; border-radius: 1px; background: rgba(255, 255, 255, .55); }
 .wc.hi .pips i { background: rgba(0, 0, 0, .45); }
@@ -85,7 +90,7 @@ table.gala tr.base td { color: var(--muted); border-bottom: 0; }
 .rank:hover { background: var(--slot-hi); border-color: color-mix(in srgb, var(--m) 45%, transparent); }
 .rank svg { width: 14px; height: 14px; flex: none; }
 .rank .w { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rank .v { font: 400 8px Pixel; color: var(--gold); }
+.rank .v { font: 400 8px Pixel; color: var(--gold); font-variant-numeric: tabular-nums; }
 .rank .v.lo { color: #ff6b5b; }
 .ranks .none { font-size: 12px; color: var(--dim); }
 #slot { min-height: 150px; }
@@ -113,7 +118,7 @@ table.gala tr.base td { color: var(--muted); border-bottom: 0; }
 /* ---------- sellers ---------- */
 
 .tophead { margin: 18px 2px 8px; }
-.tablewrap { overflow-x: auto; }
+.tablewrap { overflow-x: auto; scrollbar-width: thin; }
 table.sellers { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 table.sellers th { text-align: left; font: 700 8px Pixel; letter-spacing: .3px; color: var(--dim); padding: 0 8px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 table.sellers td { padding: 6px 8px; border-bottom: 1px solid #1b202b; white-space: nowrap; }
@@ -122,7 +127,8 @@ table.sellers tr:hover td { background: var(--slot); }
 table.sellers .ph { color: var(--dim); margin-left: 6px; }
 table.sellers .nm { display: inline-block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 table.sellers .slot-cell { display: inline-flex; align-items: center; gap: 6px; }
-table.sellers .slot-cell svg { width: 13px; height: 13px; }
+table.sellers .slot-cell svg { width: 13px; height: 13px; flex: none; }
+table.sellers .slot-when { color: var(--muted); margin-left: 4px; }
 .flag { margin-left: 6px; padding: 1px 5px 2px; border-radius: 4px; font: 700 7px Pixel; letter-spacing: .3px; color: var(--egg); background: color-mix(in srgb, var(--egg) 12%, transparent); vertical-align: 1px; }
 .rate { display: inline-block; width: 46px; height: 6px; margin-right: 6px; border-radius: 2px; background: #10131a; vertical-align: 1px; overflow: hidden; }
 .rate i { display: block; height: 100%; background: var(--gold); }
@@ -138,11 +144,11 @@ table.sellers .slot-cell svg { width: 13px; height: 13px; }
 @media (max-width: 640px) {
   .kpis.six { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .odds { grid-template-columns: minmax(0, 1fr); }
-  .insights .chest-head { flex-wrap: wrap; }
-  .insights .head-meta { display: block; flex-basis: 100%; order: 3; }
-  .insights .head-meta:empty { display: none; }
+  .insights .head-name { flex: none; }
+  .insights .head-meta { display: block; }
   /* Metric buttons take their own row so the key's ? stays top right. */
   .insights .chest-head:has(> .keybtn) .wins { order: 2; flex-basis: 100%; margin-left: 0; }
+  .insights .chest-head:has(> .keybtn) .wins + .keybtn { margin-left: auto; }
   .wc { height: 40px; }
 }
 
@@ -152,8 +158,8 @@ table.sellers .slot-cell svg { width: 13px; height: 13px; }
    its choices in place, with a row at the top to go back. */
 .fbar { position: relative; flex: none; }
 .ftoggle { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 26px; padding: 0; }
-/* Any filter off its default: gold ring, gold glow and a dot in the corner. */
-.ftoggle.on { background: color-mix(in srgb, var(--gold) 14%, var(--slot)); box-shadow: 0 0 10px color-mix(in srgb, var(--gold) 35%, transparent); }
+/* Any filter off its default: gold tint and a dot in the corner. */
+.ftoggle.on { background: color-mix(in srgb, var(--gold) 14%, var(--slot)); }
 .ftoggle.on::after {
   content: ''; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px;
   background: var(--gold); border: 2px solid var(--bg); border-radius: 2px;
@@ -180,14 +186,14 @@ table.sellers .slot-cell svg { width: 13px; height: 13px; }
 .fbackbtn { display: grid; place-items: center; width: 26px; padding: 0; }
 .fitem {
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 6px 10px 6px 8px;
-  background: none; border: 0; border-radius: 9px; cursor: pointer; text-align: left; color: var(--text);
+  background: none; border: 0; border-radius: var(--r-sm); cursor: pointer; text-align: left; color: var(--text);
   transition: background .12s;
 }
 .fitem:hover, .fitem:focus-visible { background: var(--slot-hi); outline: none; }
 .fitem > svg { flex: none; opacity: .55; }
 /* Each pick sits in an inventory slot. */
 .ftile {
-  flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px;
+  flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 4px;
   background: var(--bg); border: 1px solid var(--line); box-shadow: inset 0 -2px 0 rgb(0 0 0 / .35);
 }
 .ftile svg { display: block; }
@@ -195,14 +201,38 @@ table.sellers .slot-cell svg { width: 13px; height: 13px; }
 .ftext b { font: 700 8px Pixel; letter-spacing: .7px; color: var(--dim); }
 .ftext span { font: 14px/1.2 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ftext small { font-size: 12px; color: var(--muted); }
-/* A group off its default, and the picked choice, glow gold. */
+/* A group off its default, and the picked choice, highlight gold. */
 .fitem.set .ftext span, .fopt.on .ftext span { color: var(--gold); }
 .fitem.set .ftile, .fopt.on .ftile {
   border-color: color-mix(in srgb, var(--gold) 65%, transparent);
-  box-shadow: inset 0 -2px 0 rgb(0 0 0 / .35), 0 0 8px color-mix(in srgb, var(--gold) 25%, transparent);
 }
 .fopt.on > svg { opacity: 1; }
 
 @media (max-width: 640px) {
   .ftoggle { width: 40px; height: 34px; }
 }
+
+/* ---------- loading placeholders ---------- */
+
+.kpis.six .kpi.skel { min-height: 76px; display: flex; flex-direction: column; gap: 6px; }
+.kpi.skel .skel-kpi-v { width: 58%; height: 20px; }
+.kpi.skel .skel-kpi-l { width: 72%; height: 9px; }
+.kpi.skel .skel-kpi-s { width: 84%; height: 11px; }
+.skel-collect-v { width: 92px; height: 16px; }
+.skel-collect-r { width: 220px; max-width: 100%; height: 13px; }
+.skel-chart-sm { height: 138px; }
+.skel-chart-md { height: 160px; }
+.skel-chart-lg { height: 190px; }
+.skel-board-h { width: 42%; height: 14px; margin-bottom: 10px; }
+.skel-board-g { height: 212px; }
+.rank.skel { height: 30px; cursor: default; }
+.rank.skel .skel-bar { width: 100%; height: 12px; background: var(--slot-hi); }
+.skel-slot-k { width: 96px; height: 11px; }
+.skel-slot-lines { display: flex; flex-direction: column; gap: 10px; padding: 4px 0; }
+.skel-slot-lines .skel-bar { height: 12px; background: var(--slot-hi); }
+.skel-slot-lines .w60 { width: 60%; }
+.skel-slot-lines .w85 { width: 85%; }
+.skel-slot-lines .w45 { width: 45%; }
+.skel-odds-c { height: 118px; }
+.skel-tbl-row td { padding: 8px; border-bottom: 1px solid #1b202b; }
+.skel-tbl-row .skel-bar { height: 12px; width: 100%; }

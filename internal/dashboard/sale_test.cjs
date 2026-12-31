@@ -111,3 +111,144 @@ test('saleActionForm uses specific verb + object submit labels', () => {
   assert.equal(submitLabel('add'), 'ADD BUYER');
   assert.equal(submitLabel('stop'), 'STOP SELLING');
 });
+
+function makeActionFixture() {
+  class Elem {
+    constructor(tag = 'div', cls = '', text = '') {
+      this.tag = tag;
+      this.className = cls;
+      this.textContent = text;
+      this.children = [];
+      this.listeners = {};
+      this.attrs = {};
+      this._value = '';
+      this.classList = { add() {}, remove() {}, toggle() {} };
+    }
+    get value() { return this._value; }
+    set value(v) { this._value = v == null ? '' : String(v); }
+    append(...c) { this.children.push(...c); }
+    replaceChildren(...c) { this.children = c; }
+    setAttribute(k, v) { this.attrs[k] = v; }
+    addEventListener(name, fn) { this.listeners[name] = fn; }
+    querySelectorAll() { return []; }
+  }
+  const sheet = new Elem('div', 'sheet');
+  const modal = { hidden: true };
+  const toasts = [];
+  const sent = [];
+  const ctx = vm.createContext({
+    setInterval() {},
+    sheet,
+    modal,
+    hideTip() {},
+    closeModal() { modal.hidden = true; },
+    toast: (m) => { toasts.push(m); },
+    send: async (_m, _u, body) => { sent.push(body); return {}; },
+    load: async () => {},
+    el: (tag, cls, text) => new Elem(tag, cls || '', text ?? ''),
+    Option: function Option(text, value) { this.text = text; this.value = value; },
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'static/sale.js'), 'utf8') + '\nthis.saleActionForm = saleActionForm;', ctx);
+  return { saleActionForm: ctx.saleActionForm, sheet, toasts, sent };
+}
+
+test('saleActionForm drops the generic toast for mute, unmute and add, but keeps stop and sold', async () => {
+  const v = { id: 7, meal: 'lunch', base_meal: 'lunch', state: 'active', buyers: [{ key: 'b1', name: 'Aarav', agreed: 60 }] };
+  const b = v.buyers[0];
+
+  for (const action of ['mute', 'unmute', 'add']) {
+    const f = makeActionFixture();
+    f.saleActionForm(v, action, action === 'add' ? null : b);
+    const form = f.sheet.children.find((c) => c.tag === 'form');
+    if (action === 'add') {
+      const inp = form.children.flatMap((c) => c.children).find((c) => c.name === 'buyer');
+      inp.value = '+910000000001';
+    }
+    await form.listeners.submit({ preventDefault() {} });
+    assert.deepEqual(f.toasts, [], `${action} should not toast`);
+  }
+
+  {
+    const f = makeActionFixture();
+    f.saleActionForm(v, 'stop');
+    const form = f.sheet.children.find((c) => c.tag === 'form');
+    await form.listeners.submit({ preventDefault() {} });
+    assert.deepEqual(f.toasts, ['Stopped. The offer posts are being deleted.']);
+  }
+
+  {
+    const f = makeActionFixture();
+    f.saleActionForm(v, 'sold', b);
+    const form = f.sheet.children.find((c) => c.tag === 'form');
+    await form.listeners.submit({ preventDefault() {} });
+    assert.deepEqual(f.toasts, ['Sold. The QR is on its way.']);
+  }
+});
+
+// ---------- saleActionForm button order and emphasis ----------
+
+test('saleActionForm places CANCEL on the left and primary/destructive submit on the right', () => {
+  const mk = (tag, cls = '', text = '') => {
+    const classes = new Set(cls.split(/\s+/).filter(Boolean));
+    return {
+      tag,
+      textContent: text ?? '',
+      children: [],
+      attrs: {},
+      classList: {
+        add(...xs) { for (const x of xs) classes.add(x); },
+        contains(x) { return classes.has(x); },
+      },
+      append(...c) { this.children.push(...c); },
+      replaceChildren(...c) { this.children = [...c]; },
+      querySelectorAll() { return []; },
+      setAttribute(k, v) { this.attrs[k] = v; },
+      addEventListener() {},
+    };
+  };
+  const sheet = mk('div', 'sheet');
+  const modal = { hidden: true };
+  const formCtx = vm.createContext({
+    setInterval() {},
+    el: mk,
+    hideTip() {},
+    closeModal() {},
+    sheet,
+    modal,
+    Option: function Option(text, value) { return { text, value }; },
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'static/sale.js'), 'utf8') + '\nthis.saleActionForm = saleActionForm;', formCtx);
+
+  const v = { id: 1, meal: 'dinner', base_meal: 'dinner', state: 'active', buyers: [buyer('b1', 'offered', 10, { name: 'Asha', agreed: 55 })] };
+
+  formCtx.saleActionForm(v, 'sold', v.buyers[0]);
+  const soldForm = sheet.children.find((c) => c.tag === 'form');
+  const soldActs = soldForm.children.find((c) => c.classList.contains('sb-acts')).children;
+  assert.equal(soldActs.length, 2);
+  assert.deepEqual(texts(soldActs[0]), ['CANCEL']);
+  assert.equal(soldActs[0].type, 'button');
+  assert.ok(!soldActs[0].classList.contains('primary'));
+  assert.deepEqual(texts(soldActs[1]), ['✓', 'MARK SOLD + SEND QR']);
+  assert.equal(soldActs[1].type, 'submit');
+  assert.ok(soldActs[1].classList.contains('primary'));
+
+  formCtx.saleActionForm(v, 'stop');
+  const stopForm = sheet.children.find((c) => c.tag === 'form');
+  const stopActs = stopForm.children.find((c) => c.classList.contains('sb-acts')).children;
+  assert.equal(stopActs.length, 2);
+  assert.deepEqual(texts(stopActs[0]), ['CANCEL']);
+  assert.equal(stopActs[0].type, 'button');
+  assert.deepEqual(texts(stopActs[1]), ['✕', 'STOP SELLING']);
+  assert.equal(stopActs[1].type, 'submit');
+  assert.ok(stopActs[1].classList.contains('red'));
+  assert.ok(!stopActs[1].classList.contains('primary'));
+
+  for (const act of ['add', 'mute', 'unmute']) {
+    formCtx.saleActionForm(v, act, act === 'add' ? null : v.buyers[0]);
+    const f = sheet.children.find((c) => c.tag === 'form');
+    const btns = f.children.find((c) => c.classList.contains('sb-acts')).children;
+    assert.deepEqual(texts(btns[0]), ['CANCEL']);
+    assert.equal(btns[1].type, 'submit');
+    assert.ok(btns[1].classList.contains('primary'), `${act} submit button should be primary`);
+  }
+});
