@@ -75,6 +75,79 @@ test('a payment with no readable amount stays plain text', () => {
   assert.equal(payCtx.payCard({ text: 'Amount unavailable.\nNote: lunch', at: 1 }), null);
 });
 
+function makeActionFixture() {
+  class Elem {
+    constructor(tag = 'div', cls = '', text = '') {
+      this.tag = tag;
+      this.className = cls;
+      this.textContent = text;
+      this.children = [];
+      this.listeners = {};
+      this.attrs = {};
+      this._value = '';
+      this.classList = { add() {}, remove() {}, toggle() {} };
+    }
+    get value() { return this._value; }
+    set value(v) { this._value = v == null ? '' : String(v); }
+    append(...c) { this.children.push(...c); }
+    replaceChildren(...c) { this.children = c; }
+    setAttribute(k, v) { this.attrs[k] = v; }
+    addEventListener(name, fn) { this.listeners[name] = fn; }
+    querySelectorAll() { return []; }
+  }
+  const sheet = new Elem('div', 'sheet');
+  const modal = { hidden: true };
+  const toasts = [];
+  const sent = [];
+  const ctx = vm.createContext({
+    setInterval() {},
+    sheet,
+    modal,
+    hideTip() {},
+    closeModal() { modal.hidden = true; },
+    toast: (m) => { toasts.push(m); },
+    send: async (_m, _u, body) => { sent.push(body); return {}; },
+    load: async () => {},
+    el: (tag, cls, text) => new Elem(tag, cls || '', text ?? ''),
+    Option: function Option(text, value) { this.text = text; this.value = value; },
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'static/sale.js'), 'utf8') + '\nthis.saleActionForm = saleActionForm;', ctx);
+  return { saleActionForm: ctx.saleActionForm, sheet, toasts, sent };
+}
+
+test('saleActionForm drops the generic toast for mute, unmute and add, but keeps stop and sold', async () => {
+  const v = { id: 7, meal: 'lunch', base_meal: 'lunch', state: 'active', buyers: [{ key: 'b1', name: 'Aarav', agreed: 60 }] };
+  const b = v.buyers[0];
+
+  for (const action of ['mute', 'unmute', 'add']) {
+    const f = makeActionFixture();
+    f.saleActionForm(v, action, action === 'add' ? null : b);
+    const form = f.sheet.children.find((c) => c.tag === 'form');
+    if (action === 'add') {
+      const inp = form.children.flatMap((c) => c.children).find((c) => c.name === 'buyer');
+      inp.value = '+910000000001';
+    }
+    await form.listeners.submit({ preventDefault() {} });
+    assert.deepEqual(f.toasts, [], `${action} should not toast`);
+  }
+
+  {
+    const f = makeActionFixture();
+    f.saleActionForm(v, 'stop');
+    const form = f.sheet.children.find((c) => c.tag === 'form');
+    await form.listeners.submit({ preventDefault() {} });
+    assert.deepEqual(f.toasts, ['Stopped. The offer posts are being deleted.']);
+  }
+
+  {
+    const f = makeActionFixture();
+    f.saleActionForm(v, 'sold', b);
+    const form = f.sheet.children.find((c) => c.tag === 'form');
+    await form.listeners.submit({ preventDefault() {} });
+    assert.deepEqual(f.toasts, ['Sold. The QR is on its way.']);
+  }
+});
+
 // ---------- saleActionForm button order and emphasis ----------
 
 test('saleActionForm places CANCEL on the left and primary/destructive submit on the right', () => {

@@ -163,7 +163,8 @@ function sellSheet(ctx) {
         let res;
         for (const b of Array.isArray(body) ? body : [body]) res = await send('POST', 'api/sell-action', b);
         closeModal();
-        toast(typeof done === 'function' ? done(res) : done);
+        const msg = typeof done === 'function' ? done(res) : done;
+        if (msg) toast(msg);
         load();
       } catch (err) {
         error.textContent = err.message;
@@ -417,7 +418,7 @@ function sellSheet(ctx) {
     const { error, acts, btn, run } = sellParts();
     if (t) {
       acts.append(btn('BACK', '', () => openSell(date, c)),
-        btn('SAVE PRICES', 'gold', () => { const [min, max] = slider.get(); run({ action: 'prices', id: t.id, min, max }, 'Prices updated'); }));
+        btn('SAVE PRICES', 'gold', () => { const [min, max] = slider.get(); run({ action: 'prices', id: t.id, min, max }, ''); }));
     } else if (c.schedule) {
       // Edit the waiting schedule in place, keeping its saved posting time.
       // Unscheduling it would also keep the meal out of recurring rules.

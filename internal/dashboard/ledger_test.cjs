@@ -152,6 +152,31 @@ test('a pick that all saves clears and says how many', async () => {
   assert.deepEqual(p.toasts, ['Scheduled 2 meals.']);
 });
 
+test('scheduling or unscheduling one meal leaves no redundant note or toast', async () => {
+  const p = ledger(async (_m, _u, body) => (body.action === 'plan' ? { at: body.at } : {}));
+  p.run("calPicked = ['2026-11-17|lunch']; calForm = null; renderCalendar()");
+  await p.run('calSave(calPicks())');
+  assert.equal(p.run('calNote'), null);
+  assert.deepEqual(p.toasts, []);
+
+  const c = p.run('D.upcoming[1].cells[0]');
+  c.state = 'scheduled';
+  c.schedule = { id: 12, revision: 1, state: 'waiting', min: 40, max: 80, at: c.start - 900, autopilot: false };
+  p.run("calPicked = ['2026-11-17|lunch']; calForm = null; renderCalendar()");
+  const unsched = all(p.ctx.$('calActs')).find((e) => e.tag === 'button' && e.textContent === 'UNSCHEDULE');
+  assert.ok(unsched);
+  unsched.onclick();
+  assert.equal(unsched.textContent, 'SURE? CLICK AGAIN');
+  await unsched.onclick();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(p.run('calNote'), null);
+  assert.deepEqual(p.toasts, []);
+
+  // calRun drops the generic Done fallback when fn returns no text.
+  await p.run('calRun(async () => ({}))');
+  assert.equal(p.run('calNote'), null);
+});
+
 test('meals already set to the form are skipped', async () => {
   const bodies = [];
   const p = ledger(async (_m, _u, body) => { bodies.push(body); return { at: body.at }; });
@@ -246,6 +271,7 @@ test('selling extras sends sell-extras with the count, prices and the meal\'s po
   assert.equal(url, 'api/sell-action');
   assert.deepEqual(body, { action: 'sell-extras', date: '2026-11-17', meal: 'lunch', extra: 'Egg', count: 1, min: 40, max: 80, autopilot: true, ignore_unregistered: true, at: c.start - 900 });
   assert.match(p.run('calXNote.text'), /Scheduled 1 egg/);
+  assert.deepEqual(p.toasts, [], 'no duplicate toast beside the panel note');
   assert.equal(p.run("calXForms.get('2026-11-17|lunch|Egg').count"), 2, 'the form starts over at every egg still free');
   // NOW posts straight away instead.
   const now = p.run('calXBody("2026-11-17", D.upcoming[1].cells[0], D.upcoming[1].cells[0].extras[0], { count: 5, min: 10, max: 15 }, true)');
