@@ -46,6 +46,7 @@
 
 .pop {
   position: fixed; inset: auto; margin: 0; width: 320px; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); overflow: auto;
+  scrollbar-width: thin; scrollbar-gutter: stable; scrollbar-color: var(--calm-dim) transparent;
   padding: 14px; border-radius: 14px; color: var(--calm-text);
   background: var(--calm-2); border: 1px solid color-mix(in srgb, var(--calm-accent) 30%, var(--calm-line));
   box-shadow: 0 18px 50px rgba(0, 0, 0, .55);
