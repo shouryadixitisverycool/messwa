@@ -23,7 +23,7 @@
 .saved-v small { font-size: 8px; color: var(--muted); text-shadow: none; margin-left: 4px; }
 .xp-bar { position: relative; height: 12px; border-radius: 2px; background: #0c0f08; border: 1px solid #000; box-shadow: 0 0 0 1px #2a3320; overflow: hidden; }
 .xp-bar i { position: absolute; top: 0; bottom: 0; left: 0; width: 0; }
-.xp-bar .earned { background: linear-gradient(180deg, #c8ff7a 0, #80ff20 30%, #46a800 100%); }
+.xp-bar .earned { background: #6ad41a; }
 .xp-bar .could {
   background: repeating-linear-gradient(135deg, rgba(255, 197, 61, .55) 0 3px, rgba(255, 197, 61, .12) 3px 6px);
   box-shadow: inset 0 0 0 1px rgba(255, 197, 61, .5);
@@ -67,12 +67,9 @@
 /* A tooltip that stays put: the inspectors beside the ledger and regulars. */
 .panel {
   padding: 9px 12px 10px;
-  border: 2px solid transparent;
+  border: 1px solid var(--line);
   border-radius: 7px;
-  background:
-    linear-gradient(rgba(16, 0, 16, .95), rgba(16, 0, 16, .95)) padding-box,
-    linear-gradient(180deg, #5a1cff, #2a0a80) border-box;
-  box-shadow: 0 0 0 1px #0d000d, 0 18px 40px rgba(0, 0, 0, .45);
+  background: var(--slot);
   font-size: 13px;
   line-height: 1.5;
   min-height: 64px;
@@ -96,7 +93,7 @@
 
 .heads { display: grid; grid-template-columns: repeat(auto-fill, var(--s)); gap: var(--gap); }
 .heads .slot > svg { position: absolute; left: 50%; top: 46%; width: 44%; height: 44%; transform: translate(-50%, -50%); filter: drop-shadow(2px 2px 0 rgba(0, 0, 0, .45)); }
-.heads .pip { position: absolute; left: 6px; top: 6px; width: 6px; height: 6px; border-radius: 1px; background: var(--m); box-shadow: 0 0 6px var(--m); }
+.heads .pip { position: absolute; left: 6px; top: 6px; width: 6px; height: 6px; border-radius: 1px; background: var(--m); }
 .heads .slot.tiered { border-color: color-mix(in srgb, var(--m) 45%, transparent); }
 .rbody { display: flex; gap: 16px; margin-top: 14px; align-items: flex-start; }
 .rbody .panel { flex: 1; min-width: 0; }
@@ -144,7 +141,7 @@
 
 /* ---------- selling from the ledger ---------- */
 
-.sw.l { border-color: color-mix(in srgb, var(--gold) 70%, transparent); box-shadow: 0 0 6px rgba(255, 197, 61, .35); }
+.sw.l { border-color: color-mix(in srgb, var(--gold) 70%, transparent); }
 .cell.sellable { cursor: pointer; }
 .cell.is-open.sellable { border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
 .cell.is-open.sellable:hover, .cell.is-open.sellable:focus-visible { border-style: solid; }
@@ -234,10 +231,10 @@ button.friend { cursor: pointer; }
 }
 .cell.kept .stamp { color: var(--muted); }
 .cell.kept .ghost { opacity: .18; }
-.cell.issue { border: 1px solid #ff6b5b; box-shadow: 0 0 8px rgba(255, 107, 91, .35); }
+.cell.issue { border: 1px solid #ff6b5b; }
 .cell.retry { animation: ring 2.4s ease-out infinite; }
 .sw.p { border: 2px solid var(--gold); background: color-mix(in srgb, var(--gold) 12%, var(--slot)); }
-.sw.x { border-color: #ff6b5b; box-shadow: 0 0 6px rgba(255, 107, 91, .45); }
+.sw.x { border-color: #ff6b5b; }
 
 .side-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
 .cal-multi {
@@ -252,13 +249,13 @@ button.friend { cursor: pointer; }
 .cal-multi:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 /* The panel, with a meal or a pick open in it. */
-.panel.calm { background: linear-gradient(rgba(16, 0, 16, .95), rgba(16, 0, 16, .95)) padding-box, linear-gradient(180deg, #3a1a90, #1c0a55) border-box; }
+.panel.calm { background: var(--panel); border-color: var(--line); }
 .cal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .cal-head > div { min-width: 0; }
 .cal-x { flex: none; display: grid; place-items: center; margin: -2px -4px 0 0; padding: 0; color: var(--text); }
 .cal-x svg { width: 10px; height: 10px; }
 .cal-sum { margin-top: 6px; font-size: 12.5px; }
-.cal-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; max-height: 96px; overflow: auto; }
+.cal-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; max-height: 96px; overflow: auto; scrollbar-width: thin; }
 .cal-chip {
   display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px 3px 5px; border-radius: 6px; cursor: pointer;
   background: var(--slot); border: 1px solid var(--line); color: var(--text); font: 500 11.5px var(--sans);
@@ -275,11 +272,13 @@ button.friend { cursor: pointer; }
 
 .plan-fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
 .plan-fieldset:disabled { opacity: .5; }
+.plan-fieldset:disabled .sell-sw:disabled { opacity: 1; }
 /* Side by side only when each box has room for the rupee sign and four digits. */
 .cal-form .pr-vals { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin: 14px 0 10px; }
 .cal-form .sell-note { margin-top: 8px; font-size: 12px; }
 .cal-form .sell-axis { font-size: 10.5px; }
-.cal-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 10px; margin-top: 14px; align-items: start; }
+.cal-form .cal-time { margin-top: 14px; }
+.cal-form .sell-switches { margin-top: 14px; }
 
 /* Posting time: the price boxes' −/+ box around a clock time. */
 .cal-time .pr-in { cursor: default; }
@@ -291,28 +290,6 @@ button.friend { cursor: pointer; }
 .cal-time-v small { font: 700 7px Pixel; letter-spacing: .3px; color: var(--muted); text-shadow: none; }
 .cal-time .pr-in button:disabled { opacity: .35; cursor: default; background: var(--slot); color: var(--text); }
 .cal-time .sell-note { margin: 2px 2px 0; font-size: 11.5px; }
-
-/* Autopilot: a switch the height of the −/+ boxes, blue when on like the sell sheet's. */
-.cal-switch {
-  position: relative; display: flex; align-items: center; gap: 8px; width: 100%; height: 42px; padding: 0 12px; border-radius: 10px; cursor: pointer;
-  background: #0c0f14; border: 1px solid var(--line); color: var(--dim); font: 700 11px Pixel; letter-spacing: .4px; text-align: left;
-}
-.cal-switch b { font: 700 14px/1 Pixel; }
-.cal-knob {
-  position: absolute; right: 10px; top: 50%; width: 30px; height: 16px; margin-top: -8px; border-radius: 5px;
-  background: var(--slot); border: 1px solid var(--line); transition: background .12s, border-color .12s;
-}
-.cal-knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 3px; background: var(--dim); transition: transform .12s, background .12s; }
-.cal-switch:hover { border-color: #3a4357; }
-.cal-switch:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.cal-switch.on { color: #5aa9ff; border-color: color-mix(in srgb, #5aa9ff 70%, transparent); background: color-mix(in srgb, #5aa9ff 10%, #0c0f14); }
-.cal-switch.on .cal-knob { background: color-mix(in srgb, #5aa9ff 30%, var(--slot)); border-color: #5aa9ff; }
-.cal-switch.on .cal-knob::after { transform: translateX(14px); background: #5aa9ff; }
-.cal-switch.gold.on { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 70%, transparent); background: color-mix(in srgb, var(--gold) 10%, #0c0f14); }
-.cal-switch.gold.on .cal-knob { background: color-mix(in srgb, var(--gold) 30%, var(--slot)); border-color: var(--gold); }
-.cal-switch.gold.on .cal-knob::after { background: var(--gold); }
-.cal-auto .sell-note, .cal-ignore .sell-note { margin: 2px 2px 0; font-size: 11.5px; }
-.cal-ignore { margin-top: 12px; }
 
 .cal-acts { justify-content: flex-start; margin-top: 14px; }
 .cal-acts .sell-btn { padding: 9px 11px; font-size: 8px; }
@@ -515,11 +492,11 @@ button.cal-xslot:focus-visible { outline: 2px solid var(--gold); outline-offset:
 }
 .rw-sl input[type=range]::-webkit-slider-thumb {
   -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
-  background: var(--gold); box-shadow: 0 0 0 4px rgba(255, 197, 61, .18); cursor: pointer;
+  background: var(--gold); cursor: pointer;
 }
 .rw-sl input[type=range]::-moz-range-thumb {
   width: 16px; height: 16px; border: 0; border-radius: 50%;
-  background: var(--gold); box-shadow: 0 0 0 4px rgba(255, 197, 61, .18); cursor: pointer;
+  background: var(--gold); cursor: pointer;
 }
 .rw-sl input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(255, 197, 61, .45); }
 .rw-sl input[type=range]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px rgba(255, 197, 61, .45); }
@@ -531,7 +508,7 @@ button.cal-xslot:focus-visible { outline: 2px solid var(--gold); outline-offset:
 .rule-switches .rsw + .rsw { border-top: 1px solid var(--line); }
 .rsw-t { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .rsw-t b { font-size: 13px; font-weight: 600; }
-.rsw-t small { color: var(--dim); font-size: 11.5px; }
+.rsw-t small { color: var(--muted); font-size: 11.5px; }
 .rsw i { position: relative; flex: none; width: 38px; height: 22px; border-radius: 11px; background: #0c0f14; box-shadow: inset 0 0 0 1px var(--line); transition: background .15s; }
 .rsw i::after {
   content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--dim);
