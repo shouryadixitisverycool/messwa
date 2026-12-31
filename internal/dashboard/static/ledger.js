@@ -31,6 +31,67 @@ const calKey = (date, c) => `${date}|${c.meal}`;
 const calStep = 5;       // posting time moves in 5-minute steps
 const mondayOf = (date) => addDays(date, -((dayOf(date).getUTCDay() + 6) % 7));
 
+// The chips under the grid double as its key. Tapping one fades every meal
+// in another state; tapping it again shows them all.
+const CAL_FILTERS = [
+  ['sold', 'Sold', ['sold', 'sending'], true],
+  ['selling', 'Selling', ['selling', 'armed', 'handoff'], true],
+  ['scheduled', 'Scheduled', ['scheduled'], true],
+  ['open', 'Open', ['open'], false],
+  ['ate', 'Ate', ['ate'], false],
+  ['wasted', 'Wasted', ['wasted'], false],
+];
+let calFilter = '';
+const calFilterHas = (f, c) => (CAL_FILTERS.find((x) => x[0] === f)?.[2] || []).includes(c.state);
+let calUrlDirty = false;
+let calInNav = false;
+
+function calValidDate(v) {
+  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = dayOf(v);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+function calParseUrl(search) {
+  if (typeof URLSearchParams !== 'function') return { week: '', filter: '', dirty: false };
+  const p = new URLSearchParams(search || '');
+  const rawWeek = p.get('week');
+  const rawFilter = p.get('filter');
+  let week = '', filter = '';
+  if (rawWeek != null && calValidDate(rawWeek)) week = mondayOf(rawWeek);
+  if (rawFilter != null && CAL_FILTERS.some((x) => x[0] === rawFilter)) filter = rawFilter;
+  return { week, filter, dirty: rawWeek != null || rawFilter != null };
+}
+function syncCalUrl(replace) {
+  if (typeof location === 'undefined' || typeof history === 'undefined' || typeof URLSearchParams !== 'function') return;
+  const cur = location.search || '';
+  const p = new URLSearchParams(cur);
+  const defWeek = D ? mondayOf(D.today) : '';
+  if (calWeek && calWeek !== defWeek) p.set('week', calWeek); else p.delete('week');
+  if (calFilter) p.set('filter', calFilter); else p.delete('filter');
+  const qs = p.toString();
+  const next = qs ? '?' + qs : '';
+  if (next === cur) return;
+  const url = (location.pathname || '') + next + (location.hash || '');
+  if (replace) history.replaceState?.(null, '', url);
+  else history.pushState?.(null, '', url);
+}
+function calNav(fn, replace) {
+  calInNav = true;
+  try {
+    fn();
+    renderCalendar();
+  } finally {
+    calInNav = false;
+  }
+  syncCalUrl(!!replace);
+}
+if (typeof location !== 'undefined') {
+  const init = calParseUrl(location.search);
+  calWeek = init.week;
+  calFilter = init.filter;
+  calUrlDirty = init.dirty;
+}
+
 // calCells maps every date with data to its cells. Days before today come
 // from the ledger, days after it from the planner's four weeks. Today
 // comes from the ledger, whose cells say which meal is up next.
@@ -125,7 +186,17 @@ function calValid(f) {
 function renderCalendar() {
   const first = calFirst(), last = calLast();
   if (!calWeek) calWeek = mondayOf(D.today);
+  const beforeWeek = calWeek;
   calWeek = calWeek < first ? first : calWeek > last ? last : calWeek;
+  let normalized = calWeek !== beforeWeek;
+  if (calFilter && !D.owner && CAL_FILTERS.find((x) => x[0] === calFilter)?.[3]) {
+    calFilter = '';
+    normalized = true;
+  }
+  if (!calInNav && (normalized || calUrlDirty)) {
+    calUrlDirty = false;
+    syncCalUrl(true);
+  }
   const cells = calCells();
   // Picks that ended or stopped being plannable drop out; one meal open in
   // the panel stays whatever it is.
@@ -135,6 +206,9 @@ function renderCalendar() {
   const dates = weekDates();
 
   const g = $('lgrid');
+  g.classList.remove('is-loading');
+  $('insp').classList.remove('is-loading');
+  $('lfilter').classList.remove('is-loading');
   g.replaceChildren(el('div'));
   for (const date of dates) {
     const day = cells.get(date);
@@ -235,19 +309,6 @@ function renderCalMeta(dates, cells) {
 
 // ---------- filters ----------
 
-// The chips under the grid double as its key. Tapping one fades every meal
-// in another state; tapping it again shows them all.
-const CAL_FILTERS = [
-  ['sold', 'Sold', ['sold', 'sending'], true],
-  ['selling', 'Selling', ['selling', 'armed', 'handoff'], true],
-  ['scheduled', 'Scheduled', ['scheduled'], true],
-  ['open', 'Open', ['open'], false],
-  ['ate', 'Ate', ['ate'], false],
-  ['wasted', 'Wasted', ['wasted'], false],
-];
-let calFilter = '';
-const calFilterHas = (f, c) => (CAL_FILTERS.find((x) => x[0] === f)?.[2] || []).includes(c.state);
-
 function renderCalFilter() {
   const box = $('lfilter');
   // Tapping a chip redraws the row; keep focus on the chip.
@@ -261,7 +322,7 @@ function renderCalFilter() {
     b.dataset.f = id;
     b.setAttribute('aria-pressed', String(calFilter === id));
     b.append(el('i'), label);
-    b.addEventListener('click', () => { calFilter = calFilter === id ? '' : id; renderCalendar(); });
+    b.addEventListener('click', () => calNav(() => { calFilter = calFilter === id ? '' : id; }));
     box.append(b);
     if (focused === id) b.focus();
   }
@@ -759,7 +820,7 @@ function calXMealNote(c) {
   if (!xs.length) return null;
   const names = xs.map((x) => (x.name.includes(' ') ? x.name : calXPlural(x.name))).join(' and ');
   const p = el('p', 'sell-note cal-xmeal');
-  p.append(svgEl(extraIcon()), `Sell ${names} on their own under Extras. Mess and extras share your account QR — tell buyers what they're scanning for.`);
+  p.append(svgEl(extraIcon()), `Sell ${names} on their own under Extras. Mess and extras share your account QR, so tell buyers what they're scanning for.`);
   return p;
 }
 
@@ -978,12 +1039,57 @@ function calExtrasSec(date, c) {
 
 // calGoto shows the week with date and opens that meal in the panel.
 function calGoto(date, meal) {
-  calWeek = mondayOf(date);
-  calPicked = [`${date}|${meal}`];
-  calNote = null;
-  calXNote = null;
-  renderCalendar();
+  calNav(() => {
+    calWeek = mondayOf(date);
+    calPicked = [`${date}|${meal}`];
+    calNote = null;
+    calXNote = null;
+  }, true);
   $('insp').scrollIntoView({ block: 'center' });
+}
+
+function renderCalendarLoading() {
+  const mk = (tag, cls) => {
+    const n = el(tag, cls);
+    n.setAttribute('aria-hidden', 'true');
+    return n;
+  };
+  $('ledMeta').replaceChildren(mk('span', 'skel skel-bar skel-week-meta'));
+  const g = $('lgrid');
+  g.classList.add('is-loading');
+  const nodes = [el('div')];
+  for (let d = 0; d < 7; d++) {
+    const h = mk('div', 'dh skel-dh');
+    h.append(mk('span', 'skel skel-bar skel-dh-d'), mk('span', 'skel skel-bar skel-dh-v'));
+    nodes.push(h);
+  }
+  for (let m = 0; m < 4; m++) {
+    const mh = mk('div', 'mh');
+    mh.append(mk('span', 'skel skel-mh'));
+    nodes.push(mh);
+    for (let d = 0; d < 7; d++) nodes.push(mk('div', 'slot skel'));
+  }
+  g.replaceChildren(...nodes);
+
+  const insp = $('insp');
+  insp.classList.add('is-loading');
+  const lines = mk('div', 'skel-insp');
+  lines.append(mk('span', 'skel skel-bar w55'), mk('span', 'skel skel-bar w80'), mk('span', 'skel skel-bar w65'));
+  insp.replaceChildren(lines);
+
+  const flt = $('lfilter');
+  flt.classList.add('is-loading');
+  flt.replaceChildren(...Array.from({ length: 5 }, () => mk('span', 'lf skel skel-pill')));
+}
+
+function clearCalendarLoading() {
+  $('ledMeta').replaceChildren();
+  $('lgrid').classList.remove('is-loading');
+  $('lgrid').replaceChildren();
+  $('insp').classList.remove('is-loading');
+  $('insp').replaceChildren();
+  $('lfilter').classList.remove('is-loading');
+  $('lfilter').replaceChildren();
 }
 
 // ---------- events ----------
@@ -1008,9 +1114,19 @@ $('calMulti').addEventListener('click', () => {
   if (!calMulti && calPicked.length > 1) calPicked = [];
   renderCalendar();
 });
-$('pgPrev').addEventListener('click', () => { if (!D) return; calWeek = addDays(calWeek, -7); renderCalendar(); });
-$('pgNext').addEventListener('click', () => { if (!D) return; calWeek = addDays(calWeek, 7); renderCalendar(); });
-$('pgToday').addEventListener('click', () => { if (!D) return; calWeek = mondayOf(D.today); renderCalendar(); });
+$('pgPrev').addEventListener('click', () => { if (!D) return; calNav(() => { calWeek = addDays(calWeek, -7); }); });
+$('pgNext').addEventListener('click', () => { if (!D) return; calNav(() => { calWeek = addDays(calWeek, 7); }); });
+$('pgToday').addEventListener('click', () => { if (!D) return; calNav(() => { calWeek = mondayOf(D.today); }); });
+if (typeof addEventListener === 'function') {
+  addEventListener('popstate', () => {
+    const st = calParseUrl(typeof location !== 'undefined' ? location.search : '');
+    calWeek = st.week;
+    calFilter = st.filter;
+    calUrlDirty = st.dirty;
+    if (D) renderCalendar();
+  });
+}
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && calPicked.length && $('modal').hidden && !e.target.closest('.modal')) calClear();
 });
+if ((typeof D === 'undefined' || !D) && (typeof failed === 'undefined' || !failed)) renderCalendarLoading();

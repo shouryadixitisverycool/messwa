@@ -82,6 +82,13 @@ async function load() {
     openFromHash();
   } catch (e) {
     failed = true;
+    if (!D) {
+      if (typeof clearMoneyLoading === 'function') clearMoneyLoading();
+      if (typeof clearCalendarLoading === 'function') clearCalendarLoading();
+      const n = $('notice');
+      n.hidden = false;
+      n.replaceChildren(el('b', '', "Couldn't load sales. "), String(e.message || 'Check your connection and try again.'));
+    }
   }
   tickLive();
 }

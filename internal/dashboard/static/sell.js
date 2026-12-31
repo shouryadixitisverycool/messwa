@@ -117,7 +117,12 @@ function sellSheet(ctx) {
     h.id = 'sellTitle';
     h.style.setProperty('color', messColor(c.mess));
     const live = now() >= c.start;
-    head.append(h, el('div', 'sub', `${fmtDay(date)}, ${hm(c.start)}-${hm(c.end)} · ${live ? `ends in ${dur(c.end - now())}` : `starts in ${dur(c.start - now())}`}`));
+    const sub = el('div', 'sub sell-sub');
+    sub.append(
+      el('span', '', `${fmtDay(date)}, ${hm(c.start)}-${hm(c.end)}`),
+      el('span', 'sell-rel', live ? `ends in ${dur(c.end - now())}` : `starts in ${dur(c.start - now())}`),
+    );
+    head.append(h, sub);
     sheet.setAttribute('aria-labelledby', 'sellTitle');
     sheet.replaceChildren(head);
     if (sold) saleView(date, c);
@@ -189,10 +194,11 @@ function sellSheet(ctx) {
     const tools = el('div', 'sell-tools');
     const tool = (glyph, label, hint, cls, fn) => {
       const x = btn('', 'sell-tool ' + cls, fn);
-      x.append(el('b', '', glyph), el('span', '', label), el('small', '', hint));
+      x.append(el('b', '', glyph), el('span', '', label));
+      if (hint) x.append(el('small', '', hint));
       return x;
     };
-    const sold = tool('✓', 'SOLD + SEND QR', 'Sends them the QR', 'grn', () => openSell(date, c, 'sold'));
+    const sold = tool('✓', 'SOLD + SEND QR', '', 'grn', () => openSell(date, c, 'sold'));
     sold.dataset.focus = '1';
     const stop = tool('✕', 'STOP SELLING', 'Deletes the offer posts', 'red', () => {
       if (stop.dataset.sure) return run({ action: 'cancel', id: t.id }, 'Stopped. The offer posts are being deleted.');
