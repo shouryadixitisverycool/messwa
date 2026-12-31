@@ -188,14 +188,22 @@ async function load() {
   try {
     const r = await fetch('api/usage', { cache: 'no-store' });
     if (r.status === 401) return toLogin();
-    if (!r.ok) throw new Error((await r.text()).trim() || r.status);
-    D = await r.json();
+    if (!r.ok) {
+      const text = (await r.text().catch(() => '')).trim();
+      let msg = '';
+      if (text) {
+        try { msg = JSON.parse(text)?.error || ''; } catch { if (!/^</.test(text)) msg = text; }
+      }
+      throw new Error(msg || httpError(r.status, "Couldn't load usage."));
+    }
+    D = await parseJSON(r, "Couldn't load usage.");
     $('notice').hidden = true;
   } catch (e) {
     if (!D) {
       clearLoading();
+      const msg = plainError(e, "Couldn't load usage.").message;
       $('notice').hidden = false;
-      $('notice').textContent = `Couldn't load usage: ${e.message}`;
+      $('notice').textContent = msg.startsWith("Couldn't load usage") ? msg : `Couldn't load usage. ${msg}`;
       return;
     }
   }

@@ -187,8 +187,16 @@ async function load() {
     const r = await fetch(`api/insights?${q}`, { cache: 'no-cache' });
     if (seq !== loadSeq) return;
     if (r.status === 401) return toLogin();
-    if (!r.ok) throw new Error(await r.text());
-    const d = await r.json();
+    if (!r.ok) {
+      const text = (await r.text().catch(() => '')).trim();
+      if (seq !== loadSeq) return;
+      let msg = '';
+      if (text) {
+        try { msg = JSON.parse(text)?.error || ''; } catch { if (!/^</.test(text)) msg = text; }
+      }
+      throw new Error(msg || httpError(r.status, "Couldn't load insights."));
+    }
+    const d = await parseJSON(r, "Couldn't load insights.");
     if (seq !== loadSeq) return;
     D = d;
     parse();
@@ -213,8 +221,9 @@ async function load() {
     failed = true;
     if (!D) {
       clearLoading();
+      const msg = plainError(e, "Couldn't load insights.").message;
       $('notice').hidden = false;
-      $('notice').textContent = `Couldn't load insights: ${e.message}`;
+      $('notice').textContent = msg.startsWith("Couldn't load insights") ? msg : `Couldn't load insights. ${msg}`;
       return;
     }
   }
@@ -1055,7 +1064,7 @@ async function markGala(date, gala) {
     await load();
   } catch (e) {
     $('galaErr').hidden = false;
-    $('galaErr').textContent = `Couldn't save: ${e.message}`;
+    $('galaErr').textContent = `Couldn't save. ${plainError(e).message}`;
   }
 }
 

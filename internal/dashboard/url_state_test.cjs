@@ -534,6 +534,9 @@ function makeInsightsFixture({ url = '/insights.html', storage = {}, fetchImpl }
     keyPop: () => new FakeElement('div'),
     send: async () => ({}),
     toLogin() {},
+    httpError: (status, fallback) => fallback || `HTTP ${status}`,
+    plainError: (err, fallback) => (err instanceof Error ? err : new Error(String(err || fallback || 'error'))),
+    parseJSON: async (r) => r.json(),
     fetch: fetchImpl
       ? (u) => { fetches.push(u); return fetchImpl(u, dataFor); }
       : async (u) => {
@@ -699,6 +702,9 @@ function makeUsageFixture({ url = '/usage.html', storage = {} } = {}) {
     keepScroll: (fn) => fn(),
     tip() {},
     toLogin() {},
+    httpError: (status, fallback) => fallback || `HTTP ${status}`,
+    plainError: (err, fallback) => (err instanceof Error ? err : new Error(String(err || fallback || 'error'))),
+    parseJSON: async (r) => r.json(),
     fetch: async (u) => {
       if (u === 'api/usage') return { status: 200, ok: true, json: async () => usageData };
       if (u === 'api/usage/live') return { status: 200, ok: true, json: async () => liveData };

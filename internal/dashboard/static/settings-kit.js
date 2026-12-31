@@ -96,7 +96,14 @@ async function startSettings(url) {
       onReset(true);
       showErr();
     } catch (e) {
-      showErr(e);
+      if (!(e && e.message === 'signed out')) {
+        const msg = plainError(e).message.trim();
+        const ended = /[.!?]$/.test(msg) ? msg : `${msg}.`;
+        const uncertain = /Couldn't reach the server|Couldn't read the server's reply/i.test(msg);
+        const prefix = uncertain ? "Couldn't confirm the save." : 'Not saved.';
+        const tail = /\breload\b/i.test(msg) ? '' : ' Your changes are still here.';
+        showErr(new Error(`${prefix} ${ended}${tail}`));
+      }
     } finally {
       saving = false;
     }
@@ -116,10 +123,13 @@ async function startSettings(url) {
   try {
     const r = await fetch(url, { cache: 'no-store' });
     if (r.status === 401) { toLogin(); return false; }
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
-    D = await r.json();
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      throw new Error((d && d.error) || httpError(r.status, "Couldn't load settings."));
+    }
+    D = await parseJSON(r, "Couldn't load settings.");
   } catch (e) {
-    showErr(e);
+    showErr(plainError(e, "Couldn't load settings."));
     return false;
   }
   if (early) {
