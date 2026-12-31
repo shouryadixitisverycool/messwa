@@ -46,6 +46,7 @@
 
 .pop {
   position: fixed; inset: auto; margin: 0; width: 320px; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); overflow: auto;
+  scrollbar-width: thin; scrollbar-gutter: stable; scrollbar-color: var(--calm-dim) transparent;
   padding: 14px; border-radius: 14px; color: var(--calm-text);
   background: var(--calm-2); border: 1px solid color-mix(in srgb, var(--calm-accent) 30%, var(--calm-line));
   box-shadow: 0 18px 50px rgba(0, 0, 0, .55);
@@ -96,10 +97,10 @@
 .strip::before { content: ""; position: absolute; left: 0; right: 0; top: 22px; height: 18px; border-radius: 6px; background: var(--calm-bg); border: 1px solid var(--calm-line); }
 .strip-meal { position: absolute; top: 22px; height: 18px; border-radius: 6px; background: repeating-linear-gradient(135deg, var(--calm-ok-bg) 0 6px, color-mix(in srgb, var(--calm-ok) 20%, transparent) 6px 12px); border: 1px solid color-mix(in srgb, var(--calm-ok) 40%, transparent); }
 .strip-meal span { position: absolute; top: -17px; left: 50%; transform: translateX(-50%); font: var(--w-med) var(--t-xs) var(--sans); color: var(--calm-ok); }
-.strip-live { position: absolute; top: 28px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--calm-accent), var(--calm-ok)); transition: left .12s, width .12s; }
+.strip-live { position: absolute; top: 28px; height: 6px; border-radius: 3px; background: var(--calm-accent); transition: left .12s, width .12s; }
 .strip-knob {
   position: absolute; top: 12px; width: 28px; height: 38px; margin-left: -14px; border-radius: 9px; display: grid; place-items: center;
-  background: var(--calm-accent); color: var(--calm-bg); font-size: 14px; box-shadow: 0 4px 14px rgba(0, 0, 0, .45), 0 0 0 4px color-mix(in srgb, var(--calm-accent) 20%, transparent);
+  background: var(--calm-accent); color: var(--calm-bg); font-size: 14px; border: 2px solid var(--calm-bg); box-shadow: 0 4px 12px rgba(0, 0, 0, .45);
   transition: left .12s, transform .12s;
 }
 .strip.dragging .strip-knob, .strip.dragging .strip-live { transition: none; }
@@ -176,9 +177,6 @@
 .ring svg { width: 52px; height: 52px; transform: rotate(-90deg); }
 .ring .num { position: absolute; inset: 0; display: grid; place-items: center; font: var(--w-med) var(--t-xs) var(--sans); font-variant-numeric: tabular-nums; }
 .tcard .cap { font-size: 12px; color: var(--calm-muted); }
-.pips { display: flex; gap: 4px; flex-wrap: wrap; }
-.pip { width: 16px; height: 16px; padding: 0; border-radius: 4px; background: var(--calm-bg); border: 1px solid var(--calm-line); cursor: pointer; }
-.pip.on { background: var(--calm-ok); border-color: var(--calm-ok); }
 #repostBody { display: flex; flex-direction: column; gap: 10px; transition: opacity .2s; }
 
 /* ---------- groups ---------- */
@@ -291,9 +289,15 @@ button.chip { font: inherit; font-size: 13px; cursor: pointer; }
 /* ---------- save bar ---------- */
 
 .save {
-  position: sticky; bottom: calc(var(--tabbar-top) + 12px); z-index: 5; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
+  position: sticky; bottom: calc(var(--tabbar-top) + 12px); z-index: 5; display: flex; flex-direction: column; padding: 10px 12px; border-radius: 12px;
   background: var(--calm-2); border: 1px solid var(--calm-line-2);
-  font-size: 12.5px; color: var(--calm-muted); box-shadow: 0 12px 40px rgba(0, 0, 0, .45); transition: opacity .2s;
+  font-size: 12.5px; color: var(--calm-muted); box-shadow: 0 12px 40px rgba(0, 0, 0, .45); transition: opacity .2s, border-color .15s;
+}
+.save.has-err { border-color: color-mix(in srgb, var(--calm-bad) 55%, var(--calm-line-2)); }
+.save-row { display: flex; align-items: center; gap: 10px; width: 100%; }
+.save-err {
+  margin: 0 0 8px; padding: 0 0 8px; border-bottom: 1px solid color-mix(in srgb, var(--calm-bad) 28%, var(--calm-line));
+  color: var(--calm-bad); font-size: 12.5px; line-height: 1.4;
 }
 .save b { color: var(--calm-text); }
 .save.clean { color: var(--calm-dim); box-shadow: none; }
@@ -347,8 +351,9 @@ button.chip.mess { cursor: pointer; }
   .pop, .pop.wide { inset: auto 0 0 0; width: 100%; max-width: none; max-height: 80vh; border-radius: 18px 18px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
   .pop::backdrop { background: rgba(5, 7, 10, .55); }
   @keyframes pop-in { from { transform: translateY(24px); opacity: .4; } }
-  .sl { width: 46%; }
-  .pips { max-width: 196px; }
+  .box-row:has(.sl) { flex-wrap: wrap; row-gap: var(--sp-2); }
+  .box-row:has(.sl) .lbl { flex-basis: 100%; }
+  .box-row:has(.sl) .sl { width: 100%; }
   .season input[type=text] { flex-basis: 100%; }
   /* The rows below name each meal; short meals' labels collide here. */
   .meal span { display: none; }
@@ -361,5 +366,5 @@ button.chip.mess { cursor: pointer; }
   .sink-col { animation: none; transform: none; }
   .opt[aria-checked="true"] .hspark .line { animation: none; }
   .pop:popover-open { animation: none; }
-  .sh-body, .sh-warn, .sh-mark, .sh-dot, .sh-tick, .strip-live, .strip-knob, .blank, .tg, .tg::after, .adv > summary::before, #repostBody { transition: none; }
+  .sh-body, .sh-warn, .sh-mark, .sh-dot, .sh-tick, .strip-live, .strip-knob, .blank, .tg, .tg::after, .adv > summary::before, #repostBody, .save { transition: none; }
 }
