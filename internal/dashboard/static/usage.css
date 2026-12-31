@@ -63,7 +63,7 @@
 /* ---------- close mix ---------- */
 
 .u-mix { display: flex; gap: 2px; height: 22px; border-radius: 5px; overflow: hidden; background: var(--slot); }
-.u-mix div { display: flex; align-items: center; padding-left: 7px; font-size: 11px; font-weight: 600; color: #0b0d12; white-space: nowrap; overflow: hidden; }
+.u-mix div { display: flex; align-items: center; padding-left: 7px; font-size: 11px; font-weight: 600; color: #0b0d12; white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
 .u-mixleg { flex-wrap: wrap; margin-top: 10px; color: var(--muted); white-space: normal; }
 
 @media (max-width: 860px) {
@@ -122,8 +122,8 @@
 .lv-l1 { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .lv-l1 .who { font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lv-l1 .mn { font-size: 12px; white-space: nowrap; }
-.lv-l1 .ago { margin-left: auto; font-size: 11px; color: var(--dim); white-space: nowrap; }
-.lv-l2 { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lv-l1 .ago { margin-left: auto; font-size: 11px; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lv-l2 { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .lv-l2.lv-prices { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; white-space: normal; font-variant-numeric: tabular-nums; }
 .lv-l2.lv-prices .lv-mkt { text-align: right; white-space: nowrap; }
 .lv-l2.lv-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; white-space: normal; }
