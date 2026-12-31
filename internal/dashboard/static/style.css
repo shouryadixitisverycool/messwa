@@ -119,19 +119,8 @@ body {
   min-height: 100dvh;
   color: var(--text);
   font: 14px/1.45 var(--sans);
-  background:
-    radial-gradient(1100px 520px at 50% -12%, #1b2131 0%, transparent 62%),
-    var(--bg);
+  background: var(--bg);
   -webkit-font-smoothing: antialiased;
-}
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background-image: radial-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px);
-  background-size: 18px 18px;
-  mask-image: linear-gradient(180deg, #000 0%, transparent 85%);
 }
 button { font: inherit; color: inherit; }
 kbd {
