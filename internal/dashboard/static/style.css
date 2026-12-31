@@ -143,7 +143,7 @@ svg { display: block; }
   padding: 28px 20px 36px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--sp-4);
 }
 
 /* ---------- header ---------- */
@@ -631,7 +631,7 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
 }
 @media (max-width: 640px) {
   :root { --s: 56px; --gap: 5px; --cols: 5; --rows: 7; }
-  .app { padding: 16px 10px 28px; gap: 14px; }
+  .app { padding: 16px 10px 28px; gap: var(--sp-4); }
   .brand { flex: 1 1 100%; min-width: 0; flex-wrap: wrap; row-gap: 12px; }
   .brand h1 { font-size: 15px; }
   .logo { width: 32px; height: 32px; }
@@ -770,7 +770,7 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
 .sell-when b { color: var(--gold); }
 .sell-err { margin: 8px 0 0; color: #ff6b5b; font-size: 12.5px; min-height: 1em; }
 .sell-err:empty { display: none; }
-.sell-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+.sell-acts { display: flex; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-5); flex-wrap: wrap; }
 .sell-btn {
   padding: 10px 14px; border-radius: var(--r-sm); background: var(--slot); border: 1px solid var(--line);
   color: var(--text); font: 700 9px Pixel; letter-spacing: .4px; cursor: pointer; text-decoration: none;
@@ -800,13 +800,14 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
 .sell-tool.gold-o { border-color: color-mix(in srgb, var(--gold) 60%, transparent); } .sell-tool.gold-o b { color: var(--gold); }
 .sell-tool.red b, .sell-tool.red span { color: #ff6b5b; }
 .sell-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.sell-form { display: grid; gap: 12px; margin-top: 16px; }
-.sell-form label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
+.sell-form { display: grid; gap: var(--sp-4); margin-top: var(--sp-4); }
+.sell-form label { display: grid; gap: var(--sp-2); color: var(--muted); font-size: 12px; }
 /* Text fields only: the price slider, mess chips and QR picker are inputs
    too, and this box would cover the slider's track and its other handle. */
 .sell-form input:not([type=range], [type=radio], [type=file]), .sell-form select { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--slot); color: var(--text); font: inherit; }
 .sell-form input:not([type=range], [type=radio], [type=file]):focus-visible, .sell-form select:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
-.sell-form .sell-note, .sell-form .sell-err, .sell-form .sell-acts { margin-top: 0; }
+.sell-form .sell-note, .sell-form .sell-err { margin-top: 0; }
+.sell-form .sell-acts { margin-top: var(--sp-2); }
 /* The −/+ price box inside a form keeps its own look, not a form field's. */
 .sell-form .pr-in input.pr-num, .sell-form .pr-in input.pr-num:focus-visible {
   padding: 0 6px 0 2px; border: 0; border-radius: 0; outline: none; background: none; font: 400 18px/1 Pixel; color: var(--gold);
