@@ -91,7 +91,7 @@ func withSession(acc *accounts.Accounts, next http.Handler) http.Handler {
 			if sess != nil && r.URL.Path != "/api/login" && r.URL.Path != "/api/signup" {
 				got := r.Header.Get("X-CSRF-Token")
 				if subtle.ConstantTimeCompare([]byte(got), []byte(sess.CSRF)) != 1 {
-					jsonError(w, "missing or stale CSRF token; reload the page", http.StatusForbidden)
+					jsonError(w, "session changed; reload the page and try again", http.StatusForbidden)
 					return
 				}
 			}

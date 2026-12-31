@@ -46,6 +46,7 @@ const changedKeys = () => (D ? Object.keys(D.values).filter((k) => !same(draft[k
 function paintSave() {
   const n = changedKeys().length;
   const dirty = n > 0 || pending();
+  if (!dirty && !saving) showErr();
   $('save').classList.toggle('clean', !dirty);
   $('saveTxt').replaceChildren(...(n ? [el('b', '', String(n)), ` unsaved change${n > 1 ? 's' : ''}`] : [dirty ? 'Not done yet' : 'All saved']));
   $('undo').disabled = !dirty || saving;
@@ -53,10 +54,19 @@ function paintSave() {
 }
 
 function showErr(e) {
-  $('err').textContent = e ? e.message || String(e) : '';
-  $('err').hidden = !e;
-  // The save bar sticks, so Save can be far from the message.
-  if (e) $('err').scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
+  const msg = e ? e.message || String(e) : '';
+  const saveErr = $('saveErr');
+  const pageErr = $('err');
+  const docked = !!(saveErr && $('main') && !$('main').hidden);
+  if (saveErr) {
+    saveErr.textContent = docked ? msg : '';
+    saveErr.hidden = !(docked && msg);
+    $('save')?.classList.toggle('has-err', !!(docked && msg));
+  }
+  if (pageErr) {
+    pageErr.textContent = docked ? '' : msg;
+    pageErr.hidden = docked || !msg;
+  }
 }
 
 // startSettings loads url and wires Save and Undo to it.
@@ -86,7 +96,14 @@ async function startSettings(url) {
       onReset(true);
       showErr();
     } catch (e) {
-      showErr(e);
+      if (!(e && e.message === 'signed out')) {
+        const msg = plainError(e).message.trim();
+        const ended = /[.!?]$/.test(msg) ? msg : `${msg}.`;
+        const uncertain = /Couldn't reach the server|Couldn't read the server's reply/i.test(msg);
+        const prefix = uncertain ? "Couldn't confirm the save." : 'Not saved.';
+        const tail = /\breload\b/i.test(msg) ? '' : ' Your changes are still here.';
+        showErr(new Error(`${prefix} ${ended}${tail}`));
+      }
     } finally {
       saving = false;
     }
@@ -106,10 +123,13 @@ async function startSettings(url) {
   try {
     const r = await fetch(url, { cache: 'no-store' });
     if (r.status === 401) { toLogin(); return false; }
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
-    D = await r.json();
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      throw new Error((d && d.error) || httpError(r.status, "Couldn't load settings."));
+    }
+    D = await parseJSON(r, "Couldn't load settings.");
   } catch (e) {
-    showErr(e);
+    showErr(plainError(e, "Couldn't load settings."));
     return false;
   }
   if (early) {

@@ -21,8 +21,7 @@ body.welcome { display: flex; flex-direction: column; min-height: 100dvh; }
 }
 .bot-av {
   flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
-  background: radial-gradient(circle at 35% 30%, #2a3142, #141821); border: 1px solid var(--line);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 12%, transparent);
+  background: #1a1f2b; border: 1px solid var(--line);
 }
 .bot-av svg { width: 24px; height: 24px; }
 .chat-who { flex: 1; min-width: 0; }
@@ -31,8 +30,7 @@ body.welcome { display: flex; flex-direction: column; min-height: 100dvh; }
 .chat-progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: transparent; }
 .chat-progress span {
   display: block; height: 100%; width: 0; border-radius: 0 2px 2px 0;
-  background: linear-gradient(90deg, var(--gold), #ffe08a);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--gold) 60%, transparent);
+  background: var(--gold);
   transition: width .5s cubic-bezier(.2, .8, .2, 1);
 }
 
@@ -122,7 +120,7 @@ body.welcome { display: flex; flex-direction: column; min-height: 100dvh; }
 .pair-copy:active, .pair-wa:active { transform: scale(.92); }
 .pair-wa {
   position: relative; flex: none; display: grid; place-items: center; width: 54px; border-radius: 12px;
-  background: #25d366; box-shadow: 0 6px 18px rgba(37, 211, 102, .25); transition: transform .1s;
+  background: #25d366; transition: transform .1s;
 }
 .pair-wa > svg { width: 30px; height: 30px; }
 .pair-go {
@@ -213,7 +211,7 @@ body.welcome { display: flex; flex-direction: column; min-height: 100dvh; }
   .chip:hover:not(:disabled) { background: color-mix(in srgb, var(--gold) 12%, transparent); }
 }
 .chip:active:not(:disabled) { transform: scale(.97); }
-.chip.primary { background: linear-gradient(180deg, #ffd25e, #f2a91f); color: #241703; border-color: #ffd25e; box-shadow: 0 6px 20px rgba(255, 180, 40, .25); }
+.chip.primary { background: var(--gold); color: #241703; border-color: var(--gold); }
 .chip:disabled { opacity: .45; cursor: default; }
 .chips.in .chip { animation: chip-in .25s both cubic-bezier(.2, .9, .3, 1.2); }
 .chips.in .chip:nth-child(2) { animation-delay: .06s; }
@@ -231,7 +229,7 @@ body.welcome { display: flex; flex-direction: column; min-height: 100dvh; }
 .say-send, .say-pick {
   flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; padding: 0;
 }
-.say-send { background: linear-gradient(180deg, #ffd25e, #f2a91f); border: 0; }
+.say-send { background: var(--gold); border: 0; }
 .say-send svg { width: 14px; height: 14px; margin-left: 2px; }
 .say-pick { background: var(--slot-hi); border: 1px solid var(--line); }
 .say-pick svg { width: 16px; height: 16px; }
