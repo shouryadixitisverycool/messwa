@@ -307,9 +307,16 @@ function renderUsers(users) {
     who.append(el('span', 'nm', u.name));
     if (u.role === 'admin') who.append(el('span', 'role', 'ADMIN'));
     const [cls, label] = status(u);
-    const stc = el('td'), sp = el('span', 'st ' + cls);
-    sp.append(el('i'), label);
-    stc.append(sp);
+    const stc = el('td');
+    if (cls === 'ok') {
+      stc.append(el('span', 'sr-only', label));
+    } else {
+      const sp = el('span', 'st ' + cls);
+      const dot = el('i');
+      dot.setAttribute('aria-hidden', 'true');
+      sp.append(dot, label);
+      stc.append(sp);
+    }
     const thru = el('td');
     if (st.spare) {
       const r = el('span', 'rate'), f = el('i');

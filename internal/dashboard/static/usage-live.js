@@ -253,8 +253,15 @@ function lvCard(t, frac) {
     const d = Math.round(t.max - t.market);
     l2.append(` · market ₹${Math.round(t.market)} `, el('span', d > 0 ? 'pos' : d < 0 ? 'neg' : 'eq', d === 0 ? '(same)' : `(${d > 0 ? '+' : ''}${d})`));
   }
-  const st = el('span', 'lv-st ' + t.st[0]);
-  st.append(el('i'), el('span', '', t.st[1]));
+  let st;
+  if (t.st[0]) {
+    st = el('span', 'lv-st ' + t.st[0]);
+    const dot = el('i');
+    dot.setAttribute('aria-hidden', 'true');
+    st.append(dot, el('span', '', t.st[1]));
+  } else {
+    st = el('span', 'lv-l2 lv-st-quiet', t.st[1]);
+  }
   const reposts = t.reposts ? `${t.reposts} ${t.reposts === 1 ? 'repost' : 'reposts'}` : 'no reposts';
   const posts = t.failed ? `${t.groups} of ${t.groups + t.failed} groups` : `${t.groups} ${t.groups === 1 ? 'group' : 'groups'}`;
   const l3 = el('div', 'lv-l2', `${posts} · ${reposts}${t.handoff === 'on_reply' ? ' · hands off on reply' : ''}`);
