@@ -117,7 +117,12 @@ function sellSheet(ctx) {
     h.id = 'sellTitle';
     h.style.setProperty('color', messColor(c.mess));
     const live = now() >= c.start;
-    head.append(h, el('div', 'sub', `${fmtDay(date)}, ${hm(c.start)}-${hm(c.end)} · ${live ? `ends in ${dur(c.end - now())}` : `starts in ${dur(c.start - now())}`}`));
+    const sub = el('div', 'sub sell-sub');
+    sub.append(
+      el('span', '', `${fmtDay(date)}, ${hm(c.start)}-${hm(c.end)}`),
+      el('span', 'sell-rel', live ? `ends in ${dur(c.end - now())}` : `starts in ${dur(c.start - now())}`),
+    );
+    head.append(h, sub);
     sheet.setAttribute('aria-labelledby', 'sellTitle');
     sheet.replaceChildren(head);
     if (sold) saleView(date, c);
@@ -158,7 +163,8 @@ function sellSheet(ctx) {
         let res;
         for (const b of Array.isArray(body) ? body : [body]) res = await send('POST', 'api/sell-action', b);
         closeModal();
-        toast(typeof done === 'function' ? done(res) : done);
+        const msg = typeof done === 'function' ? done(res) : done;
+        if (msg) toast(msg);
         load();
       } catch (err) {
         error.textContent = err.message;
@@ -189,10 +195,11 @@ function sellSheet(ctx) {
     const tools = el('div', 'sell-tools');
     const tool = (glyph, label, hint, cls, fn) => {
       const x = btn('', 'sell-tool ' + cls, fn);
-      x.append(el('b', '', glyph), el('span', '', label), el('small', '', hint));
+      x.append(el('b', '', glyph), el('span', '', label));
+      if (hint) x.append(el('small', '', hint));
       return x;
     };
-    const sold = tool('✓', 'SOLD + SEND QR', 'Sends them the QR', 'grn', () => openSell(date, c, 'sold'));
+    const sold = tool('✓', 'SOLD + SEND QR', '', 'grn', () => openSell(date, c, 'sold'));
     sold.dataset.focus = '1';
     const stop = tool('✕', 'STOP SELLING', 'Deletes the offer posts', 'red', () => {
       if (stop.dataset.sure) return run({ action: 'cancel', id: t.id }, 'Stopped. The offer posts are being deleted.');
@@ -248,7 +255,7 @@ function sellSheet(ctx) {
     const s = c.sale != null ? D().sales[c.sale] : null;
     const sum = el('div', 'sell-sum');
     const stat = (k, v, cls) => { const d = el('div', 'st'); d.append(el('span', '', k), el('b', cls || '', v)); return d; };
-    const word = { armed: 'ARMED', handoff: 'HANDED OFF', sending: 'PAID · SENDING' }[c.state] || String(c.state || '').toUpperCase();
+    const word = { armed: 'WAITING FOR PAYMENT', handoff: 'HANDED OFF', sending: 'PAID · SENDING' }[c.state] || String(c.state || '').toUpperCase();
     sum.append(stat('STATE', word, 'gold'), stat('AMOUNT', s ? rupees(s.amount) : '-'), stat('BUYER', s ? s.name || fmtPhone(s.phone) || 'Unknown' : '-'));
     const note = el('p', 'sell-note', c.state === 'armed' ? `Waiting for the buyer to pay for the ${what(c)}. The bot sends the QR once they do.`
       : c.state === 'handoff' ? 'The bot handed this buyer to you and sent them nothing.' : `The ${what(c)} is on its way to the buyer.`);
@@ -283,70 +290,96 @@ function sellSheet(ctx) {
         run({ action: 'start', date, meal: slot(c), min: sc.min, max: sc.max, now: true, autopilot: !!sc.autopilot, ignore_unregistered: sc.ignore_unregistered !== false }, (res) => res && res.at ? startedToast(what(c), res) : `Selling your ${what(c)}${sc.autopilot ? ' on autopilot' : ''}`));
     if (early) go.title = afterTitle(c);
     go.dataset.focus = '1';
-    // Autopilot is a switch: it saves at once and keeps the sheet open.
-    const auto = tool('✈', 'AUTOPILOT', sc.autopilot ? 'On · never waits on you' : 'Off', 'auto' + (sc.autopilot ? ' on' : ''), async () => {
-      auto.disabled = true;
-      error.textContent = '';
-      try {
-        await send('POST', 'api/sell-action', { action: 'autopilot', id: sc.id, autopilot: !sc.autopilot });
-        sc.autopilot = !sc.autopilot;
-        sc.revision = (sc.revision || 0) + 1;
-        openSell(date, c);
-        load();
-      } catch (err) {
-        error.textContent = err.message;
-        auto.disabled = false;
-      }
-    });
-    auto.setAttribute('role', 'switch');
-    auto.setAttribute('aria-checked', String(!!sc.autopilot));
     const drop = tool('✕', 'UNSCHEDULE', c.extra ? `Keep the ${c.extra.toLowerCase()}` : 'Keep the meal', 'red', () => {
       if (drop.dataset.sure) return run({ action: 'unschedule', id: sc.id }, `Unscheduled. Your ${what(c)} won't go up.`);
       drop.dataset.sure = '1';
       drop.querySelector('span').textContent = 'SURE?';
       drop.querySelector('small').textContent = 'Click again to drop it';
     });
-    tools.classList.add('pairs');
-    tools.append(go, auto, tool('₹', 'EDIT PRICES', priceText(sc), 'gold-o', () => openSell(date, c, 'prices')), drop);
+    tools.append(go, tool('₹', 'EDIT PRICES', priceText(sc), 'gold-o', () => openSell(date, c, 'prices')), drop);
     if (D().sell_off) for (const x of tools.children) x.disabled = true;
 
-    const autoNote = el('p', 'sell-note auto-note');
-    autoNote.hidden = !sc.autopilot;
-    autoNote.append(el('b', '', 'Autopilot. '), "Sells without waiting on you. Anyone who'd need you is skipped, even at a higher price: paying some other way, going below your lowest, replies the bot can't read, saying they paid when no payment came. Screenshots still count, except ones the bot couldn't read.");
-    let ignoreRow = null;
+    const switches = el('div', 'sell-switches');
+    const swRow = (setting, title, sub, on, onClick) => {
+      const row = el('button', 'sell-sw' + (on ? ' on' : ''));
+      row.type = 'button';
+      row.dataset.setting = setting;
+      row.setAttribute('role', 'switch');
+      row.setAttribute('aria-label', title);
+      row.setAttribute('aria-checked', String(on));
+      const txt = el('span', 'sell-sw-t');
+      const subEl = el('small', '', sub);
+      subEl.id = `sell-sw-sub-${setting}`;
+      row.setAttribute('aria-describedby', subEl.id);
+      txt.append(el('b', '', title), subEl);
+      const knob = el('i');
+      knob.setAttribute('aria-hidden', 'true');
+      row.append(txt, knob);
+      if (D().sell_off) row.disabled = true;
+      row.addEventListener('click', onClick);
+      return row;
+    };
+    const restoreSwitchFocus = (setting) => {
+      sheet.querySelector(`[data-setting="${setting}"]`)?.focus();
+    };
+    // Autopilot is a switch: it saves at once and keeps the sheet open.
+    const autoRow = swRow(
+      'autopilot',
+      'Autopilot',
+      sc.autopilot ? 'Sells without you · skips buyers who need you' : 'Off · buyers who need you wait for you',
+      !!sc.autopilot,
+      async () => {
+        autoRow.disabled = true;
+        error.textContent = '';
+        try {
+          await send('POST', 'api/sell-action', { action: 'autopilot', id: sc.id, autopilot: !sc.autopilot });
+          sc.autopilot = !sc.autopilot;
+          sc.revision = (sc.revision || 0) + 1;
+          openSell(date, c);
+          restoreSwitchFocus('autopilot');
+          load();
+        } catch (err) {
+          error.textContent = err.message;
+          autoRow.disabled = false;
+        }
+      },
+    );
+    switches.append(autoRow);
     if (c.extra && c.friend == null) {
       // Regular scheduled meals already have this switch in the calendar panel;
       // scheduled extras are edited here, so keep the switch for extras only.
       const on = sc.ignore_unregistered !== false;
       const itemWord = c.extra.toLowerCase();
-      ignoreRow = el('button', 'sell-sw' + (on ? ' on' : ''));
-      ignoreRow.type = 'button';
-      ignoreRow.setAttribute('role', 'switch');
-      ignoreRow.setAttribute('aria-checked', String(on));
-      const txt = el('span', 'sell-sw-t');
-      txt.append(el('b', '', 'Ignore if unregistered'), el('small', '', on ? `Skips quietly if this ${itemWord} isn't registered` : `Warns you if this ${itemWord} isn't registered`));
-      const knob = el('i');
-      knob.setAttribute('aria-hidden', 'true');
-      ignoreRow.append(txt, knob);
-      if (D().sell_off) ignoreRow.disabled = true;
-      ignoreRow.addEventListener('click', async () => {
-        ignoreRow.disabled = true;
-        error.textContent = '';
-        const next = !(sc.ignore_unregistered !== false);
-        try {
-          await send('POST', 'api/sell-action', { action: 'ignore-unregistered', id: sc.id, ignore_unregistered: next });
-          sc.ignore_unregistered = next;
-          sc.revision = (sc.revision || 0) + 1;
-          openSell(date, c);
-          load();
-        } catch (err) {
-          error.textContent = err.message;
-          ignoreRow.disabled = false;
-        }
-      });
+      const ignoreRow = swRow(
+        'ignore-unregistered',
+        'Ignore if unregistered',
+        on ? `Skips quietly if this ${itemWord} isn't registered` : `Warns you if this ${itemWord} isn't registered`,
+        on,
+        async () => {
+          ignoreRow.disabled = true;
+          error.textContent = '';
+          const next = !(sc.ignore_unregistered !== false);
+          try {
+            await send('POST', 'api/sell-action', { action: 'ignore-unregistered', id: sc.id, ignore_unregistered: next });
+            sc.ignore_unregistered = next;
+            sc.revision = (sc.revision || 0) + 1;
+            openSell(date, c);
+            restoreSwitchFocus('ignore-unregistered');
+            load();
+          } catch (err) {
+            error.textContent = err.message;
+            ignoreRow.disabled = false;
+          }
+        },
+      );
+      switches.append(ignoreRow);
     }
+
+    const autoNote = el('p', 'sell-note auto-note');
+    autoNote.hidden = !sc.autopilot;
+    autoNote.append(el('b', '', 'Autopilot. '), "Sells without waiting on you. Anyone who'd need you is skipped, even at a higher price: paying some other way, going below your lowest, replies the bot can't read, saying they paid when no payment came. Screenshots still count, except ones the bot couldn't read.");
     acts.append(btn('CLOSE', '', closeModal));
-    sheet.append(sum, note, tools, ...(ignoreRow ? [ignoreRow] : []), autoNote, error, acts);
+    sheet.append(sum, note, tools, switches, autoNote, error, acts);
   }
 
   // priceSlider is the price picker for a cell-like c (ask, task). It
@@ -385,7 +418,7 @@ function sellSheet(ctx) {
     const { error, acts, btn, run } = sellParts();
     if (t) {
       acts.append(btn('BACK', '', () => openSell(date, c)),
-        btn('SAVE PRICES', 'gold', () => { const [min, max] = slider.get(); run({ action: 'prices', id: t.id, min, max }, 'Prices updated'); }));
+        btn('SAVE PRICES', 'gold', () => { const [min, max] = slider.get(); run({ action: 'prices', id: t.id, min, max }, ''); }));
     } else if (c.schedule) {
       // Edit the waiting schedule in place, keeping its saved posting time.
       // Unscheduling it would also keep the meal out of recurring rules.

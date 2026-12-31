@@ -74,14 +74,17 @@ test('a buyer name goes in as text, however it looks', () => {
   assert.match(text(s), /2× this week · 5× in all/);
 });
 
-test('rule pills name the rule, its price and whether it is on', () => {
+test('rule pills name the rule, its price and any exception state', () => {
   const m = money({
     recurringRules: [{ name: 'Weekday lunches', enabled: true, min: 45, max: 45 }, { name: 'Weekends', enabled: false, min: 20, max: 30 }, { name: 'Broken', enabled: true, last_error: 'no meals', min: 1, max: 2 }],
     recurringBusy: false, ruleListPrice: (r) => (r.min === r.max ? `₹${r.min}` : `₹${r.min}-${r.max}`), editRecurringRule() {},
   });
   const box = m.$('pills');
   m.run('rulePills($("pills"))');
-  assert.deepEqual(box.children.map(text), ['Weekday lunches·₹45·on', 'Weekends·₹20-30·off', 'Broken·₹1-2·check']);
+  assert.deepEqual(box.children.map(text), ['Weekday lunches·₹45', 'Weekends·₹20-30·off', 'Broken·₹1-2·check']);
+  assert.equal(box.children[0].attrs['aria-label'], 'Edit rule Weekday lunches, on');
+  assert.equal(box.children[1].attrs['aria-label'], 'Edit rule Weekends, off');
+  assert.equal(box.children[2].attrs['aria-label'], 'Edit rule Broken, check');
 });
 
 test('a week with only unread meals says so instead of 0 of 0', () => {

@@ -468,3 +468,32 @@ func TestResendOfferToFailedGroup(t *testing.T) {
 		}
 	})
 }
+
+func TestBuyerJIDError(t *testing.T) {
+	cases := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{name: "empty", input: "", want: "buyer must be a phone number with country code"},
+		{name: "letters", input: "not-a-phone", want: "buyer must be a phone number with country code"},
+		{name: "group jid", input: "120363000000000001@g.us", want: "buyer must be a phone number with country code"},
+		{name: "missing country code", input: "9876543210", want: "buyer needs the country code, like +91 98765 43210"},
+		{name: "too long", input: "+12345678901234567", want: "buyer is too long for a phone number"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := parseBuyerJID(tc.input)
+			if err == nil {
+				t.Fatalf("parseBuyerJID(%q) succeeded, want error", tc.input)
+			}
+			got := buyerJIDError(err).Error()
+			if got != tc.want {
+				t.Fatalf("buyerJIDError(%q) = %q, want %q", err, got, tc.want)
+			}
+			if strings.Contains(got, "JID") || strings.Contains(got, "-peer") {
+				t.Fatalf("buyerJIDError(%q) leaked internal terms: %q", err, got)
+			}
+		})
+	}
+}

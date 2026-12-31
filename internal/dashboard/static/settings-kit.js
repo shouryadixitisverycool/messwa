@@ -46,6 +46,7 @@ const changedKeys = () => (D ? Object.keys(D.values).filter((k) => !same(draft[k
 function paintSave() {
   const n = changedKeys().length;
   const dirty = n > 0 || pending();
+  if (!dirty && !saving) showErr();
   $('save').classList.toggle('clean', !dirty);
   $('saveTxt').replaceChildren(...(n ? [el('b', '', String(n)), ` unsaved change${n > 1 ? 's' : ''}`] : [dirty ? 'Not done yet' : 'All saved']));
   $('undo').disabled = !dirty || saving;
@@ -53,10 +54,19 @@ function paintSave() {
 }
 
 function showErr(e) {
-  $('err').textContent = e ? e.message || String(e) : '';
-  $('err').hidden = !e;
-  // The save bar sticks, so Save can be far from the message.
-  if (e) $('err').scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
+  const msg = e ? e.message || String(e) : '';
+  const saveErr = $('saveErr');
+  const pageErr = $('err');
+  const docked = !!(saveErr && $('main') && !$('main').hidden);
+  if (saveErr) {
+    saveErr.textContent = docked ? msg : '';
+    saveErr.hidden = !(docked && msg);
+    $('save')?.classList.toggle('has-err', !!(docked && msg));
+  }
+  if (pageErr) {
+    pageErr.textContent = docked ? '' : msg;
+    pageErr.hidden = docked || !msg;
+  }
 }
 
 // startSettings loads url and wires Save and Undo to it.

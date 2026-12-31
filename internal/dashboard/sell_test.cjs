@@ -33,6 +33,18 @@ function makeSellFixture() {
     setAttribute(k, v) { this.attrs[k] = v; }
     focus() {}
     querySelector(sel) { return this.find((n) => matches(n, sel)); }
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (n) => {
+        for (const c of n.children) {
+          if (!c || typeof c !== 'object') continue;
+          if (matches(c, sel)) out.push(c);
+          walk(c);
+        }
+      };
+      walk(this);
+      return out;
+    }
     find(pred) {
       for (const c of this.children) {
         if (!c || typeof c !== 'object') continue;
@@ -45,6 +57,8 @@ function makeSellFixture() {
   }
   const matches = (n, sel) => {
     if (sel === '[data-focus]') return !!n.dataset.focus;
+    const m = /^\[data-setting="([^"]+)"\]$/.exec(sel);
+    if (m) return n.dataset.setting === m[1];
     if (sel.startsWith('.')) return n.className.split(/\s+/).includes(sel.slice(1));
     return n.tag === sel;
   };
@@ -54,6 +68,7 @@ function makeSellFixture() {
     return nodes.get(id);
   };
   const calls = [];
+  const toasts = [];
   let reloaded = 0;
   const ctx = vm.createContext({
     $,
@@ -66,6 +81,7 @@ function makeSellFixture() {
     rupees: (n) => `₹${Math.round(n)}`,
     hideTip: () => {},
     messColor: () => '#ffc53d',
+    priceRange: ({ lo, hi }) => ({ nodes: [], focus: new Element('input', ''), get: () => [lo, hi] }),
     send: async (method, url, body) => {
       calls.push({ method, url, body });
       return {};
@@ -88,10 +104,10 @@ function makeSellFixture() {
     data: () => data,
     now: () => 1794800000,
     close: () => {},
-    toast: () => {},
+    toast: (m) => { toasts.push(m); },
     reload: () => { reloaded++; },
   });
-  return { sell, sheet: $('sheet'), calls, reloaded: () => reloaded };
+  return { sell, sheet: $('sheet'), calls, toasts, reloaded: () => reloaded };
 }
 
 test('scheduleView omits ignore-unregistered toggle for regular meals and friend meals', () => {
@@ -106,10 +122,53 @@ test('scheduleView omits ignore-unregistered toggle for regular meals and friend
     schedule: { id: 42, revision: 2, at: 1794809100, min: 45, max: 70, autopilot: false, ignore_unregistered: true },
   };
   f.sell.open('2026-11-16', base);
-  assert.equal(f.sheet.querySelector('.sell-sw'), null);
+  assert.equal(f.sheet.querySelector('[data-setting="ignore-unregistered"]'), null);
+  assert.ok(f.sheet.querySelector('[data-setting="autopilot"]'));
 
   f.sell.open('2026-11-16', { ...base, friend: 'Ravi' });
-  assert.equal(f.sheet.querySelector('.sell-sw'), null);
+  assert.equal(f.sheet.querySelector('[data-setting="ignore-unregistered"]'), null);
+  assert.ok(f.sheet.querySelector('[data-setting="autopilot"]'));
+});
+
+test('scheduleView renders autopilot as a switch row and saves action autopilot', async () => {
+  const f = makeSellFixture();
+  const cell = {
+    meal: 'lunch',
+    mess: 'kadamba',
+    diet: 'veg',
+    start: 1794810000,
+    end: 1794817200,
+    state: 'scheduled',
+    schedule: { id: 42, revision: 2, at: 1794809100, min: 45, max: 70, autopilot: false, ignore_unregistered: true },
+  };
+  f.sell.open('2026-11-16', cell);
+  const tools = f.sheet.querySelector('.sell-tools');
+  assert.ok(tools);
+  assert.equal(tools.className.split(/\s+/).includes('pairs'), false);
+  assert.equal(tools.children.length, 3);
+
+  const switches = f.sheet.querySelector('.sell-switches');
+  assert.ok(switches);
+  const sw = switches.querySelector('[data-setting="autopilot"]');
+  assert.ok(sw);
+  assert.ok(sw.className.split(/\s+/).includes('sell-sw'));
+  assert.equal(sw.attrs.role, 'switch');
+  assert.equal(sw.attrs['aria-label'], 'Autopilot');
+  assert.equal(sw.attrs['aria-describedby'], 'sell-sw-sub-autopilot');
+  assert.equal(sw.attrs['aria-checked'], 'false');
+
+  await sw.listeners.click();
+  assert.equal(f.calls.length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(f.calls[0].body)), {
+    action: 'autopilot',
+    id: 42,
+    autopilot: true,
+  });
+  assert.equal(cell.schedule.autopilot, true);
+  assert.equal(cell.schedule.revision, 3);
+  assert.equal(f.reloaded(), 1);
+  const swAfter = f.sheet.querySelector('[data-setting="autopilot"]');
+  assert.equal(swAfter.attrs['aria-checked'], 'true');
 });
 
 test('scheduleView shows ignore-unregistered toggle for scheduled extras and bumps revision', async () => {
@@ -126,8 +185,12 @@ test('scheduleView shows ignore-unregistered toggle for scheduled extras and bum
     schedule: { id: 44, revision: 1, at: 1794834300, min: 8, max: 12, autopilot: false, ignore_unregistered: true },
   };
   f.sell.open('2026-11-16', cell);
-  const sw = f.sheet.querySelector('.sell-sw');
+  const switches = f.sheet.querySelector('.sell-switches');
+  assert.ok(switches);
+  assert.ok(switches.querySelector('[data-setting="autopilot"]'));
+  const sw = switches.querySelector('[data-setting="ignore-unregistered"]');
   assert.ok(sw);
+  assert.ok(sw.className.split(/\s+/).includes('sell-sw'));
   assert.equal(sw.attrs.role, 'switch');
   assert.equal(sw.attrs['aria-checked'], 'true');
 
@@ -141,6 +204,78 @@ test('scheduleView shows ignore-unregistered toggle for scheduled extras and bum
   assert.equal(cell.schedule.ignore_unregistered, false);
   assert.equal(cell.schedule.revision, 2);
   assert.equal(f.reloaded(), 1);
-  const swAfter = f.sheet.querySelector('.sell-sw');
+  const swAfter = f.sheet.querySelector('[data-setting="ignore-unregistered"]');
   assert.equal(swAfter.attrs['aria-checked'], 'false');
+});
+
+test('SAVE PRICES on a running task updates silently without a toast', async () => {
+  const f = makeSellFixture();
+  const cell = {
+    meal: 'lunch',
+    mess: 'palash',
+    diet: 'veg',
+    start: 1794800000,
+    end: 1794807200,
+    state: 'selling',
+    task: { id: 91, min: 45, max: 70, buyers: [] },
+  };
+  f.sell.open('2026-11-16', cell, 'prices');
+  const save = f.sheet.find((n) => n.tag === 'button' && n.textContent === 'SAVE PRICES');
+  assert.ok(save);
+  save.listeners.click();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(f.calls.length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(f.calls[0].body)), { action: 'prices', id: 91, min: 45, max: 70 });
+  assert.deepEqual(f.toasts, []);
+  assert.equal(f.reloaded(), 1);
+});
+
+test('STOP SELLING still fires its out-of-sight toast', async () => {
+  const f = makeSellFixture();
+  const cell = {
+    meal: 'lunch',
+    mess: 'palash',
+    diet: 'veg',
+    start: 1794800000,
+    end: 1794807200,
+    state: 'selling',
+    task: { id: 91, min: 45, max: 70, buyers: [] },
+  };
+  f.sell.open('2026-11-16', cell, 'menu');
+  const stop = f.sheet.find((n) => n.tag === 'button' && n.children.some((c) => c.textContent === 'STOP SELLING'));
+  assert.ok(stop);
+  stop.listeners.click();
+  stop.listeners.click();
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(f.toasts, ['Stopped. The offer posts are being deleted.']);
+});
+
+test('menuView omits empty tool hint for SOLD + SEND QR while keeping hints on other tools', () => {
+  const f = makeSellFixture();
+  const cell = {
+    meal: 'lunch',
+    mess: 'kadamba',
+    diet: 'veg',
+    start: 1794799400,
+    end: 1794803600,
+    state: 'selling',
+    task: {
+      id: 7,
+      min: 45,
+      max: 65,
+      autopilot: false,
+      buyers: [],
+    },
+  };
+  f.sell.open('2026-11-16', cell, 'menu');
+  const tools = f.sheet.querySelector('.sell-tools');
+  assert.ok(tools);
+  assert.equal(tools.children.length, 3);
+  const [sold, edit, stop] = tools.children;
+  assert.equal(sold.querySelector('span').textContent, 'SOLD + SEND QR');
+  assert.equal(sold.querySelector('small'), null);
+  assert.equal(edit.querySelector('span').textContent, 'EDIT PRICES');
+  assert.equal(edit.querySelector('small').textContent, '₹45-₹65');
+  assert.equal(stop.querySelector('span').textContent, 'STOP SELLING');
+  assert.equal(stop.querySelector('small').textContent, 'Deletes the offer posts');
 });
