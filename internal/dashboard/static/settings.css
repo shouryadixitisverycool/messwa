@@ -227,6 +227,7 @@ button.chip { font: inherit; font-size: 13px; cursor: pointer; }
 .sl input[type=range]:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--calm-accent) 40%, transparent); }
 .val { min-width: 36px; text-align: right; font: var(--w-med) var(--t-xs) var(--sans); color: var(--calm-accent); }
 .step { display: inline-flex; align-items: center; border: 1px solid var(--calm-line); border-radius: 9px; overflow: hidden; background: var(--calm-2); flex: none; }
+.tcard .step { border-radius: 4px; }
 .step button { width: 28px; height: 28px; border: 0; background: none; cursor: pointer; color: var(--calm-muted); font-size: 15px; }
 .step button:hover:not(:disabled) { color: var(--calm-accent); background: var(--calm-line-2); }
 .step button:disabled { opacity: .3; cursor: default; }
