@@ -212,6 +212,10 @@ button.nav-link { cursor: pointer; }
 .head-icon { width: 20px; height: 20px; }
 .head-name { font: 700 14px Pixel, var(--sans); color: var(--accent); letter-spacing: .3px; transition: color .2s; }
 .head-meta { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#headMeta { display: flex; flex-wrap: nowrap; align-items: baseline; gap: 10px; min-width: 0; overflow: hidden; }
+#headMeta .meta-bit { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#pulseMeta { display: flex; flex-wrap: wrap; gap: 4px 12px; white-space: normal; overflow: visible; }
+.pulse-stat { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pager { display: flex; align-items: center; gap: 6px; font: 700 11px Pixel; color: var(--muted); }
 .pg {
   width: 24px; height: 24px; border-radius: 7px; cursor: pointer;
@@ -515,9 +519,12 @@ button.slot { padding: 0; margin: 0; cursor: pointer; outline: none; -webkit-tap
 }
 @keyframes rise { from { transform: translateY(14px) scale(.98); opacity: 0; } }
 .sheet-head { display: flex; gap: 16px; align-items: center; }
+.sheet-head > div:not(.sheet-price) { flex: 1; min-width: 0; }
 .sheet-head .slot { --s: 92px; flex: none; cursor: default; transform: none; }
-.sheet-head h2 { margin: 0; font: 700 16px Pixel, var(--sans); letter-spacing: .3px; }
+.sheet-head h2 { margin: 0; font: 700 16px Pixel, var(--sans); letter-spacing: .3px; overflow-wrap: anywhere; }
 .sheet-head .sub { margin-top: 3px; color: var(--muted); font-size: 13px; }
+.sheet-head .sheet-price { margin-left: auto; flex: none; font: 700 18px Pixel, var(--sans); color: var(--gold); font-variant-numeric: tabular-nums; text-align: right; }
+.sheet-head .sheet-price.text { flex: 0 1 auto; max-width: 132px; font: 600 12.5px/1.3 var(--sans); color: var(--muted); }
 .pill { display: inline-block; margin-top: 8px; padding: 2px 8px 3px; border-radius: 99px; font: 700 10px Pixel; letter-spacing: .5px; border: 1px solid currentColor; }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 18px 0 4px; font-size: 13.5px; }
 .facts dt { color: var(--muted); }
@@ -664,7 +671,7 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
   .logo { width: 32px; height: 32px; }
   .chest { padding: 10px 10px 12px; border-radius: 16px; }
   .live { display: none; }
-  .head-meta { display: none; }
+  .head-meta, #headMeta, #pulseMeta { display: none; }
   .head-name { flex: 1; }
   .ctl .lbl { font-size: 7px; bottom: 5px; }
   .ctl .lbl.tight { font-size: 6px; }
@@ -674,6 +681,8 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
   .hint { display: none; }
   .modal { place-items: end center; padding: 0; }
   .sheet { border-radius: 20px 20px 0 0; max-height: 92vh; max-height: 92dvh; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+  .sheet-head { flex-wrap: wrap; gap: 10px 14px; }
+  .sheet-head .sheet-price.text { flex: 1 0 100%; max-width: none; margin-left: 0; text-align: left; }
   .toast { bottom: calc(16px + env(safe-area-inset-bottom)); max-width: calc(100% - 32px); }
   /* 16px stops phones zooming in on a focused field. */
   input:not([type=range]):not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px; }
@@ -761,6 +770,8 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
 .sell-sheet { width: min(460px, 100%); }
 .sell-head h2 { margin: 0; font: 700 15px Pixel, var(--sans); letter-spacing: .3px; }
 .sell-head .sub { margin-top: 4px; color: var(--muted); font-size: 13px; }
+.sell-head .sell-sub { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; font-variant-numeric: tabular-nums; }
+.sell-head .sell-rel { color: var(--dim); white-space: nowrap; }
 /* priceRange (common.js): a −/+ box you can type into for each end. */
 .pr-vals { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 18px 0 12px; }
 .pr-box { display: grid; gap: 6px; min-width: 0; }

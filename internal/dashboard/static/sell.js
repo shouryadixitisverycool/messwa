@@ -117,7 +117,12 @@ function sellSheet(ctx) {
     h.id = 'sellTitle';
     h.style.setProperty('color', messColor(c.mess));
     const live = now() >= c.start;
-    head.append(h, el('div', 'sub', `${fmtDay(date)}, ${hm(c.start)}-${hm(c.end)} · ${live ? `ends in ${dur(c.end - now())}` : `starts in ${dur(c.start - now())}`}`));
+    const sub = el('div', 'sub sell-sub');
+    sub.append(
+      el('span', '', `${fmtDay(date)}, ${hm(c.start)}-${hm(c.end)}`),
+      el('span', 'sell-rel', live ? `ends in ${dur(c.end - now())}` : `starts in ${dur(c.start - now())}`),
+    );
+    head.append(h, sub);
     sheet.setAttribute('aria-labelledby', 'sellTitle');
     sheet.replaceChildren(head);
     if (sold) saleView(date, c);

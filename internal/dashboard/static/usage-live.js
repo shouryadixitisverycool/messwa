@@ -176,7 +176,7 @@ function lvHead() {
   const users = new Set(LV.data.tasks.map((t) => t.user)).size;
   const bits = [LV.data.tasks.length ? `${LV.data.tasks.length} ${LV.data.tasks.length === 1 ? 'meal' : 'meals'} on sale by ${users} ${users === 1 ? 'user' : 'users'}` : 'Nothing on sale'];
   if (!LV.streaming) bits.push(`reconnecting, updated ${lvDur((Date.now() - LV.at) / 1000)} ago`);
-  meta.textContent = bits.join(' · ');
+  meta.replaceChildren(...bits.map((t) => el('span', '', t)));
 }
 
 function lvRender() {
@@ -278,12 +278,14 @@ function lvCard(t, frac) {
   mn.style.setProperty('color', messColor(t.mess));
   l1.append(el('span', 'who', t.user), mn, el('span', 'ago', t.first_post ? `${lvDur(lvNow() - t.first_post)} ago` : 'new'));
 
-  const l2 = el('div', 'lv-l2');
+  const l2 = el('div', 'lv-l2 lv-prices');
   const range = t.min === t.max ? `ask ₹${t.min}` : `ask ₹${t.min}–${t.max}`;
-  l2.append(range);
+  l2.append(el('span', 'lv-ask', range));
   if (t.market != null) {
     const d = Math.round(t.max - t.market);
-    l2.append(` · market ₹${Math.round(t.market)} `, el('span', d > 0 ? 'pos' : d < 0 ? 'neg' : 'eq', d === 0 ? '(same)' : `(${d > 0 ? '+' : ''}${d})`));
+    const mkt = el('span', 'lv-mkt');
+    mkt.append(`market ₹${Math.round(t.market)} `, el('span', d > 0 ? 'pos' : d < 0 ? 'neg' : 'eq', d === 0 ? '(same)' : `(${d > 0 ? '+' : ''}${d})`));
+    l2.append(mkt);
   }
   let st;
   if (t.st[0]) {
@@ -296,12 +298,18 @@ function lvCard(t, frac) {
   }
   const reposts = t.reposts ? `${t.reposts} ${t.reposts === 1 ? 'repost' : 'reposts'}` : 'no reposts';
   const posts = t.failed ? `${t.groups} of ${t.groups + t.failed} groups` : `${t.groups} ${t.groups === 1 ? 'group' : 'groups'}`;
-  const l3 = el('div', 'lv-l2', `${posts} · ${reposts}${t.handoff === 'on_reply' ? ' · hands off on reply' : ''}`);
+  const l3 = el('div', 'lv-l2 lv-meta');
+  l3.append(el('span', '', posts), el('span', '', reposts));
+  if (t.handoff === 'on_reply') l3.append(el('span', '', 'hands off on reply'));
   b.append(l1, l2, st, l3);
   const q = t.queue;
   if (q && q.rank && q.total > 1) {
     const why = lvWhy(q);
-    const line = el('div', 'lv-l2 lv-q', [`#${q.rank} of ${q.total} in posting order`, ...why.map((w) => w[0])].join(' · '));
+    const line = el('div', 'lv-l2 lv-q');
+    line.append(
+      el('span', '', `#${q.rank} of ${q.total} in posting order`),
+      ...why.map((w) => el('span', '', w[0])),
+    );
     if (why.length) line.title = why.map((w) => w[1]).join('; ');
     b.append(line);
   }
