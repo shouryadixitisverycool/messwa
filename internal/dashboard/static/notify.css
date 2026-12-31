@@ -54,7 +54,7 @@ img.ntf-app { padding: 2px; background: #1b1405; }
 .ntf-chan { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: var(--r-sm); background: var(--slot); border: 1px solid var(--line); }
 .ntf-chan .lbl { flex: 1; min-width: 0; font-weight: 600; }
 .ntf-chan .lbl small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 400; color: var(--muted); }
-.ntf-ic { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 6px; background: #10141c; color: var(--gold); }
+.ntf-ic { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 4px; background: #10141c; color: var(--gold); }
 .ntf-ic svg { width: 17px; height: 17px; }
 .ntf-ic.wa { color: var(--wa); }
 .ntf-chan[data-state="blocked"] small { color: #ff8b7d; }
@@ -85,7 +85,7 @@ img.ntf-app { padding: 2px; background: #1b1405; }
 .ntf-moon { color: #b6a6ff; }
 .ntf-moon svg { width: 16px; height: 16px; }
 .ntf-time {
-  height: 32px; padding: 0 8px; border-radius: 9px; border: 1px solid var(--line); background: var(--slot);
+  height: 32px; padding: 0 8px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--slot);
   color: var(--text); font: 600 13px var(--sans); color-scheme: dark; font-variant-numeric: tabular-nums;
 }
 .ntf-time:focus { outline: none; border-color: color-mix(in srgb, var(--gold) 55%, transparent); }

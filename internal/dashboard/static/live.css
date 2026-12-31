@@ -127,11 +127,11 @@
 .live-chat-note { margin: 0; font-size: var(--t-sm); color: var(--calm-dim); text-align: center; }
 .live-chat-note.bad { color: var(--calm-bad); }
 .live-msg {
-  max-width: 80%; display: flex; flex-direction: column; gap: 2px; padding: 7px 10px; border-radius: var(--r-sm);
+  max-width: 80%; display: flex; flex-direction: column; gap: 2px; padding: 7px 10px; border-radius: 4px;
   font-size: 14px; line-height: 1.35; color: var(--calm-text); overflow-wrap: anywhere;
 }
-.live-msg.them { align-self: flex-start; background: var(--calm-2); border-bottom-left-radius: 4px; }
-.live-msg.me { align-self: flex-end; background: #1b2620; border-bottom-right-radius: 4px; }
+.live-msg.them { align-self: flex-start; background: var(--calm-2); border-bottom-left-radius: 2px; }
+.live-msg.me { align-self: flex-end; background: #1b2620; border-bottom-right-radius: 2px; }
 .live-msg.check { box-shadow: inset 0 0 0 1px rgba(232, 195, 90, .55); }
 .live-msg-check { font-size: var(--t-xs); color: #e8c35a; }
 .live-msg.pay { min-width: 140px; box-shadow: inset 0 0 0 1px rgba(76, 195, 138, .35); }
@@ -139,7 +139,7 @@
 .live-msg small { font-size: var(--t-xs); color: var(--calm-muted); }
 .live-text { white-space: pre-wrap; }
 .live-text.dim { color: var(--calm-dim); font-style: italic; }
-.live-msg img { max-width: 220px; width: 100%; border-radius: 6px; }
+.live-msg img { max-width: 220px; width: 100%; border-radius: 2px; }
 .live-file { font-size: var(--t-sm); color: var(--calm-accent); }
 .live-msg time { align-self: flex-end; font-size: 11px; color: var(--calm-dim); font-variant-numeric: tabular-nums; }
 

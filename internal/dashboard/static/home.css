@@ -280,7 +280,7 @@ button.rail-node:focus-visible .rail-dot { outline: 2px solid var(--calm-accent)
   margin: 0 var(--sp-3) var(--sp-3); padding: var(--sp-4);
   border-radius: var(--r-sm); background: var(--calm-2);
 }
-.fix-qr { width: min(240px, 100%); aspect-ratio: 1; border-radius: var(--r-sm); background: #fff; padding: var(--sp-2); }
+.fix-qr { width: min(240px, 100%); aspect-ratio: 1; border-radius: 4px; background: #fff; padding: var(--sp-2); }
 .fix-panel-text { margin: 0; text-align: center; font-size: var(--t-sm); color: var(--calm-muted); max-width: 32ch; }
 
 @media (max-width: 720px) {

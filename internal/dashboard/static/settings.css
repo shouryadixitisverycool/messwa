@@ -158,9 +158,9 @@
 .sink { height: 96px; overflow: hidden; border-radius: var(--r-sm); background: #0b141a; border: 1px solid #1e2a31; position: relative; }
 .sink::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #0b141a 0, transparent 30%); pointer-events: none; }
 .sink-col { position: absolute; left: 10px; right: 10px; bottom: 8px; display: flex; flex-direction: column; gap: 5px; animation: sink 4.4s cubic-bezier(.5, 0, .4, 1) infinite; }
-.sk-msg { height: 14px; width: 62%; border-radius: 6px; background: #202c33; }
+.sk-msg { height: 14px; width: 62%; border-radius: 4px; background: #202c33; }
 .sk-msg:nth-child(2n) { width: 44%; }
-.sk-mine { align-self: flex-end; padding: 2px 9px; border-radius: 6px; background: #005c4b; color: #e9edef; font-size: 11px; font-weight: 700; box-shadow: 0 0 0 1px color-mix(in srgb, var(--calm-accent) 60%, transparent); }
+.sk-mine { align-self: flex-end; padding: 2px 9px; border-radius: 4px; background: #005c4b; color: #e9edef; font-size: 11px; font-weight: 700; box-shadow: 0 0 0 1px color-mix(in srgb, var(--calm-accent) 60%, transparent); }
 @keyframes sink {
   0%, 12% { transform: translateY(calc(4 * 19px)); }
   62% { transform: translateY(0); }
@@ -236,7 +236,7 @@ button.chip { font: inherit; font-size: 13px; cursor: pointer; }
 .num-in:focus { border-color: color-mix(in srgb, var(--calm-accent) 60%, transparent); }
 
 .chat { padding: 12px; border-radius: var(--r-sm); background: #0b141a; border: 1px solid #1e2a31; display: flex; flex-direction: column; gap: 5px; }
-.bub { align-self: flex-start; max-width: 78%; padding: 6px 9px 4px; border-radius: 6px; background: #202c33; font-size: 13px; color: #e9edef; overflow-wrap: anywhere; }
+.bub { align-self: flex-start; max-width: 78%; padding: 6px 9px 4px; border-radius: 4px; background: #202c33; font-size: 13px; color: #e9edef; overflow-wrap: anywhere; }
 .bub i { display: block; font-style: normal; font-size: 11px; font-weight: 600; color: #53bdeb; }
 .bub.me { align-self: flex-end; background: #005c4b; }
 .bub.me i { color: #9fe3cf; }
@@ -277,7 +277,7 @@ button.chip { font: inherit; font-size: 13px; cursor: pointer; }
 .variant.shown { box-shadow: 0 0 0 2px color-mix(in srgb, var(--calm-accent) 25%, transparent); }
 .v-del { position: absolute; top: -9px; right: -7px; width: 20px; height: 20px; border-radius: 50%; background: var(--calm-2); border: 1px solid var(--calm-line); font-size: 10px; padding: 0; }
 .part { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
-.part input { flex: 1; min-width: 0; height: 32px; padding: 0 9px; border-radius: 7px; background: var(--calm-bg); border: 1px solid var(--calm-line); color: var(--calm-text); font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; outline: none; }
+.part input { flex: 1; min-width: 0; height: 32px; padding: 0 9px; border-radius: 4px; background: var(--calm-bg); border: 1px solid var(--calm-line); color: var(--calm-text); font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; outline: none; }
 .part input:focus { border-color: color-mix(in srgb, var(--calm-accent) 60%, transparent); }
 .add-part { font-size: 11.5px; color: var(--calm-dim); background: none; border: 0; cursor: pointer; padding: 2px 0 0 2px; }
 .add-part:hover, .add-variant:hover { color: var(--calm-accent); }
@@ -312,7 +312,7 @@ button.chip { font: inherit; font-size: 13px; cursor: pointer; }
 .time .dot { width: 8px; height: 8px; border-radius: 2px; flex: none; }
 .time b { font: var(--w-med) var(--t-xs) var(--sans); min-width: 54px; }
 .time input, .season input[type=text] { min-width: 0; height: 26px; padding: 0 4px; border-radius: 7px; background: var(--calm-bg); border: 1px solid var(--calm-line); color: var(--calm-text); font: 12px var(--sans); color-scheme: dark; }
-.time input { width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
+.time input { width: 64px; text-align: center; font-variant-numeric: tabular-nums; border-radius: 4px; }
 .time input.red { border-color: var(--calm-bad); color: var(--calm-bad); }
 .year { display: flex; height: 34px; border-radius: 8px; overflow: hidden; border: 1px solid var(--calm-line); background: repeating-linear-gradient(45deg, #1a1f2b 0 6px, #161a24 6px 12px); position: relative; }
 .yseg { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; font: var(--w-med) var(--t-xs) var(--sans); white-space: nowrap; overflow: hidden; }
