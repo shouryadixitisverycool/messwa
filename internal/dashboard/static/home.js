@@ -76,8 +76,8 @@ function weekTotal(N) {
 }
 
 function verdictText(needs, week) {
-  if (needs > 0) return needs === 1 ? '1 thing needs you.' : `${needs} things need you.`;
-  return week > 0 ? `All good. ${homeInr(week)} this week.` : 'All good.';
+  if (needs > 0) return needs === 1 ? '1 thing needs you' : `${needs} things need you`;
+  return week > 0 ? `All good, ${homeInr(week)} this week` : 'All good';
 }
 
 // sinceWord names a past moment the way you'd say it: a time today,
@@ -232,8 +232,56 @@ function parkedItems(N, shown = new Set()) {
 const SWIPE_AT = 0.35;
 const swipeDone = (dx, width) => Math.abs(dx) >= width * SWIPE_AT;
 
+const FIX_INTERACTIVE = 'a, button, input, select, textarea, summary, label, img, .fix-panel';
+
+// cardClickable reports whether tapping a fix-it card body is safe:
+// view/navigation actions only (sale, relink, internal href), never a POST
+// (retry) or an external/payment link (upi:, https:).
+function cardClickable(action) {
+  if (!action) return false;
+  if (action.kind === 'sale' || action.kind === 'relink') return true;
+  if (action.kind === 'href') {
+    const href = String(action.href || '');
+    return !!href && !/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(href);
+  }
+  return false;
+}
+
+// fixCardClick delegates a click on a clickable card body to its primary
+// action while ignoring inner controls, text selections, swipe drags, and
+// non-primary buttons. Plain links respect modifier keys.
+function fixCardClick(e, c, go, action, opts = {}) {
+  if (!c || !go || !cardClickable(action) || e.defaultPrevented) return false;
+  if (c._swiped) {
+    c._swiped = false;
+    if (c._swipeReset) { clearTimeout(c._swipeReset); c._swipeReset = 0; }
+    return false;
+  }
+  if (typeof e.button === 'number' && e.button !== 0) return false;
+  if (c.classList && c.classList.contains('leaving')) return false;
+  if (c._panel) return false;
+  if (e.target && typeof e.target.closest === 'function' && e.target.closest(FIX_INTERACTIVE)) return false;
+  const getSelection = opts.getSelection || (typeof window !== 'undefined' && window.getSelection ? () => window.getSelection() : null);
+  const sel = getSelection ? getSelection() : null;
+  if (sel && String(sel)) return false;
+  if (e.altKey) return false;
+  if (action.kind === 'href') {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) {
+      const open = opts.open || (typeof window !== 'undefined' ? (u) => window.open(u, '_blank', 'noopener') : null);
+      if (open && go.href) open(go.href);
+      return true;
+    }
+    go.click();
+    return true;
+  }
+  if (e.metaKey || e.ctrlKey || e.shiftKey) return false;
+  if (go.disabled) return false;
+  go.click();
+  return true;
+}
+
 if (typeof module !== 'undefined') {
-  module.exports = { railNodes, railProgress, weekTotal, verdictText, sinceWord, sinceText, soldKeys, newSales, orbState, refundLink, cardSpec, setupItems, parkedItems, swipeDone };
+  module.exports = { railNodes, railProgress, weekTotal, verdictText, sinceWord, sinceText, soldKeys, newSales, orbState, refundLink, cardSpec, setupItems, parkedItems, swipeDone, FIX_INTERACTIVE, cardClickable, fixCardClick };
 }
 
 // ---------- the page ----------
@@ -349,7 +397,9 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
   // ---------- today rail ----------
 
   function drawRail() {
+    if (!N && !D) return;
     const nodes = railNodes(N, D);
+    railBox.classList.remove('is-loading');
     railBox.hidden = !nodes.length;
     if (!nodes.length) return;
     const t = now();
@@ -393,6 +443,7 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
       if (keep.has(id)) continue;
       cardEls.delete(id);
       clearInterval(c._timer);
+      clearTimeout(c._swipeReset);
       // A dismissed card slides out first; dismiss removes it.
       if (!c.classList.contains('leaving')) c.remove();
     }
@@ -434,9 +485,14 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
     if (spec.sub) text.append(el('span', 'fix-sub', spec.sub));
     const acts = el('div', 'fix-acts');
     if (spec.alt) acts.append(actionEl(spec.alt, it, c, 'fix-alt'));
-    acts.append(actionEl(spec.action, it, c, 'fix-go'));
+    const go = actionEl(spec.action, it, c, 'fix-go');
+    acts.append(go);
     const row = el('div', 'fix-row');
     row.append(ic, text, acts);
+    if (cardClickable(spec.action)) {
+      c.classList.add('is-clickable');
+      c.addEventListener('click', (e) => fixCardClick(e, c, go, spec.action));
+    }
     if (it.resolvable) {
       const x = el('button', 'fix-x');
       x.type = 'button';
@@ -494,7 +550,7 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
     } catch (err) {
       b.disabled = false;
       if (kind === 'retry') b.textContent = 'Retry';
-      say(c, err.message, true);
+      say(c, plainError(err).message, true);
     }
   }
 
@@ -516,15 +572,21 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
     let busy = false;
     const stop = (why) => {
       clearInterval(c._timer);
-      status.textContent = why + ' Close and tap Relink to try again.';
+      const text = String(why || 'WhatsApp status is unavailable.').trim();
+      const ended = /[.!?]$/.test(text) ? text : `${text}.`;
+      status.textContent = `${ended} Close and tap Relink to try again.`;
     };
     const tick = async () => {
       if (busy || document.visibilityState !== 'visible') return;
       busy = true;
       try {
         const r = await fetch('api/whatsapp', { cache: 'no-store' });
-        const d = await r.json();
-        if (!r.ok) throw new Error(d.error || 'WhatsApp status is unavailable.');
+        if (r.status === 401) { clearInterval(c._timer); return toLogin(); }
+        if (!r.ok) {
+          const d = await r.json().catch(() => ({}));
+          throw new Error((d && d.error) || httpError(r.status, 'WhatsApp status is unavailable.'));
+        }
+        const d = await parseJSON(r, 'WhatsApp status is unavailable.');
         if (!p.isConnected) return;
         // Mid-pairing the socket can be up before the phone has linked.
         if (d.linked && d.connected) {
@@ -554,7 +616,8 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
           await send('POST', 'api/whatsapp', {});
         }
       } catch (err) {
-        if (p.isConnected) stop(err.message);
+        if (err && err.message === 'signed out') { clearInterval(c._timer); return; }
+        if (p.isConnected) stop(plainError(err, 'WhatsApp status is unavailable.').message);
       } finally { busy = false; }
     };
     tick();
@@ -589,7 +652,9 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
   function swipeable(c, it) {
     let x0 = 0, y0 = 0, dx = 0, on = false, id = null;
     c.addEventListener('pointerdown', (e) => {
-      if (e.button > 0 || e.target.closest('button, a, img')) return;
+      if (e.button > 0 || e.target.closest('button, a, img, .fix-panel')) return;
+      c._swiped = false;
+      if (c._swipeReset) { clearTimeout(c._swipeReset); c._swipeReset = 0; }
       x0 = e.clientX; y0 = e.clientY; dx = 0; on = false; id = e.pointerId;
     });
     c.addEventListener('pointermove', (e) => {
@@ -611,6 +676,9 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
       id = null;
       if (!on) return;
       c.classList.remove('dragging');
+      c._swiped = true;
+      if (c._swipeReset) clearTimeout(c._swipeReset);
+      c._swipeReset = setTimeout(() => { c._swiped = false; c._swipeReset = 0; }, 400);
       if (swipeDone(dx, c.offsetWidth)) {
         c.style.setProperty('transform', `translateX(${Math.sign(dx) * c.offsetWidth}px)`);
         dismiss(it, c);
@@ -668,6 +736,12 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
     drawTop();
     drawRail();
     drawCards(); // parked buyers come from the ledger
+  };
+  window.homeLoadFailed = () => {
+    if (!N && !D) {
+      railBox.classList.remove('is-loading');
+      railBox.hidden = true;
+    }
   };
 
   async function loadWhatsApp() {

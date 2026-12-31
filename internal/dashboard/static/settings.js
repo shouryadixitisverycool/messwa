@@ -274,7 +274,7 @@ paint(() => {
 // ---------- who buys, who closes ----------
 
 const WORDS = {
-  'sell.buyers': [['anyone', 'anyone', 'Everyone who replies'], ['unsaved_only', 'strangers only', 'Saved contacts get nothing']],
+  'sell.buyers': [['anyone', 'anyone', ''], ['unsaved_only', 'strangers only', 'Saved contacts get nothing']],
   'sell.handoff': [['never', 'the bot closes the deal', 'It takes payment and sends the QR'], ['on_reply', 'I answer the first DM', 'Then the bot stays out']],
 };
 for (const [key, id] of [['sell.buyers', 'bBuyers'], ['sell.handoff', 'bHandoff']]) {
@@ -372,13 +372,16 @@ $('upiFile').addEventListener('change', async () => {
     const m = await me();
     const r = await fetch('api/upi-qr', { method: 'POST', cache: 'no-store', headers: { 'X-CSRF-Token': m.csrf }, body });
     if (r.status === 401) return toLogin();
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+    if (!r.ok) {
+      const data = await r.json().catch(() => ({}));
+      throw new Error((data && data.error) || httpError(r.status, "Couldn't read that QR image."));
+    }
+    const data = await parseJSON(r, "Couldn't read that QR image.");
     set('sell.upi', data.upi);
     $('upiCap').textContent = '';
   } catch (e) {
     // Shown next to the field: #err sits behind the open picker.
-    $('upiCap').textContent = e.message || String(e);
+    $('upiCap').textContent = plainError(e, "Couldn't read that QR image.").message;
   } finally {
     $('upiPick').disabled = false;
   }
@@ -499,20 +502,7 @@ for (const t of TRIGGERS) {
     card.classList.toggle('off', !v);
   });
 }
-// One pip per allowed repost, up to config.MaxRepostsLimit.
-const pips = Array.from({ length: 20 }, (_, i) => {
-  const p = el('button', 'pip');
-  p.type = 'button';
-  p.setAttribute('aria-label', `${i + 1}`);
-  p.addEventListener('click', () => set('sell.max_reposts', draft['sell.max_reposts'] === i + 1 ? i : i + 1));
-  $('pips').append(p);
-  return p;
-});
-paint(() => {
-  const n = draft['sell.max_reposts'];
-  pips.forEach((p, i) => { p.classList.toggle('on', i < n); p.setAttribute('aria-pressed', String(i < n)); });
-  $('maxV').textContent = String(n);
-});
+stepper($('maxReposts'), 'sell.max_reposts', { step: 1, min: 0, max: 20, fmt: (v) => String(v) });
 
 // ---------- advanced ----------
 

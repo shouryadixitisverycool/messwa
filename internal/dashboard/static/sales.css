@@ -1,6 +1,6 @@
 /* The sales page. Shares style.css with the board; this adds what's new. */
 
-.app.sales { width: min(900px, 100%); --s: 64px; }
+.app.sales { width: min(980px, 100%); --s: 64px; }
 .sales .page-head .live { border-left: 0; padding-left: 0; }
 
 .notice {
@@ -16,14 +16,14 @@
 
 /* ---------- saved this month ---------- */
 
-.saved { margin: 2px 2px 18px; }
+.saved { margin: 0 0 18px; }
 .saved-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 7px; }
 .saved-k { font: 700 10px Pixel; letter-spacing: .5px; color: var(--muted); }
-.saved-v { font: 400 16px/16px Pixel; color: #80ff20; text-shadow: 2px 0 0 #000, -2px 0 0 #000, 0 2px 0 #000, 0 -2px 0 #000; white-space: nowrap; }
+.saved-v { font: 400 16px/16px Pixel; color: #80ff20; text-shadow: 2px 0 0 #000, -2px 0 0 #000, 0 2px 0 #000, 0 -2px 0 #000; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .saved-v small { font-size: 8px; color: var(--muted); text-shadow: none; margin-left: 4px; }
 .xp-bar { position: relative; height: 12px; border-radius: 2px; background: #0c0f08; border: 1px solid #000; box-shadow: 0 0 0 1px #2a3320; overflow: hidden; }
 .xp-bar i { position: absolute; top: 0; bottom: 0; left: 0; width: 0; }
-.xp-bar .earned { background: linear-gradient(180deg, #c8ff7a 0, #80ff20 30%, #46a800 100%); }
+.xp-bar .earned { background: #6ad41a; }
 .xp-bar .could {
   background: repeating-linear-gradient(135deg, rgba(255, 197, 61, .55) 0 3px, rgba(255, 197, 61, .12) 3px 6px);
   box-shadow: inset 0 0 0 1px rgba(255, 197, 61, .5);
@@ -67,12 +67,9 @@
 /* A tooltip that stays put: the inspectors beside the ledger and regulars. */
 .panel {
   padding: 9px 12px 10px;
-  border: 2px solid transparent;
+  border: 1px solid var(--line);
   border-radius: 7px;
-  background:
-    linear-gradient(rgba(16, 0, 16, .95), rgba(16, 0, 16, .95)) padding-box,
-    linear-gradient(180deg, #5a1cff, #2a0a80) border-box;
-  box-shadow: 0 0 0 1px #0d000d, 0 18px 40px rgba(0, 0, 0, .45);
+  background: var(--slot);
   font-size: 13px;
   line-height: 1.5;
   min-height: 64px;
@@ -96,15 +93,15 @@
 
 .heads { display: grid; grid-template-columns: repeat(auto-fill, var(--s)); gap: var(--gap); }
 .heads .slot > svg { position: absolute; left: 50%; top: 46%; width: 44%; height: 44%; transform: translate(-50%, -50%); filter: drop-shadow(2px 2px 0 rgba(0, 0, 0, .45)); }
-.heads .pip { position: absolute; left: 6px; top: 6px; width: 6px; height: 6px; border-radius: 1px; background: var(--m); box-shadow: 0 0 6px var(--m); }
+.heads .pip { position: absolute; left: 6px; top: 6px; width: 6px; height: 6px; border-radius: 1px; background: var(--m); }
 .heads .slot.tiered { border-color: color-mix(in srgb, var(--m) 45%, transparent); }
 .rbody { display: flex; gap: 16px; margin-top: 14px; align-items: flex-start; }
 .rbody .panel { flex: 1; min-width: 0; }
 .tiers { width: 240px; display: flex; flex-direction: column; gap: 7px; padding-top: 4px; }
-.tier { display: flex; justify-content: space-between; font: 700 9px Pixel; letter-spacing: .4px; }
+.tier { display: flex; justify-content: space-between; font: 700 9px Pixel; letter-spacing: .4px; font-variant-numeric: tabular-nums; }
 .tier span { color: var(--dim); }
 .tiers p { margin: 6px 0 0; font-size: 11.5px; color: var(--dim); }
-.empty-note { padding: 18px 4px 6px; color: var(--dim); font-size: 13px; }
+.empty-note { padding: 18px 0 6px; color: var(--dim); font-size: 13px; }
 
 /* ---------- price check ---------- */
 
@@ -118,7 +115,9 @@
 .pplot .px { font: 700 9px Pixel; }
 .pplot .pill { font-size: 8px; }
 .pplot .dot { cursor: default; }
-.pplot .dot:hover circle + circle { stroke: var(--text); }
+@media (hover: hover) {
+  .pplot .dot:hover circle + circle { stroke: var(--text); }
+}
 
 /* ---------- earnings ---------- */
 
@@ -126,13 +125,15 @@
 .ecards .card { cursor: default; }
 .ecards .spark { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
 .ecards .bk i { left: 12%; right: 12%; background: var(--m); }
-.ecards .bk:hover i { filter: brightness(1.25); }
+@media (hover: hover) {
+  .ecards .bk:hover i { filter: brightness(1.25); }
+}
 .ecards .card-diet { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; font: 600 11px var(--sans); letter-spacing: 0; color: var(--muted); vertical-align: middle; }
 .ecards .card-head .card-diet svg { width: 12px; height: 12px; }
 
 @media (max-width: 760px) {
   /* Seven columns plus the meal icons must fit the phone's width. */
-  .app.sales { --s: min(52px, calc((100vw - 96px) / 7)); }
+  .app.sales { --s: min(52px, calc((100vw - 116px) / 7)); }
   .lgrid { grid-template-columns: 20px repeat(7, var(--s)); }
   .dh { font-size: 7px; letter-spacing: 0; }
   .cell .stamp { font-size: 6px; letter-spacing: 0; padding: 1px 3px 2px; }
@@ -144,17 +145,23 @@
 
 /* ---------- selling from the ledger ---------- */
 
-.sw.l { border-color: color-mix(in srgb, var(--gold) 70%, transparent); box-shadow: 0 0 6px rgba(255, 197, 61, .35); }
+.sw.l { border-color: color-mix(in srgb, var(--gold) 70%, transparent); }
 .cell.sellable { cursor: pointer; }
 .cell.is-open.sellable { border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
-.cell.is-open.sellable:hover, .cell.is-open.sellable:focus-visible { border-style: solid; }
-.cell.is-open.sellable:hover .ghost { opacity: .55; }
+.cell.is-open.sellable:focus-visible { border-style: solid; }
+@media (hover: hover) {
+  .cell.is-open.sellable:hover { border-style: solid; }
+  .cell.is-open.sellable:hover .ghost { opacity: .55; }
+}
 .sell-tag {
   position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%);
   font: 700 7px Pixel; letter-spacing: .4px; color: var(--gold); white-space: nowrap;
 }
 .cell.is-open .sell-tag { opacity: 0; transition: opacity .12s; }
-.cell.is-open.sellable:hover .sell-tag, .cell.is-open.sellable:focus-visible .sell-tag { opacity: 1; }
+.cell.is-open.sellable:focus-visible .sell-tag { opacity: 1; }
+@media (hover: hover) {
+  .cell.is-open.sellable:hover .sell-tag { opacity: 1; }
+}
 .cell.is-selling { border-color: color-mix(in srgb, var(--gold) 55%, transparent); animation: ring 2.4s ease-out infinite; }
 .cell.is-selling .price.range { font-size: 8px; padding-bottom: 6px; }
 .cell.is-selling .price.range .r { font-size: 9px; }
@@ -178,14 +185,17 @@
 }
 button.friend { cursor: pointer; }
 .friend.live { border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
-.friend.live:hover, .friend.live:focus-visible { background: var(--slot-hi); border-color: color-mix(in srgb, var(--m) 65%, transparent); outline: none; }
+.friend.live:focus-visible { background: var(--slot-hi); border-color: color-mix(in srgb, var(--m) 65%, transparent); outline: none; }
+@media (hover: hover) {
+  .friend.live:hover { background: var(--slot-hi); border-color: color-mix(in srgb, var(--m) 65%, transparent); }
+}
 .fr-ic svg { width: 28px; height: 28px; display: block; }
 .fr-what { display: grid; gap: 2px; min-width: 0; }
 .fr-what b { font-size: 13.5px; }
 .fr-what span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fr-right { display: grid; justify-items: end; gap: 3px; }
 .fr-right .pill { margin: 0; font-size: 8px; }
-.fr-amt { color: var(--gold); font-size: 13px; font-weight: 600; }
+.fr-amt { color: var(--gold); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .fr-buyer { color: var(--dim); font-size: 11px; }
 
 .sell-form fieldset.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; }
@@ -199,13 +209,16 @@ button.friend { cursor: pointer; }
 .fr-price .pr-vals { margin-top: 4px; }
 .fr-k { color: var(--muted); font-size: 12px; }
 .sell-form .qr-drop {
-  position: relative; display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 10px;
+  position: relative; display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: var(--r-sm);
   border: 1px dashed #3a4357; background: #10141c; cursor: pointer; color: var(--muted); font-size: 12.5px;
 }
-.qr-drop.over, .qr-drop:hover { border-color: var(--gold); }
+.qr-drop.over { border-color: var(--gold); }
+@media (hover: hover) {
+  .qr-drop:hover { border-color: var(--gold); }
+}
 .qr-drop:focus-within { outline: 2px solid var(--gold); outline-offset: 2px; }
 .qr-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.qr-drop img { width: 64px; height: 64px; object-fit: contain; border-radius: 6px; background: #fff; flex: none; }
+.qr-drop img { width: 64px; height: 64px; object-fit: contain; border-radius: 4px; background: #fff; flex: none; }
 @media (max-width: 560px) { .fr-add { margin-left: 0; } }
 /* ---------- the calendar: picking and the meal panel (ledger.js) ---------- */
 
@@ -215,16 +228,20 @@ button.friend { cursor: pointer; }
 /* Day and meal headings pick their row, so they're buttons that look like the ledger's labels. */
 .lgrid button.dh, .lgrid button.mh { background: none; border: 0; padding: 0 0 2px; font-family: Pixel; cursor: pointer; border-radius: 4px; color: var(--muted); }
 .lgrid button.dh.today { color: var(--text); }
-.lgrid button.dh:hover:not(:disabled), .lgrid button.mh:hover:not(:disabled) { color: var(--gold); }
-.lgrid button.mh:hover:not(:disabled) svg { opacity: 1; }
+@media (hover: hover) {
+  .lgrid button.dh:hover:not(:disabled), .lgrid button.mh:hover:not(:disabled) { color: var(--gold); }
+  .lgrid button.mh:hover:not(:disabled) svg { opacity: 1; }
+}
 .lgrid button.dh:disabled, .lgrid button.mh:disabled { cursor: default; }
 .lgrid button.dh:focus-visible, .lgrid button.mh:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .dh span.q { color: color-mix(in srgb, var(--gold) 80%, var(--muted)); }
 .dh i { font-style: normal; }
 .lgrid .cell { cursor: pointer; }
 .lgrid .cell:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.lgrid .cell.is-open:hover .ghost { opacity: .55; }
-.lgrid .cell.is-open:hover .sell-tag { opacity: 1; }
+@media (hover: hover) {
+  .lgrid .cell.is-open:hover .ghost { opacity: .55; }
+  .lgrid .cell.is-open:hover .sell-tag { opacity: 1; }
+}
 
 /* Picked meals: a solid gold edge and a tick, so a pick of several reads at a glance. */
 .cell.picked { border: 2px solid var(--gold); background: color-mix(in srgb, var(--gold) 9%, var(--slot)); }
@@ -235,10 +252,10 @@ button.friend { cursor: pointer; }
 }
 .cell.kept .stamp { color: var(--muted); }
 .cell.kept .ghost { opacity: .18; }
-.cell.issue { border: 1px solid #ff6b5b; box-shadow: 0 0 8px rgba(255, 107, 91, .35); }
+.cell.issue { border: 1px solid #ff6b5b; }
 .cell.retry { animation: ring 2.4s ease-out infinite; }
 .sw.p { border: 2px solid var(--gold); background: color-mix(in srgb, var(--gold) 12%, var(--slot)); }
-.sw.x { border-color: #ff6b5b; box-shadow: 0 0 6px rgba(255, 107, 91, .45); }
+.sw.x { border-color: #ff6b5b; }
 
 .side-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
 .cal-multi {
@@ -247,26 +264,30 @@ button.friend { cursor: pointer; }
 }
 .cal-multi[hidden] { display: none; }
 .cal-multi i { width: 9px; height: 9px; border-radius: 2px; border: 1px solid currentColor; }
-.cal-multi:hover { color: var(--text); background: var(--slot-hi); }
+@media (hover: hover) {
+  .cal-multi:hover { color: var(--text); background: var(--slot-hi); }
+}
 .cal-multi.on { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 60%, transparent); }
 .cal-multi.on i { background: var(--gold); border-color: var(--gold); box-shadow: inset 0 0 0 2px #141923; }
 .cal-multi:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 /* The panel, with a meal or a pick open in it. */
-.panel.calm { background: linear-gradient(rgba(16, 0, 16, .95), rgba(16, 0, 16, .95)) padding-box, linear-gradient(180deg, #3a1a90, #1c0a55) border-box; }
+.panel.calm { background: var(--panel); border-color: var(--line); }
 .cal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .cal-head > div { min-width: 0; }
 .cal-x { flex: none; display: grid; place-items: center; margin: -2px -4px 0 0; padding: 0; color: var(--text); }
 .cal-x svg { width: 10px; height: 10px; }
 .cal-sum { margin-top: 6px; font-size: 12.5px; }
-.cal-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; max-height: 96px; overflow: auto; }
+.cal-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; max-height: 96px; overflow: auto; scrollbar-width: thin; }
 .cal-chip {
   display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px 3px 5px; border-radius: 6px; cursor: pointer;
   background: var(--slot); border: 1px solid var(--line); color: var(--text); font: 500 11.5px var(--sans);
 }
 .cal-chip svg { width: 11px; height: 11px; }
 .cal-chip.on { border-style: dashed; border-color: color-mix(in srgb, var(--gold) 60%, transparent); }
-.cal-chip:hover { border-color: #ff6b5b; text-decoration: line-through; text-decoration-color: #ff6b5b; }
+@media (hover: hover) {
+  .cal-chip:hover { border-color: #ff6b5b; text-decoration: line-through; text-decoration-color: #ff6b5b; }
+}
 .cal-chip:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 .plan-rule { font-size: 12px; }
 .plan-rule .nav-link { white-space: nowrap; }
@@ -276,11 +297,13 @@ button.friend { cursor: pointer; }
 
 .plan-fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
 .plan-fieldset:disabled { opacity: .5; }
+.plan-fieldset:disabled .sell-sw:disabled { opacity: 1; }
 /* Side by side only when each box has room for the rupee sign and four digits. */
 .cal-form .pr-vals { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin: 14px 0 10px; }
 .cal-form .sell-note { margin-top: 8px; font-size: 12px; }
 .cal-form .sell-axis { font-size: 10.5px; }
-.cal-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 10px; margin-top: 14px; align-items: start; }
+.cal-form .cal-time { margin-top: 14px; }
+.cal-form .sell-switches { margin-top: 14px; }
 
 /* Posting time: the price boxes' −/+ box around a clock time. */
 .cal-time .pr-in { cursor: default; }
@@ -291,30 +314,9 @@ button.friend { cursor: pointer; }
 .cal-time-v .cur { padding: 0; font: 400 13px/1 var(--sans); opacity: .8; text-shadow: none; }
 .cal-time-v small { font: 700 7px Pixel; letter-spacing: .3px; color: var(--muted); text-shadow: none; }
 .cal-time .pr-in button:disabled { opacity: .35; cursor: default; background: var(--slot); color: var(--text); }
-.cal-time .sell-note { margin: 2px 2px 0; font-size: 11.5px; }
+.cal-time .sell-note { margin: 2px 0 0; font-size: 11.5px; }
 
-/* Autopilot: a switch the height of the −/+ boxes, blue when on like the sell sheet's. */
-.cal-switch {
-  position: relative; display: flex; align-items: center; gap: 8px; width: 100%; height: 42px; padding: 0 12px; border-radius: 10px; cursor: pointer;
-  background: #0c0f14; border: 1px solid var(--line); color: var(--dim); font: 700 11px Pixel; letter-spacing: .4px; text-align: left;
-}
-.cal-switch b { font: 700 14px/1 Pixel; }
-.cal-knob {
-  position: absolute; right: 10px; top: 50%; width: 30px; height: 16px; margin-top: -8px; border-radius: 5px;
-  background: var(--slot); border: 1px solid var(--line); transition: background .12s, border-color .12s;
-}
-.cal-knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 3px; background: var(--dim); transition: transform .12s, background .12s; }
-.cal-switch:hover { border-color: #3a4357; }
-.cal-switch:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.cal-switch.on { color: #5aa9ff; border-color: color-mix(in srgb, #5aa9ff 70%, transparent); background: color-mix(in srgb, #5aa9ff 10%, #0c0f14); }
-.cal-switch.on .cal-knob { background: color-mix(in srgb, #5aa9ff 30%, var(--slot)); border-color: #5aa9ff; }
-.cal-switch.on .cal-knob::after { transform: translateX(14px); background: #5aa9ff; }
-.cal-switch.gold.on { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 70%, transparent); background: color-mix(in srgb, var(--gold) 10%, #0c0f14); }
-.cal-switch.gold.on .cal-knob { background: color-mix(in srgb, var(--gold) 30%, var(--slot)); border-color: var(--gold); }
-.cal-switch.gold.on .cal-knob::after { background: var(--gold); }
-.cal-auto .sell-note, .cal-ignore .sell-note { margin: 2px 2px 0; font-size: 11.5px; }
-.cal-ignore { margin-top: 12px; }
-
+.panel .pr-in, .panel .sell-btn, .panel .sell-switches { border-radius: 4px; }
 .cal-acts { justify-content: flex-start; margin-top: 14px; }
 .cal-acts .sell-btn { padding: 9px 11px; font-size: 8px; }
 .cal-done { margin: 8px 0 0; font-size: 12px; color: var(--veg); }
@@ -370,7 +372,7 @@ button.friend { cursor: pointer; }
 .cal-xname b { color: var(--text); font-weight: 600; }
 .cal-xic { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; background: #1a1608; border: 1px solid color-mix(in srgb, var(--egg) 45%, transparent); }
 .cal-xic svg { width: 10px; height: 11px; }
-.cal-xrate { margin-left: auto; font: 400 8px Pixel; color: var(--gold); }
+.cal-xrate { margin-left: auto; font: 400 8px Pixel; color: var(--gold); font-variant-numeric: tabular-nums; }
 .cal-xpills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
 .xpill { padding: 2px 6px 3px; border-radius: 99px; border: 1px solid currentColor; font: 700 7px Pixel; letter-spacing: .3px; white-space: nowrap; }
 .xpill.left { color: var(--egg); background: color-mix(in srgb, var(--egg) 10%, transparent); }
@@ -383,14 +385,16 @@ button.friend { cursor: pointer; }
 .cal-xslots { display: grid; gap: 4px; margin-top: 8px; }
 .cal-xslot {
   display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 2px 8px; width: 100%; min-width: 0;
-  padding: 6px 9px; border-radius: 8px; border: 1px solid #252c3a; background: var(--slot); color: var(--muted); font: inherit; font-size: 12px; text-align: left;
+  padding: 6px 9px; border-radius: 4px; border: 1px solid #252c3a; background: var(--slot); color: var(--muted); font: inherit; font-size: 12px; text-align: left;
 }
 button.cal-xslot { cursor: pointer; }
-button.cal-xslot:hover:not(:disabled) { background: var(--slot-hi); border-color: color-mix(in srgb, var(--egg) 55%, transparent); }
+@media (hover: hover) {
+  button.cal-xslot:hover:not(:disabled) { background: var(--slot-hi); border-color: color-mix(in srgb, var(--egg) 55%, transparent); }
+}
 button.cal-xslot:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .cal-xslot .n { color: var(--text); font-weight: 600; white-space: nowrap; }
 .cal-xslot b { font: 700 7px Pixel; letter-spacing: .3px; white-space: nowrap; }
-.cal-xslot .p { justify-self: end; font: 400 8px Pixel; color: var(--gold); white-space: nowrap; }
+.cal-xslot .p { justify-self: end; font: 400 8px Pixel; color: var(--gold); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cal-xslot .who { grid-column: 1 / -1; min-width: 0; font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cal-xslot.sel { border-color: color-mix(in srgb, var(--gold) 45%, transparent); } .cal-xslot.sel b { color: var(--gold); }
 .cal-xslot.sch { border-style: dashed; border-color: color-mix(in srgb, var(--gold) 55%, transparent); } .cal-xslot.sch b { color: #5aa9ff; }
@@ -416,14 +420,17 @@ button.cal-xslot:focus-visible { outline: 2px solid var(--gold); outline-offset:
 
 /* Rows reuse the friends' list; the editor is a sell sheet. */
 .rule-row.off { opacity: .62; }
-.rule-row.off:hover, .rule-row.off:focus-visible { opacity: 1; }
+.rule-row.off:focus-visible { opacity: 1; }
+@media (hover: hover) {
+  .rule-row.off:hover { opacity: 1; }
+}
 .rule-row .fr-ic svg { image-rendering: pixelated; }
 .rule-row .fr-what span { white-space: normal; }
 .rule-row .fr-what .rule-err { color: #ff6b5b; }
 .rule-row .fr-buyer { font: 700 7px Pixel; letter-spacing: .4px; text-transform: uppercase; }
-#ruleListError { margin: 10px 2px 0; }
+#ruleListError { margin: 10px 0 0; }
 /* The rule sheet: one label style (tiny pixel caps), one control shape
-   (10px-radius tiles on --slot), gold for what's picked. */
+   (8px-radius tiles on --slot), gold for what's picked. */
 .rule-sheet .sell-head h2 { overflow-wrap: anywhere; }
 .rule-sheet .sell-head .sub { font-size: 12.5px; }
 .rule-fields { display: grid; gap: 18px; min-width: 0; }
@@ -449,11 +456,13 @@ button.cal-xslot:focus-visible { outline: 2px solid var(--gold); outline-offset:
 .rseg-i { position: relative; display: block; min-width: 0; }
 .rseg-i input, .toggle2 input, .rsw input { position: absolute; opacity: 0; pointer-events: none; }
 .rseg-i span {
-  display: grid; place-items: center; height: 38px; border-radius: 10px; cursor: pointer; user-select: none;
+  display: grid; place-items: center; height: 38px; border-radius: var(--r-sm); cursor: pointer; user-select: none;
   background: var(--slot); border: 1px solid var(--line); color: var(--dim); font-size: 12.5px; font-weight: 500;
   transition: background .12s, border-color .12s, color .12s;
 }
-.rseg-i span:hover { background: var(--slot-hi); color: var(--text); }
+@media (hover: hover) {
+  .rseg-i span:hover { background: var(--slot-hi); color: var(--text); }
+}
 .rseg-i input:checked + span {
   color: var(--gold); border-color: color-mix(in srgb, var(--gold) 70%, transparent);
   background: color-mix(in srgb, var(--gold) 12%, var(--slot));
@@ -465,15 +474,17 @@ button.cal-xslot:focus-visible { outline: 2px solid var(--gold); outline-offset:
 
 /* From → until. */
 .rule-dates { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
-.sell-form .rule-dates input { min-width: 0; padding: 9px 10px; border-radius: 10px; color-scheme: dark; }
+.sell-form .rule-dates input { min-width: 0; padding: 9px 10px; border-radius: var(--r-sm); color-scheme: dark; }
 .rd-arrow { color: var(--dim); font-size: 14px; }
 
 /* ₹ Fixed | % Median. */
-.sell-form fieldset.toggle2 { display: flex; margin: 0; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: #0c0f14; }
+.sell-form fieldset.toggle2 { display: flex; margin: 0; padding: 2px; border: 1px solid var(--line); border-radius: var(--r-sm); background: #0c0f14; }
 .toggle2 legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .toggle2 label { display: block; position: relative; }
-.toggle2 span { display: block; padding: 6px 11px; border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--dim); cursor: pointer; user-select: none; }
-.toggle2 span:hover { color: var(--text); }
+.toggle2 span { display: block; padding: 6px 11px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--dim); cursor: pointer; user-select: none; }
+@media (hover: hover) {
+  .toggle2 span:hover { color: var(--text); }
+}
 .toggle2 input:checked + span { background: var(--slot-hi); color: var(--gold); box-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
 .toggle2 input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 1px; }
 
@@ -484,8 +495,9 @@ button.cal-xslot:focus-visible { outline: 2px solid var(--gold); outline-offset:
 /* % Median: a card per meal, then the ₹ range for meals with no median. */
 .rule-rel { display: grid; gap: 8px; }
 .rule-rel .sell-note { margin: 0; font-size: 12px; }
-.rr-row { display: grid; gap: 10px; padding: 12px; border-radius: 12px; background: var(--slot); border: 1px solid var(--line); }
+.rr-row { display: grid; gap: 10px; padding: 12px; border-radius: var(--r-sm); background: var(--slot); border: 1px solid var(--line); }
 .rr-row .pr-vals { margin: 0; }
+.rr-row .pr-in { border-radius: 4px; }
 .rr-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .rr-meal { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
 .rr-meal svg { width: 18px; height: 18px; image-rendering: pixelated; }
@@ -508,7 +520,7 @@ button.cal-xslot:focus-visible { outline: 2px solid var(--gold); outline-offset:
 .rw-val { display: inline-flex; align-items: center; gap: 6px; font: 700 11px Pixel; color: var(--gold); white-space: nowrap; }
 .rw-val i { width: 14px; height: 14px; flex: none; }
 .rw-val i svg { display: block; width: 14px; height: 14px; image-rendering: pixelated; }
-.rw-card { padding: 11px 12px; border-radius: 12px; background: var(--slot); border: 1px solid var(--line); }
+.rw-card { padding: 11px 12px; border-radius: var(--r-sm); background: var(--slot); border: 1px solid var(--line); }
 .rw-sl { display: flex; align-items: center; gap: 10px; }
 .rw-sl .dim { font-size: 11px; color: var(--dim); white-space: nowrap; }
 .rw-sl input[type=range] {
@@ -517,23 +529,26 @@ button.cal-xslot:focus-visible { outline: 2px solid var(--gold); outline-offset:
 }
 .rw-sl input[type=range]::-webkit-slider-thumb {
   -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
-  background: var(--gold); box-shadow: 0 0 0 4px rgba(255, 197, 61, .18); cursor: pointer;
+  background: var(--gold); cursor: pointer;
 }
 .rw-sl input[type=range]::-moz-range-thumb {
   width: 16px; height: 16px; border: 0; border-radius: 50%;
-  background: var(--gold); box-shadow: 0 0 0 4px rgba(255, 197, 61, .18); cursor: pointer;
+  background: var(--gold); cursor: pointer;
 }
 .rw-sl input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(255, 197, 61, .45); }
 .rw-sl input[type=range]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px rgba(255, 197, 61, .45); }
 
 /* On/off rows with a switch on the right. */
-.rule-switches { display: grid; border-radius: 12px; background: var(--slot); border: 1px solid var(--line); overflow: hidden; }
-.sell-form label.rsw { display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: var(--text); cursor: pointer; }
+.rule-switches { display: grid; border-radius: var(--r-sm); background: var(--slot); border: 1px solid var(--line); overflow: hidden; }
+.sell-form label.rsw { display: flex; align-items: center; gap: 12px; padding: 11px 12px; color: var(--text); cursor: pointer; transition: background .12s; }
 .sell-form label.rsw[hidden] { display: none; }
 .rule-switches .rsw + .rsw { border-top: 1px solid var(--line); }
+@media (hover: hover) {
+  .rule-switches label.rsw:hover { background: var(--slot-hi); }
+}
 .rsw-t { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .rsw-t b { font-size: 13px; font-weight: 600; }
-.rsw-t small { color: var(--dim); font-size: 11.5px; }
+.rsw-t small { color: var(--muted); font-size: 11.5px; }
 .rsw i { position: relative; flex: none; width: 38px; height: 22px; border-radius: 11px; background: #0c0f14; box-shadow: inset 0 0 0 1px var(--line); transition: background .15s; }
 .rsw i::after {
   content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--dim);
@@ -548,10 +563,11 @@ button.cal-xslot:focus-visible { outline: 2px solid var(--gold); outline-offset:
 .rule-preview .sell-note { margin: 0; font-size: 12px; }
 .rule-preview .sell-note:empty { display: none; }
 .rule-preview[hidden], .rule-delete[hidden], #ruleActs[hidden], #ruleActs [hidden] { display: none; }
-.rule-delete { display: grid; gap: 12px; padding: 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, #ff6b5b 45%, transparent); background: color-mix(in srgb, #ff6b5b 6%, transparent); }
+.rule-delete { display: grid; gap: 12px; padding: 12px; border-radius: var(--r-sm); border: 1px solid color-mix(in srgb, #ff6b5b 45%, transparent); background: color-mix(in srgb, #ff6b5b 6%, transparent); }
 .rule-delete .sell-note { margin: 0; font-size: 12px; }
 .sell-form .rule-delete label.rsw { padding: 0; }
 .rule-delete .sell-acts { margin: 0; }
+.rule-delete .sell-btn { border-radius: 4px; }
 #ruleActs { margin-top: 4px; }
 #ruleActs .rule-del { margin-right: auto; }
 @media (max-width: 560px) {
