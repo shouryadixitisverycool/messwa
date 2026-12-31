@@ -16,7 +16,7 @@
 #collectBar .earned { background: var(--gold); }
 #collectBar::after { background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--days, 28) - 2px), rgba(0, 0, 0, .75) calc(100% / var(--days, 28) - 2px) calc(100% / var(--days, 28))); }
 .kpis.six { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 4px; }
-.kpis.six .kpi { padding: 10px 12px; border-radius: 12px; background: var(--slot); border: 1px solid #1e2431; container-type: inline-size; }
+.kpis.six .kpi { padding: 10px 12px; border-radius: var(--r-sm); background: var(--slot); border: 1px solid #1e2431; container-type: inline-size; }
 .kpis.six .kpi b { font-size: 16px; }
 .kpis.six .kpi em { display: block; margin-top: 4px; font-size: 11px; font-style: normal; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -186,14 +186,14 @@ table.sellers .slot-when { color: var(--muted); margin-left: 4px; }
 .fbackbtn { display: grid; place-items: center; width: 26px; padding: 0; }
 .fitem {
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 6px 10px 6px 8px;
-  background: none; border: 0; border-radius: 9px; cursor: pointer; text-align: left; color: var(--text);
+  background: none; border: 0; border-radius: var(--r-sm); cursor: pointer; text-align: left; color: var(--text);
   transition: background .12s;
 }
 .fitem:hover, .fitem:focus-visible { background: var(--slot-hi); outline: none; }
 .fitem > svg { flex: none; opacity: .55; }
 /* Each pick sits in an inventory slot. */
 .ftile {
-  flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px;
+  flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 4px;
   background: var(--bg); border: 1px solid var(--line); box-shadow: inset 0 -2px 0 rgb(0 0 0 / .35);
 }
 .ftile svg { display: block; }

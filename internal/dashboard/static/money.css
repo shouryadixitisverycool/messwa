@@ -112,7 +112,7 @@
 .s-market .pplot .empty-note { padding: var(--sp-2) 0 0; }
 
 .rwho { display: flex; align-items: center; gap: var(--sp-3); }
-.rface { width: 56px; height: 56px; border-radius: var(--r-md); background: var(--calm-2); display: grid; place-items: center; flex: none; }
+.rface { width: 56px; height: 56px; border-radius: var(--r-sm); background: var(--calm-2); display: grid; place-items: center; flex: none; }
 .rface svg { width: 36px; height: 36px; image-rendering: pixelated; }
 .rname { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .rname b { font-size: var(--t-xl); font-weight: var(--w-bold); color: var(--calm-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -191,7 +191,7 @@ button.mpill:active:not(:disabled) { transform: scale(.97); }
 .money button.dh, .money button.mh { background: none; border: 0; padding: 0; cursor: pointer; border-radius: var(--r-sm); }
 .money button.dh:hover, .money button.mh:hover { background: var(--calm-2); }
 
-.money .lgrid .slot { border-radius: var(--r-md); background: var(--calm-2); border-color: var(--calm-line); box-shadow: none; }
+.money .lgrid .slot { border-radius: var(--r-sm); background: var(--calm-2); border-color: var(--calm-line); box-shadow: none; }
 .money .lgrid .slot.out { background: transparent; border-color: transparent; }
 .money .lgrid .slot:not(.cell):not(.out):not(.skel) { background: transparent; border: 1px solid var(--calm-line); opacity: .5; }
 .money .lgrid .slot.skel { background: var(--calm-2); border: 1px solid var(--calm-line); box-shadow: none; }
@@ -229,7 +229,7 @@ button.mpill:active:not(:disabled) { transform: scale(.97); }
 
 .money .side-k { font: var(--w-med) var(--t-xs) var(--sans); color: var(--calm-dim); letter-spacing: 0; text-transform: none; }
 .money .panel {
-  background: var(--calm-2); border: 1px solid var(--calm-line); border-radius: var(--r-md);
+  background: var(--calm-2); border: 1px solid var(--calm-line); border-radius: var(--r-sm);
   box-shadow: none; padding: var(--sp-3);
 }
 .money .panel.calm { background: transparent; }

@@ -497,7 +497,7 @@ button.slot { padding: 0; margin: 0; cursor: pointer; outline: none; -webkit-tap
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 .copies { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
 .copies h3 { margin: 0 0 2px; font: 700 11px Pixel; color: var(--muted); letter-spacing: .5px; }
-.copy { padding: 10px 12px; border-radius: 12px; background: var(--slot); border: 1px solid #1e2431; }
+.copy { padding: 10px 12px; border-radius: var(--r-sm); background: var(--slot); border: 1px solid #1e2431; }
 .copy-meta { display: flex; gap: 8px; align-items: baseline; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
 .copy-meta b { color: var(--text); font-weight: 600; }
 .copy-text { white-space: pre-wrap; overflow-wrap: anywhere; color: #d6c3e6; }
@@ -551,7 +551,7 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
   --accent: var(--m);
   position: relative;
   padding: 12px 14px 12px;
-  border-radius: 14px;
+  border-radius: var(--r-sm);
   background: var(--slot);
   border: 1px solid #1e2431;
   box-shadow: inset 0 2px 0 rgba(0, 0, 0, .32), inset 0 -1px 0 rgba(255, 255, 255, .035);
@@ -743,7 +743,7 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
 .pr-box { display: grid; gap: 6px; min-width: 0; }
 .pr-k { font: 700 8px Pixel; letter-spacing: .5px; color: var(--muted); }
 .pr-in {
-  display: flex; align-items: center; height: 42px; border-radius: 10px; overflow: hidden;
+  display: flex; align-items: center; height: 42px; border-radius: var(--r-sm); overflow: hidden;
   background: #0c0f14; border: 1px solid var(--line);
 }
 .pr-in:focus-within { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(255, 197, 61, .25); }
@@ -764,7 +764,7 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
 .sell-axis .med-l { color: var(--muted); }
 .sell-note { margin: 16px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
 .sell-when {
-  margin: 12px 0 0; padding: 9px 12px; border-radius: 10px; font-size: 12.5px; line-height: 1.5; color: var(--muted);
+  margin: 12px 0 0; padding: 9px 12px; border-radius: var(--r-sm); font-size: 12.5px; line-height: 1.5; color: var(--muted);
   border: 1px dashed color-mix(in srgb, var(--gold) 55%, transparent); background: color-mix(in srgb, var(--gold) 6%, transparent);
 }
 .sell-when b { color: var(--gold); }
@@ -772,7 +772,7 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
 .sell-err:empty { display: none; }
 .sell-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
 .sell-btn {
-  padding: 10px 14px; border-radius: 10px; background: var(--slot); border: 1px solid var(--line);
+  padding: 10px 14px; border-radius: var(--r-sm); background: var(--slot); border: 1px solid var(--line);
   color: var(--text); font: 700 9px Pixel; letter-spacing: .4px; cursor: pointer; text-decoration: none;
 }
 .sell-btn:hover { background: var(--slot-hi); }
@@ -782,7 +782,7 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
 .sell-btn:disabled { opacity: .45; cursor: default; filter: none; }
 
 .sell-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
-.sell-sum .st { display: grid; gap: 4px; padding: 9px 10px; border-radius: 10px; background: var(--slot); border: 1px solid var(--line); }
+.sell-sum .st { display: grid; gap: 4px; padding: 9px 10px; border-radius: var(--r-sm); background: var(--slot); border: 1px solid var(--line); }
 .sell-sum span { font: 700 7px Pixel; letter-spacing: .5px; color: var(--muted); }
 .sell-sum b { font: 600 14px var(--sans); font-variant-numeric: tabular-nums; }
 .sell-sum b.gold { color: var(--gold); }
@@ -816,7 +816,7 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
 .auto-note b { color: var(--gold); font-weight: 600; }
 .auto-note[hidden] { display: none; }
 .sell-switches {
-  display: grid; margin-top: 12px; border-radius: 12px;
+  display: grid; margin-top: 12px; border-radius: var(--r-sm);
   background: var(--slot); border: 1px solid var(--line); overflow: hidden;
 }
 .sell-sw {

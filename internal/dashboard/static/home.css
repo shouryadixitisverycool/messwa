@@ -214,7 +214,7 @@ button.rail-node:focus-visible .rail-dot { outline: 2px solid var(--calm-accent)
 .fix-row { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4); }
 .fix-ic {
   flex: none; display: grid; place-items: center;
-  width: 40px; height: 40px; border-radius: var(--r-md);
+  width: 40px; height: 40px; border-radius: var(--r-sm);
   color: var(--tone);
   background: color-mix(in srgb, var(--tone) 12%, transparent);
 }
@@ -268,7 +268,7 @@ button.rail-node:focus-visible .rail-dot { outline: 2px solid var(--calm-accent)
   background: var(--calm-1); border: 1px solid var(--calm-line);
   border-radius: var(--r-lg); padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4);
 }
-.home .nudge-icon { width: 40px; height: 40px; border-radius: var(--r-md); background: var(--calm-2); border: 0; }
+.home .nudge-icon { width: 40px; height: 40px; border-radius: var(--r-sm); background: var(--calm-2); border: 0; }
 .home .nudge-line { font: var(--w-med) var(--t-md) / var(--lh-tight) var(--sans); color: var(--calm-text); letter-spacing: 0; }
 .home .nudge-what { color: var(--calm-muted); font-size: var(--t-sm); }
 .home .nudge-go {
@@ -281,9 +281,9 @@ button.rail-node:focus-visible .rail-dot { outline: 2px solid var(--calm-accent)
 .fix-panel {
   display: flex; flex-direction: column; align-items: center; gap: var(--sp-3);
   margin: 0 var(--sp-3) var(--sp-3); padding: var(--sp-4);
-  border-radius: var(--r-md); background: var(--calm-2);
+  border-radius: var(--r-sm); background: var(--calm-2);
 }
-.fix-qr { width: min(240px, 100%); aspect-ratio: 1; border-radius: var(--r-sm); background: #fff; padding: var(--sp-2); }
+.fix-qr { width: min(240px, 100%); aspect-ratio: 1; border-radius: 4px; background: #fff; padding: var(--sp-2); }
 .fix-panel-text { margin: 0; text-align: center; font-size: var(--t-sm); color: var(--calm-muted); max-width: 32ch; }
 
 @media (max-width: 720px) {
