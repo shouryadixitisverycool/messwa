@@ -199,7 +199,7 @@ function cellNode(date, c) {
     p.append(el('span', 'r', '₹'), t.min === t.max ? String(t.min) : `${t.min}-${t.max}`);
     if (c.diet) n.append(span('diet', dietMark(c.diet)));
     n.append(span('messg', messIcon(c.mess)), p, el('span', 'live-dot'));
-    if (t.autopilot) n.append(el('span', 'auto-tag', '✈'));
+    if (t.autopilot) { const a = el('span', 'auto-tag'); a.append(uiIcon('send')); n.append(a); }
   } else if (c.state === 'scheduled') {
     const sc = c.schedule;
     const p = el('div', 'price range');
@@ -207,7 +207,7 @@ function cellNode(date, c) {
     if (c.diet) n.append(span('diet', dietMark(c.diet)));
     // No mess icon: the tag's time needs the room.
     n.append(p, el('span', 'sell-tag', hm(sc.at)));
-    if (sc.autopilot) n.append(el('span', 'auto-tag', '✈'));
+    if (sc.autopilot) { const a = el('span', 'auto-tag'); a.append(uiIcon('send')); n.append(a); }
   } else if (c.state === 'unknown') {
     n.append(el('div', 'ghost', '?'));
   } else {

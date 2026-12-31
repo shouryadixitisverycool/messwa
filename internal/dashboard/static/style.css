@@ -881,6 +881,8 @@ a.copy.linked { display: block; text-decoration: none; color: inherit; cursor: p
 .sell-sw.on i { background: color-mix(in srgb, var(--gold) 30%, #0c0f14); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 70%, transparent); }
 .sell-sw.on i::after { transform: translateX(16px); background: var(--gold); }
 
+.ui-ic { width: max(1em, 11px); height: max(1em, 11px); display: inline-block; vertical-align: -0.15em; flex: none; }
+
 /* ---------- loading placeholders ---------- */
 
 .skel {

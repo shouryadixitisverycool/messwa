@@ -38,8 +38,8 @@ function reason(b) {
   if (/lowest/.test(n)) return ['↓', 'BELOW LOWEST'];
   if (/couldn't read|could not read/.test(n)) return ['?', 'UNREADABLE'];
   if (/other than WhatsApp Pay/.test(n)) return ['₹', 'OTHER PAYMENT'];
-  if (/says they paid/.test(n)) return ['💸', 'SAYS PAID'];
-  if (/limit of/.test(n)) return ['✉', 'MSG LIMIT'];
+  if (/says they paid/.test(n)) return [{ icon: 'banknote' }, 'SAYS PAID'];
+  if (/limit of/.test(n)) return [{ icon: 'mail' }, 'MSG LIMIT'];
   if (/matches no price/.test(n)) return ['≠', 'WRONG AMOUNT'];
   return ['!', 'NEEDS YOU'];
 }
@@ -49,20 +49,19 @@ const STATE_WORD = {
   timed_out: 'timed out', bought: 'bought it', skipped: 'skipped', told_sold: 'told sold', parked: 'needs you', handed_off: 'handed to you',
 };
 
-// look is how a buyer tile reads: border class, badge, the chip under it.
+// look is the visual class for a buyer's state in the buyer sheet.
 function look(b, v) {
-  if (b.muted) return { cls: 'gone', badge: '🔇', chip: 'MUTED', tone: C.dim };
-  const price = b.agreed || b.offer || b.ask;
-  if (b.state === 'bought') return { cls: 'won', badge: '✓', chip: rup(b.asked || b.agreed || price), tone: C.veg };
+  if (b.muted) return { cls: 'gone', tone: C.dim };
+  if (b.state === 'bought') return { cls: 'won', tone: C.veg };
   // Once the task is over a parked buyer no longer needs you, unless they
   // paid and are owed a refund.
-  if (b.refund || b.refund_unknown || (b.state === 'parked' && v.state === 'active')) return { cls: 'need', badge: '!', chip: b.offer ? rup(b.offer) : reason(b)[0], tone: C.red };
-  if (b.state === 'offered') return { cls: 'pay', ring: true, chip: '', tone: C.veg };
-  if (sentPicture(b)) return { cls: 'chk', badge: '?', chip: `🖼${b.agreed || b.asked ? rup(b.agreed || b.asked) : ''}`, tone: C.egg };
-  if (b.state === 'agreed') return { cls: 'wait', chip: `⏳${rup(b.agreed)}`, tone: C.gold };
-  if (b.state === 'negotiating' || b.state === 'queued') return { cls: 'talk', chip: b.offer ? rup(b.offer) : '…', tone: C.blue };
-  if (b.state === 'handed_off') return { cls: 'chk', badge: '→', chip: price ? rup(price) : '', tone: C.egg };
-  return { cls: 'gone', chip: '✕', tone: C.dim };
+  if (b.refund || b.refund_unknown || (b.state === 'parked' && v.state === 'active')) return { cls: 'need', tone: C.red };
+  if (b.state === 'offered') return { cls: 'pay', tone: C.veg };
+  if (sentPicture(b)) return { cls: 'chk', tone: C.egg };
+  if (b.state === 'agreed') return { cls: 'wait', tone: C.gold };
+  if (b.state === 'negotiating' || b.state === 'queued') return { cls: 'talk', tone: C.blue };
+  if (b.state === 'handed_off') return { cls: 'chk', tone: C.egg };
+  return { cls: 'gone', tone: C.dim };
 }
 
 // ---------- open sales ----------
@@ -119,7 +118,7 @@ function ledgerCell(date, meal) {
 
 function stateWord(b, l) {
   if (b.muted) return 'muted';
-  if (l.cls === 'need') { const [ic, w] = reason(b); return `${ic} ${w.toLowerCase()}`; }
+  if (l.cls === 'need') { const [ic, w] = reason(b); return typeof ic === 'string' ? `${ic} ${w.toLowerCase()}` : w.toLowerCase(); }
   if (sentPicture(b)) return 'sent a picture';
   return STATE_WORD[b.state] || b.state;
 }
@@ -212,7 +211,7 @@ function openBuyerSheet(v, key, keep) {
   f.append(svgEl(face(b.key)));
   const who = el('div', 'sb-who');
   const nm = el('div', 'sb-name', b.name || b.phone || 'Buyer');
-  if (b.saved) nm.append(el('span', 'hrt', ' ♥'));
+  if (b.saved) { const h = el('span', 'hrt', ' '); h.append(uiIcon('heart')); nm.append(h); }
   who.append(nm);
   if (b.phone) {
     const ph = el('div', 'sb-phone');
@@ -240,7 +239,9 @@ function openBuyerSheet(v, key, keep) {
   const acts = el('div', 'sb-acts');
   const link = chatLink(b);
   const chat = el(link ? 'a' : 'span', 'sb-act chat');
-  chat.append(el('b', '', '💬'), el('span', '', 'CHAT'));
+  const cb = el('b');
+  cb.append(uiIcon('message-circle'));
+  chat.append(cb, el('span', '', 'CHAT'));
   if (link) {
     chat.href = link;
     if (link.startsWith('https:')) { chat.target = '_blank'; chat.rel = 'noopener noreferrer'; }
@@ -250,7 +251,7 @@ function openBuyerSheet(v, key, keep) {
   acts.append(chat);
   if (v.state === 'active') {
     acts.append(saleActionButton('✓', 'SOLD + SEND QR', () => saleActionForm(v, 'sold', b)));
-    acts.append(saleActionButton(b.muted ? '🔈' : '🔇', b.muted ? 'UNMUTE' : 'MUTE', () => saleActionForm(v, b.muted ? 'unmute' : 'mute', b)));
+    acts.append(saleActionButton(uiIcon(b.muted ? 'volume-2' : 'volume-x'), b.muted ? 'UNMUTE' : 'MUTE', () => saleActionForm(v, b.muted ? 'unmute' : 'mute', b)));
   }
   sheet.append(acts);
   tickSales();
@@ -263,12 +264,13 @@ const PAY_TURN = 300;
 // buyerStatus says in words where the buyer stands, with the amount or a
 // countdown beside it and, for a timer, a bar that drains.
 function buyerStatus(b, v, l) {
-  let tone, title, body = b.note || '', big = null, from = 0, until = 0;
+  let tone, title, titleIcon = null, body = b.note || '', big = null, from = 0, until = 0;
   if (b.muted) {
     [tone, title, body] = ['dim', 'MUTED', 'The bot sends this buyer nothing for this sale.'];
   } else if (l.cls === 'need') {
     const [ic, w] = reason(b);
-    [tone, title] = ['red', `${ic} ${w}`];
+    if (typeof ic === 'string') [tone, title] = ['red', `${ic} ${w}`];
+    else { tone = 'red'; titleIcon = ic.icon; title = w; }
     if (b.refund || b.offer) big = rup(b.refund || b.offer);
   } else if (b.state === 'offered') {
     [tone, title] = ['grn', `ASKED TO PAY ${rup(b.asked || b.agreed)}`];
@@ -296,7 +298,10 @@ function buyerStatus(b, v, l) {
     big = el('b', 'big', big);
   }
   if (big) box.append(big);
-  box.append(el('b', 'ttl', title));
+  const ttl = el('b', 'ttl');
+  if (titleIcon) ttl.append(uiIcon(titleIcon), ' ' + title);
+  else ttl.textContent = title;
+  box.append(ttl);
   if (body) box.append(el('p', '', body));
   if (!until) return box;
   const wrap = el('div', 'sb-statusw');
@@ -365,7 +370,11 @@ function haggleRounds(b, v) {
     let bot;
     if (r.bot != null) {
       bot = el('span', 'bot' + (r.deal ? ' deal' : ''));
-      bot.append(el('small', '', r.deal ? 'Deal' : r.lock ? 'Bot, lowest' : 'Bot'), el('em', '', (r.deal ? '✓ ' : r.lock ? '🔒' : '') + rup(r.bot)));
+      const em = el('em');
+      if (r.deal) em.append('✓ ');
+      else if (r.lock) em.append(uiIcon('lock'), ' ');
+      em.append(rup(r.bot));
+      bot.append(el('small', '', r.deal ? 'Deal' : r.lock ? 'Bot, lowest' : 'Bot'), em);
     } else if (r.stop) {
       bot = el('span', 'bot stop', 'Stopped, asked you');
     } else {
@@ -377,7 +386,7 @@ function haggleRounds(b, v) {
   return box;
 }
 
-// payPips: asked, paid, read, QR, ✅ for one buyer's turn.
+// payPips: asked, paid, read, QR, tick for one buyer's turn.
 function payPips(b, v) {
   const mine = v.pay && v.pay.buyer === b.key;
   const paid = has(b, 'payment') || (mine && v.pay.paid);
@@ -385,16 +394,18 @@ function payPips(b, v) {
   const rec = last(b, 'recovery');
   const sent = has(b, 'qr_sent') || (mine && v.pay.state === 'sent');
   const steps = [
-    ['🔒', 'ASKED', has(b, 'prompt') || mine ? 'ok' : ''],
+    [uiIcon('lock'), 'ASKED', has(b, 'prompt') || mine ? 'ok' : ''],
     ['₹', 'PAID', paid || unreadable ? 'ok' : sentPicture(b) ? 'warn' : b.state === 'timed_out' ? 'bad' : ''],
-    ['👁', 'READ', paid ? 'ok' : unreadable ? (b.state === 'offered' ? 'go' : 'bad') : ''],
+    [uiIcon('eye'), 'READ', paid ? 'ok' : unreadable ? (b.state === 'offered' ? 'go' : 'bad') : ''],
     ['▣', 'QR', sent ? 'ok' : ''],
-    ['✅', 'TICK', sent && v.ticked ? 'ok' : ''],
+    [uiIcon('check-circle'), 'TICK', sent && v.ticked ? 'ok' : ''],
   ];
   const box = el('div', 'pips');
   steps.forEach(([ic, word, st], i) => {
     const p = el('div', 'pip ' + st);
-    p.append(el('span', 'c', ic));
+    const c = el('span', 'c');
+    c.append(ic);
+    p.append(c);
     if (i === 2 && unreadable && !paid) {
       const t = el('span', 'tries');
       for (let k = 1; k <= 6; k++) t.append(el('i', rec && k <= rec.n ? 'on' : ''));
@@ -411,7 +422,11 @@ function payPips(b, v) {
 function saleActionButton(glyph, label, action) {
   const b = el('button', 'sb-act');
   b.type = 'button';
-  if (glyph) b.append(el('b', '', glyph));
+  if (glyph) {
+    const ic = el('b');
+    ic.append(glyph);
+    b.append(ic);
+  }
   b.append(el('span', '', label));
   b.addEventListener('click', action);
   return b;

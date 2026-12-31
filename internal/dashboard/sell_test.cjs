@@ -77,6 +77,11 @@ function makeSellFixture() {
       if (text != null) e.textContent = text;
       return e;
     },
+    uiIcon: (name, cls) => {
+      const e = new Element('svg', cls ? `ui-ic ${cls}` : 'ui-ic');
+      e.dataset.icon = name;
+      return e;
+    },
     cap: (s) => (s ? s[0].toUpperCase() + s.slice(1) : ''),
     rupees: (n) => `₹${Math.round(n)}`,
     hideTip: () => {},
@@ -207,6 +212,35 @@ test('scheduleView shows ignore-unregistered toggle for scheduled extras and bum
   assert.equal(f.reloaded(), 1);
   const swAfter = f.sheet.querySelector('[data-setting="ignore-unregistered"]');
   assert.equal(swAfter.attrs['aria-checked'], 'false');
+});
+
+test('scheduleView uses play and clock line icons on primary tools', () => {
+  const f = makeSellFixture();
+  const base = {
+    meal: 'dinner',
+    mess: 'palash',
+    diet: 'veg',
+    start: 1794835200,
+    end: 1794842400,
+    state: 'scheduled',
+    schedule: { id: 45, revision: 1, at: 1794834300, min: 45, max: 65, autopilot: true, ignore_unregistered: true },
+  };
+  const collectIcons = (root) => {
+    const out = [];
+    const walk = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (n.tag === 'svg' && n.dataset.icon) out.push(n.dataset.icon);
+      for (const c of n.children || []) walk(c);
+    };
+    walk(root);
+    return out;
+  };
+
+  f.sell.open('2026-11-16', base);
+  assert.deepEqual(collectIcons(f.sheet), ['play']);
+
+  f.sell.open('2026-11-16', { ...base, opens: 1794828000, opens_after: 'snacks' });
+  assert.deepEqual(collectIcons(f.sheet), ['clock']);
 });
 
 test('sell sheet uses specific action labels across schedule, price and sold views', () => {

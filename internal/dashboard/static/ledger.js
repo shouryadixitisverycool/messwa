@@ -673,8 +673,10 @@ function calTimeBox(c, f, changed) {
   out.setAttribute('aria-valuemax', String(hi));
   const when = el('p', 'sell-note pr-when');
   const draw = () => {
-    if (c) out.replaceChildren(el('span', 'cur', '⏰'), hm(calAt(c, f.off)));
-    else out.replaceChildren(el('span', 'cur', '⏰'), `${Math.abs(f.off)}`, el('small', '', f.off < 0 ? ' MIN BEFORE' : f.off > 0 ? ' MIN AFTER' : ' AT START'));
+    const cur = el('span', 'cur');
+    cur.append(uiIcon('clock'));
+    if (c) out.replaceChildren(cur, hm(calAt(c, f.off)));
+    else out.replaceChildren(cur, `${Math.abs(f.off)}`, el('small', '', f.off < 0 ? ' MIN BEFORE' : f.off > 0 ? ' MIN AFTER' : ' AT START'));
     out.setAttribute('aria-valuenow', String(f.off));
     out.setAttribute('aria-valuetext', c ? `${hm(calAt(c, f.off))}, ${offWords(f.off)}` : offWords(f.off));
     minus.disabled = f.off <= lo;
@@ -907,7 +909,9 @@ function calXSlot(date, c, x, s) {
   }
   const t = s.task, sc = s.schedule;
   const price = t ? priceText(t) : sc ? priceText(sc) : s.amount ? rupees(s.amount) : '';
-  const tag = el('b', '', s.state === 'scheduled' && sc ? `⏰ ${hm(sc.at)}` : word);
+  const tag = el('b');
+  if (s.state === 'scheduled' && sc) tag.append(uiIcon('clock'), ' ' + hm(sc.at));
+  else tag.textContent = word;
   b.append(el('span', 'n', `${x.name}${n ? ' ' + n : ''}`), tag, el('span', 'p', price));
   if (s.buyer) b.append(el('span', 'who', s.buyer));
   b.setAttribute('aria-label', `${x.name}${n ? ' ' + n : ''}: ${word.toLowerCase()}${price ? ', ' + price : ''}${s.buyer ? ', ' + s.buyer : ''}`);
