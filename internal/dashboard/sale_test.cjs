@@ -75,6 +75,43 @@ test('a payment with no readable amount stays plain text', () => {
   assert.equal(payCtx.payCard({ text: 'Amount unavailable.\nNote: lunch', at: 1 }), null);
 });
 
+test('saleActionForm uses specific verb + object submit labels', () => {
+  const mk = (tag, cls, text) => ({
+    tag, cls, textContent: text ?? '', children: [], attrs: {},
+    classList: { add() {} },
+    append(...c) { this.children.push(...c); },
+    replaceChildren(...c) { this.children = c; },
+    setAttribute(k, v) { this.attrs[k] = v; },
+    addEventListener() {},
+    querySelectorAll() { return []; },
+  });
+  const sheet = mk('div', 'sheet');
+  const modal = { hidden: true };
+  const formCtx = vm.createContext({
+    setInterval() {},
+    el: mk,
+    sheet,
+    modal,
+    hideTip() {},
+    closeModal() {},
+    Option: function Option(text, value) { return { text, value }; },
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'static/sale.js'), 'utf8') + '\nthis.saleActionForm = saleActionForm;', formCtx);
+  const all = (n) => [n, ...(n.children || []).flatMap((c) => (c && typeof c === 'object' ? all(c) : []))];
+  const submitLabel = (action) => {
+    const b = { key: 'b1', name: 'Rohan', phone: '+91 98765 00001', agreed: 60 };
+    formCtx.saleActionForm({ id: 1, meal: 'lunch', base_meal: 'lunch', buyers: [b] }, action, b);
+    const btn = all(sheet).find((n) => n.tag === 'button' && n.type === 'submit');
+    return btn.children[1].textContent;
+  };
+  assert.equal(submitLabel('sold'), 'MARK SOLD + SEND QR');
+  assert.ok(all(sheet).some((n) => typeof n.textContent === 'string' && n.textContent.startsWith('Only mark sold after you sold the meal.')));
+  assert.equal(submitLabel('mute'), 'MUTE BUYER');
+  assert.equal(submitLabel('unmute'), 'UNMUTE BUYER');
+  assert.equal(submitLabel('add'), 'ADD BUYER');
+  assert.equal(submitLabel('stop'), 'STOP SELLING');
+});
+
 function makeActionFixture() {
   class Elem {
     constructor(tag = 'div', cls = '', text = '') {
@@ -191,7 +228,7 @@ test('saleActionForm places CANCEL on the left and primary/destructive submit on
   assert.deepEqual(texts(soldActs[0]), ['CANCEL']);
   assert.equal(soldActs[0].type, 'button');
   assert.ok(!soldActs[0].classList.contains('primary'));
-  assert.deepEqual(texts(soldActs[1]), ['✓', 'CONFIRM']);
+  assert.deepEqual(texts(soldActs[1]), ['✓', 'MARK SOLD + SEND QR']);
   assert.equal(soldActs[1].type, 'submit');
   assert.ok(soldActs[1].classList.contains('primary'));
 
