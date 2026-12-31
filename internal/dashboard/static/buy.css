@@ -1,8 +1,8 @@
 /* The Buy tab: the market board in its arcade look (style.css), under the
    calm shell. Only page layout lives here. */
 
-.app.buy { padding-top: 16px; gap: 14px; }
-.app.buy .day { padding: 0 0 14px; }
+.app.buy { padding-top: var(--sp-4); }
+.app.buy .day { padding: 0 0 var(--sp-4); }
 
 /* The key legend, opened with ? or the KEYS button. */
 .app.buy .hint {
@@ -15,7 +15,7 @@
 .ctl.help[aria-expanded="true"] .q { color: var(--gold); }
 
 @media (max-width: 640px) {
-  .app.buy { padding-top: 8px; }
+  .app.buy { padding-top: var(--sp-2); }
   /* style.css hides the legend on phones; ? from a keyboard still opens it. */
   .app.buy .hint:not([hidden]) { display: flex; }
 }

@@ -70,6 +70,14 @@ type manualSoldError struct{ detail string }
 
 func (e manualSoldError) Error() string { return "sold by you: " + e.detail }
 
+func buyerJIDError(err error) error {
+	msg := err.Error()
+	if strings.Contains(msg, "WhatsApp JID") {
+		return errors.New("buyer must be a phone number with country code")
+	}
+	return errors.New(strings.Replace(msg, "-peer", "buyer", 1))
+}
+
 // soldBuyer names the buyer of a manual sale. It returns the peer to
 // record ("" for a name alone) and the name. A phone number or JID that
 // matches one of the task's buyers records them as stored.
@@ -83,7 +91,7 @@ func (m *sellManager) soldBuyer(ctx context.Context, id int64, who, name string)
 	}
 	jid, err := parseBuyerJID(who)
 	if err != nil {
-		return "", "", errors.New(strings.Replace(err.Error(), "-peer", "buyer", 1))
+		return "", "", buyerJIDError(err)
 	}
 	peers := m.peerForms(ctx, jid)
 	buyers, err := m.st.SellTaskBuyers(ctx, id)
@@ -142,7 +150,7 @@ func (m *sellManager) MarkSold(ctx context.Context, id int64, who, name string, 
 	case err != nil:
 		return err
 	case state == "sending" || state == "sent":
-		return errors.New("the bot already sold this meal; check sell_task_status")
+		return errors.New("the bot already sold this meal; check your active sales")
 	}
 	peer, name, err := m.soldBuyer(ctx, id, who, name)
 	if err != nil {
@@ -196,7 +204,7 @@ func (m *sellManager) MarkSold(ctx context.Context, id int64, who, name string, 
 			return err
 		default:
 			ms.releaseExtra()
-			return errors.New("the task ended before the sale could be recorded; check sell_task_status")
+			return errors.New("this sale ended before it could be recorded; check your active sales")
 		}
 	case <-ctx.Done():
 		return ctx.Err()
@@ -233,9 +241,9 @@ func (m *sellManager) runningActive(ctx context.Context, id int64) (*runningTask
 	case t == nil:
 		return nil, fmt.Errorf("no sell task %d", id)
 	case t.State != store.TaskActive:
-		return nil, fmt.Errorf("sell task %d is %s", id, t.State)
+		return nil, fmt.Errorf("this sale is no longer running (%s)", t.State)
 	}
-	return nil, fmt.Errorf("sell task %d is not running in this messwa; try again once run is up", id)
+	return nil, errors.New("this sale isn't ready yet; try again in a moment")
 }
 
 // finishManualSale runs in the task once MarkSold stopped it, however the
@@ -441,7 +449,7 @@ func (m *sellManager) acceptAdded(t store.SellTask, gate *taskGate, queue *offer
 func (m *sellManager) AddBuyer(ctx context.Context, id int64, who, name string) error {
 	jid, err := parseBuyerJID(who)
 	if err != nil {
-		return errors.New(strings.Replace(err.Error(), "-peer", "buyer", 1))
+		return buyerJIDError(err)
 	}
 	rt, err := m.runningActive(ctx, id)
 	if err != nil {
@@ -462,7 +470,7 @@ func (m *sellManager) AddBuyer(ctx context.Context, id int64, who, name string) 
 func (m *sellManager) MuteBuyer(ctx context.Context, id int64, who string, muted bool) error {
 	jid, err := parseBuyerJID(who)
 	if err != nil {
-		return errors.New(strings.Replace(err.Error(), "-peer", "buyer", 1))
+		return buyerJIDError(err)
 	}
 	t, err := m.st.GetSellTask(ctx, id)
 	switch {
@@ -471,7 +479,7 @@ func (m *sellManager) MuteBuyer(ctx context.Context, id int64, who string, muted
 	case t == nil:
 		return fmt.Errorf("no sell task %d", id)
 	case t.State != store.TaskActive:
-		return fmt.Errorf("sell task %d is %s", id, t.State)
+		return fmt.Errorf("this sale is no longer running (%s)", t.State)
 	}
 	if muted {
 		d, state, err := m.st.TaskDelivery(ctx, id)
