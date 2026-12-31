@@ -193,3 +193,33 @@ test('scheduleView shows ignore-unregistered toggle for scheduled extras and bum
   const swAfter = f.sheet.querySelector('[data-setting="ignore-unregistered"]');
   assert.equal(swAfter.attrs['aria-checked'], 'false');
 });
+
+test('menuView omits empty tool hint for SOLD + SEND QR while keeping hints on other tools', () => {
+  const f = makeSellFixture();
+  const cell = {
+    meal: 'lunch',
+    mess: 'kadamba',
+    diet: 'veg',
+    start: 1794799400,
+    end: 1794803600,
+    state: 'selling',
+    task: {
+      id: 7,
+      min: 45,
+      max: 65,
+      autopilot: false,
+      buyers: [],
+    },
+  };
+  f.sell.open('2026-11-16', cell, 'menu');
+  const tools = f.sheet.querySelector('.sell-tools');
+  assert.ok(tools);
+  assert.equal(tools.children.length, 3);
+  const [sold, edit, stop] = tools.children;
+  assert.equal(sold.querySelector('span').textContent, 'SOLD + SEND QR');
+  assert.equal(sold.querySelector('small'), null);
+  assert.equal(edit.querySelector('span').textContent, 'EDIT PRICES');
+  assert.equal(edit.querySelector('small').textContent, '₹45-₹65');
+  assert.equal(stop.querySelector('span').textContent, 'STOP SELLING');
+  assert.equal(stop.querySelector('small').textContent, 'Deletes the offer posts');
+});

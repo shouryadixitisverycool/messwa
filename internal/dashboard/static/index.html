@@ -50,9 +50,14 @@
     <p class="sr-only" id="orbSays" role="status"></p>
   </section>
 
-  <nav class="rail" id="rail" aria-label="Today's meals" hidden>
+  <nav class="rail is-loading" id="rail" aria-label="Today's meals">
     <div class="rail-line" aria-hidden="true"><i></i></div>
-    <div class="rail-nodes" id="railNodes"></div>
+    <div class="rail-nodes" id="railNodes">
+      <div class="rail-node skel-node" aria-hidden="true"><span class="rail-dot skel"></span><span class="rail-meal skel skel-bar"></span><span class="rail-time skel skel-bar"></span></div>
+      <div class="rail-node skel-node" aria-hidden="true"><span class="rail-dot skel"></span><span class="rail-meal skel skel-bar"></span><span class="rail-time skel skel-bar"></span></div>
+      <div class="rail-node skel-node" aria-hidden="true"><span class="rail-dot skel"></span><span class="rail-meal skel skel-bar"></span><span class="rail-time skel skel-bar"></span></div>
+      <div class="rail-node skel-node" aria-hidden="true"><span class="rail-dot skel"></span><span class="rail-meal skel skel-bar"></span><span class="rail-time skel skel-bar"></span></div>
+    </div>
   </nav>
 
   <section class="fixes" id="fixes" aria-label="Needs you" hidden></section>

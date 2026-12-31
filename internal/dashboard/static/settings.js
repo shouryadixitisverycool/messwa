@@ -274,7 +274,7 @@ paint(() => {
 // ---------- who buys, who closes ----------
 
 const WORDS = {
-  'sell.buyers': [['anyone', 'anyone', 'Everyone who replies'], ['unsaved_only', 'strangers only', 'Saved contacts get nothing']],
+  'sell.buyers': [['anyone', 'anyone', ''], ['unsaved_only', 'strangers only', 'Saved contacts get nothing']],
   'sell.handoff': [['never', 'the bot closes the deal', 'It takes payment and sends the QR'], ['on_reply', 'I answer the first DM', 'Then the bot stays out']],
 };
 for (const [key, id] of [['sell.buyers', 'bBuyers'], ['sell.handoff', 'bHandoff']]) {

@@ -411,7 +411,8 @@ function payPips(b, v) {
 function saleActionButton(glyph, label, action) {
   const b = el('button', 'sb-act');
   b.type = 'button';
-  b.append(el('b', '', glyph), el('span', '', label));
+  if (glyph) b.append(el('b', '', glyph));
+  b.append(el('span', '', label));
   b.addEventListener('click', action);
   return b;
 }
@@ -463,10 +464,11 @@ function saleActionForm(v, action, buyer) {
   const error = el('p', 'sb-note');
   error.setAttribute('role', 'alert');
   const acts = el('div', 'sb-acts');
+  const cancel = saleActionButton('', 'CANCEL', () => (buyer ? openBuyerSheet(v, buyer.key) : closeModal()));
   const submit = saleActionButton(action === 'stop' ? '✕' : '✓', action === 'sold' || action === 'mute' ? 'CONFIRM' : titles[action], () => {});
   submit.type = 'submit';
-  if (action === 'stop') submit.classList.add('red');
-  acts.append(submit, saleActionButton('✕', 'CANCEL', () => (buyer ? openBuyerSheet(v, buyer.key) : closeModal())));
+  submit.classList.add(action === 'stop' ? 'red' : 'primary');
+  acts.append(cancel, submit);
   form.append(error, acts);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
