@@ -78,8 +78,8 @@ img.ntf-app { padding: 2px; background: #1b1405; }
 .ntf-quiet { transition: opacity .15s; }
 .ntf-quiet.off { opacity: .4; }
 .ntf-bar { position: relative; height: 14px; border-radius: 6px; background: #121620; border: 1px solid var(--line); overflow: hidden; }
-.ntf-span { position: absolute; top: 0; bottom: 0; background: linear-gradient(180deg, #8e7cff, #5f4ed6); }
-.ntf-now { position: absolute; top: -1px; bottom: -1px; width: 2px; margin-left: -1px; background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+.ntf-span { position: absolute; top: 0; bottom: 0; background: #7664eb; }
+.ntf-now { position: absolute; top: -1px; bottom: -1px; width: 2px; margin-left: -1px; background: var(--gold); }
 .ntf-ticks { display: flex; justify-content: space-between; margin-top: 4px; font: 400 8px Pixel; color: var(--dim); }
 .ntf-times { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .ntf-moon { color: #b6a6ff; }

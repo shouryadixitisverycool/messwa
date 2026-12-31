@@ -11,21 +11,87 @@ let R = [];     // its rows as objects
 let G = [];     // its gala dinner rows, which R leaves out
 let pick = null; // the slot in the inspector: { mess, wd, meal }
 let failed = false;
+let loadSeq = 0;
 
 const PREFS = 'messwa.insights';
-// season is a season's key, '' for whichever one today is in, or 'all'.
-const FDEF = { season: '', weeks: 4, mess: 'all', diet: 'all' }; // what Reset filters goes back to
-const F = { ...FDEF, metric: 'rate' };
-try { Object.assign(F, JSON.parse(localStorage.getItem(PREFS) || '{}')); } catch { /* private mode */ }
-// A link like insights.html?mess=bakul&metric=ask opens that view.
-for (const [k, v] of new URLSearchParams(location.search)) if (k in F) F[k] = k === 'weeks' ? parseInt(v, 10) || 0 : v;
-// A past season isn't remembered, so the next visit opens on today's.
-const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify({ ...F, season: F.season === 'all' ? 'all' : '' })); } catch { /* ignore */ } };
-
 const RANGES = [[4, '4 WEEKS'], [8, '8 WEEKS'], [12, '12 WEEKS'], [0, 'ALL']];
 const TERM = '#7aa7ff', BREAK = 'var(--gold)'; // season kinds
 const MAX_SEASONS = 6; // chips and comparison bars
 const METRICS = [['rate', 'SOLD %'], ['listed', 'LISTED'], ['ask', 'ASK'], ['wanted', 'WANTED']];
+const DIET_NAMES = [['all', 'Any diet'], ['veg', 'Veg'], ['nonveg', 'Non-veg'], ['egg', 'Egg']];
+// season is a season's key, '' for whichever one today is in, or 'all'.
+const FDEF = { season: '', weeks: 4, mess: 'all', diet: 'all' }; // what Reset filters goes back to
+const F_URL_DEF = { ...FDEF, metric: 'rate' };
+const F_URL_KEYS = ['season', 'weeks', 'mess', 'diet', 'metric'];
+
+function validInsightsMess(v) {
+  if (v === 'all') return true;
+  if (D && D.messes && D.messes.length) return D.messes.some((m) => m.name === v);
+  return typeof MESS !== 'undefined' && Object.prototype.hasOwnProperty.call(MESS, v);
+}
+function validInsightsSeason(v) {
+  if (!v || v === 'all') return true;
+  if (D && D.seasons && D.seasons.length) return D.seasons.some((s) => s.key === v);
+  return /^[a-z0-9_-]{1,32}$/i.test(v);
+}
+function hasInsightsUrlParams(search) {
+  if (typeof URLSearchParams !== 'function') return false;
+  const p = new URLSearchParams(search || '');
+  return F_URL_KEYS.some((k) => p.has(k));
+}
+function parseInsightsUrl(search) {
+  const out = { ...F_URL_DEF };
+  if (typeof URLSearchParams !== 'function') return out;
+  const p = new URLSearchParams(search || '');
+  const season = p.get('season');
+  if (season != null && validInsightsSeason(season)) out.season = season;
+  const weeks = p.get('weeks');
+  if (weeks != null && /^\d+$/.test(weeks) && RANGES.some(([v]) => v === +weeks)) out.weeks = +weeks;
+  const mess = p.get('mess');
+  if (mess && validInsightsMess(mess)) out.mess = mess;
+  const diet = p.get('diet');
+  if (diet && DIET_NAMES.some(([v]) => v === diet)) out.diet = diet;
+  const metric = p.get('metric');
+  if (metric && METRICS.some(([v]) => v === metric)) out.metric = metric;
+  return out;
+}
+function syncInsightsUrl(replace) {
+  if (typeof location === 'undefined' || typeof history === 'undefined' || typeof URLSearchParams !== 'function') return;
+  const cur = location.search || '';
+  const p = new URLSearchParams(cur);
+  const set = (k, v) => { if (v == null || v === '') p.delete(k); else p.set(k, String(v)); };
+  set('season', F.season && F.season !== F_URL_DEF.season ? F.season : '');
+  set('weeks', F.weeks !== F_URL_DEF.weeks ? String(F.weeks) : '');
+  set('mess', F.mess && F.mess !== F_URL_DEF.mess ? F.mess : '');
+  set('diet', F.diet && F.diet !== F_URL_DEF.diet ? F.diet : '');
+  set('metric', F.metric && F.metric !== F_URL_DEF.metric ? F.metric : '');
+  const qs = p.toString();
+  const next = qs ? '?' + qs : '';
+  if (next === cur) return;
+  const url = (location.pathname || '') + next + (location.hash || '');
+  if (replace) history.replaceState?.(null, '', url);
+  else history.pushState?.(null, '', url);
+}
+
+const F = { ...F_URL_DEF };
+try { Object.assign(F, JSON.parse(localStorage.getItem(PREFS) || '{}')); } catch { /* private mode */ }
+if (!validInsightsSeason(F.season)) F.season = F_URL_DEF.season;
+if (!RANGES.some(([v]) => v === F.weeks)) F.weeks = F_URL_DEF.weeks;
+if (!validInsightsMess(F.mess)) F.mess = F_URL_DEF.mess;
+if (!DIET_NAMES.some(([v]) => v === F.diet)) F.diet = F_URL_DEF.diet;
+if (!METRICS.some(([v]) => v === F.metric)) F.metric = F_URL_DEF.metric;
+let insightsUrlDirty = false;
+// A link like insights.html?mess=bakul&metric=ask opens that view.
+if (typeof location !== 'undefined') {
+  if (hasInsightsUrlParams(location.search)) {
+    Object.assign(F, parseInsightsUrl(location.search));
+    insightsUrlDirty = true;
+  } else {
+    syncInsightsUrl(true);
+  }
+}
+// A past season isn't remembered, so the next visit opens on today's.
+const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify({ ...F, season: F.season === 'all' ? 'all' : '' })); } catch { /* ignore */ } };
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const WD_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const BLUE = '#7aa7ff';
@@ -114,26 +180,45 @@ function yAxis(s, x0, x1, y, max, fmt = (v) => String(v)) {
 // ---------- data ----------
 
 async function load() {
+  const seq = ++loadSeq;
   try {
     const q = new URLSearchParams({ weeks: F.weeks, season: F.season });
     // The answer only changes when the facts do, so a revisit is a 304.
     const r = await fetch(`api/insights?${q}`, { cache: 'no-cache' });
+    if (seq !== loadSeq) return;
     if (r.status === 401) return toLogin();
     if (!r.ok) throw new Error(await r.text());
-    D = await r.json();
+    const d = await r.json();
+    if (seq !== loadSeq) return;
+    D = d;
     parse();
     failed = false;
     // An unknown season key falls back to today's on the server.
-    if (F.season && F.season !== 'all' && F.season !== D.season) F.season = '';
+    let normalized = false;
+    if (F.season && F.season !== 'all' && (F.season !== D.season || F.season === D.current)) {
+      F.season = '';
+      normalized = true;
+    }
+    if (F.mess !== 'all' && !(D.messes || []).some((m) => m.name === F.mess)) {
+      F.mess = 'all';
+      normalized = true;
+    }
+    if (normalized || insightsUrlDirty) {
+      insightsUrlDirty = false;
+      syncInsightsUrl(true);
+    }
     renderFilters();
   } catch (e) {
+    if (seq !== loadSeq) return;
     failed = true;
     if (!D) {
+      clearLoading();
       $('notice').hidden = false;
       $('notice').textContent = `Couldn't load insights: ${e.message}`;
       return;
     }
   }
+  if (seq !== loadSeq) return;
   render();
 }
 
@@ -220,7 +305,6 @@ const HOPPER_ROWS = [
 ];
 const HOPPER = pix(HOPPER_ROWS, { o: '#3b4150', L: '#a3acbb', D: '#727b8c', d: '#262a33' });
 const HOPPER_ON = pix(HOPPER_ROWS, { o: '#5c4513', L: '#ffc53d', D: '#c98f16', d: '#2b220c' }); // a filter is on
-const DIET_NAMES = [['all', 'Any diet'], ['veg', 'Veg'], ['nonveg', 'Non-veg'], ['egg', 'Egg']];
 let fView = ''; // the group open in the filter menu, '' for the list of groups
 
 // Icons for the picks that have none of their own.
@@ -284,7 +368,7 @@ function renderFilters() {
       box.append(b);
     }
   };
-  group($('fMetric'), METRICS, (v) => F.metric === v, (v) => { F.metric = v; savePrefs(); renderFilters(); renderBoards(); });
+  group($('fMetric'), METRICS, (v) => F.metric === v, (v) => { F.metric = v; savePrefs(); syncInsightsUrl(false); renderFilters(); renderBoards(); });
   const gs = filterGroups(), on = filtered();
   const t = $('fToggle');
   t.classList.toggle('on', on);
@@ -335,6 +419,7 @@ function renderMenu(gs = filterGroups()) {
       Object.assign(F, FDEF);
       pick = null;
       savePrefs();
+      syncInsightsUrl(false);
       if (reload) load(); else { renderFilters(); render(); }
     });
     head.append(r);
@@ -361,6 +446,7 @@ function renderMenu(gs = filterGroups()) {
       if (g.field) F[g.field] = v;
       g.set(v);
       savePrefs();
+      syncInsightsUrl(false);
       fView = '';
       renderFilters();
     });
@@ -558,7 +644,9 @@ function renderBoards() {
     nm.style.setProperty('color', messColor(m));
     const mine = cells.filter((c) => c.mess === m);
     const n = sum(mine.map((c) => c.n)), s = sum(mine.map((c) => c.sold));
-    head.append(nm, el('span', '', `${n.toLocaleString('en-IN')} listed · ${pcs(s, n)} sold`));
+    const stats = el('span', 'board-stats');
+    stats.append(el('span', '', `${n.toLocaleString('en-IN')} listed`), el('span', '', `${pcs(s, n)} sold`));
+    head.append(nm, stats);
     const g = el('div', 'wgrid');
     g.append(el('div'));
     WD.forEach((d, i) => {
@@ -916,7 +1004,7 @@ function renderGala() {
     return { n: off.length, sold: sold.length, ask: median(asks), wanted: rs.filter(isWanted).length };
   };
   const hr = el('tr');
-  for (const [h, n] of [['DINNER', 0], ['LISTED', 1], ['SOLD', 1], ['MEDIAN ASK', 1], ['VS NORMAL', 1], ['WANTED', 1]]) hr.append(el('th', n ? 'n' : '', h));
+  for (const [h, n] of [['DINNER', 0], ['LISTED', 1], ['SOLD', 1], ['RATE', 1], ['MEDIAN ASK', 1], ['VS NORMAL', 1], ['WANTED', 1]]) hr.append(el('th', n ? 'n' : '', h));
   t.append(hr);
   const line = (label, sub, st, cls) => {
     const tr = el('tr', cls);
@@ -925,10 +1013,10 @@ function renderGala() {
     const rate = el('span', 'rate'), fill = el('i');
     fill.style.setProperty('width', `${pc(st.sold, st.n) || 0}%`);
     rate.append(fill);
-    const tdS = el('td', 'n');
-    tdS.append(rate, `${st.sold} · ${pcs(st.sold, st.n)}`);
+    const tdR = el('td', 'n');
+    tdR.append(rate, pcs(st.sold, st.n));
     const vs = st.ask != null && normalAsk ? `${(st.ask / normalAsk).toFixed(1)}×` : '-';
-    tr.append(td0, el('td', 'n', String(st.n)), tdS, el('td', 'n', st.ask == null ? '-' : rupees(st.ask)),
+    tr.append(td0, el('td', 'n', String(st.n)), el('td', 'n', String(st.sold)), tdR, el('td', 'n', st.ask == null ? '-' : rupees(st.ask)),
       el('td', 'n', cls ? '' : vs), el('td', 'n', String(st.wanted)));
     return tr;
   };
@@ -1063,7 +1151,7 @@ function renderSellers() {
   const t = $('sellers');
   t.replaceChildren();
   const hr = el('tr');
-  for (const [h, n] of [['SELLER', 0], ['LISTED', 1], ['SOLD', 1], ['USUAL SLOT', 0], ['ASK', 1], ['DAYS', 1]]) hr.append(el('th', n ? 'n' : '', h));
+  for (const [h, n] of [['SELLER', 0], ['LISTED', 1], ['SOLD', 1], ['RATE', 1], ['USUAL SLOT', 0], ['ASK', 1], ['DAYS', 1]]) hr.append(el('th', n ? 'n' : '', h));
   t.append(hr);
   for (const p of list.slice(0, 15)) {
     const who = D.sellers[p.i] || {};
@@ -1074,12 +1162,16 @@ function renderSellers() {
     const rate = el('span', 'rate'), fill = el('i');
     fill.style.setProperty('width', `${pc(p.s, p.n)}%`);
     rate.append(fill);
-    const tdS = el('td', 'n');
-    tdS.append(rate, `${p.s} · ${pcs(p.s, p.n)}`);
+    const tdR = el('td', 'n');
+    tdR.append(rate, pcs(p.s, p.n));
     const tdSlot = el('td'), sc = el('span', 'slot-cell');
-    sc.append(svgEl(messIcon(p.slot.mess)), `${cap(p.slot.mess)} · ${WD[p.slot.wd]} ${p.slot.meal} ×${p.slot.n}`);
+    sc.append(
+      svgEl(messIcon(p.slot.mess)),
+      el('span', 'slot-mess', cap(p.slot.mess)),
+      el('span', 'slot-when', `${WD[p.slot.wd]} ${p.slot.meal} ×${p.slot.n}`),
+    );
     tdSlot.append(sc);
-    tr.append(td0, el('td', 'n', String(p.n)), tdS, tdSlot, el('td', 'n', p.ask == null ? '-' : rupees(p.ask)), el('td', 'n', String(p.days)));
+    tr.append(td0, el('td', 'n', String(p.n)), el('td', 'n', String(p.s)), tdR, tdSlot, el('td', 'n', p.ask == null ? '-' : rupees(p.ask)), el('td', 'n', String(p.days)));
     tip(tr, () => {
       const by = new Map();
       for (const r of p.rows) by.set(r.mess, (by.get(r.mess) || 0) + 1);
@@ -1097,6 +1189,66 @@ function addDaysISO(date, n) {
   return d.toISOString().slice(0, 10);
 }
 
+function renderLoading() {
+  const mk = (tag, cls) => {
+    const n = el(tag, cls);
+    n.setAttribute('aria-hidden', 'true');
+    return n;
+  };
+  $('collectV').replaceChildren(mk('span', 'skel skel-bar skel-collect-v'));
+  $('collectRow').replaceChildren(mk('span', 'skel skel-bar skel-collect-r'));
+  $('kpis').replaceChildren(...Array.from({ length: 6 }, () => {
+    const k = mk('div', 'kpi skel');
+    k.append(mk('span', 'skel-bar skel-kpi-v'), mk('span', 'skel-bar skel-kpi-l'), mk('span', 'skel-bar skel-kpi-s'));
+    return k;
+  }));
+  $('seasons').replaceChildren(...Array.from({ length: 4 }, () => {
+    const m = mk('div', 'mini');
+    m.append(mk('span', 'skel skel-bar skel-board-h'), mk('div', 'skel skel-block skel-chart-sm'));
+    return m;
+  }));
+  $('boards').replaceChildren(...Array.from({ length: 2 }, () => {
+    const b = mk('div', 'board');
+    b.append(mk('span', 'skel skel-bar skel-board-h'), mk('div', 'skel skel-block skel-board-g'));
+    return b;
+  }));
+  for (const id of ['best', 'worst']) {
+    $(id).replaceChildren(...Array.from({ length: 3 }, () => {
+      const r = mk('div', 'rank skel');
+      r.append(mk('span', 'skel-bar'));
+      return r;
+    }));
+  }
+  $('slotK').replaceChildren(mk('span', 'skel skel-bar skel-slot-k'));
+  const sl = mk('div', 'skel-slot-lines');
+  sl.append(mk('span', 'skel skel-bar w60'), mk('span', 'skel skel-bar w85'), mk('span', 'skel skel-bar w45'));
+  $('slot').replaceChildren(sl);
+  $('diet').replaceChildren(mk('div', 'skel skel-block skel-chart-md'));
+  $('hours').replaceChildren(mk('div', 'skel skel-block skel-chart-lg'));
+  $('tts').replaceChildren(mk('div', 'skel skel-block skel-chart-md'));
+  $('odds').replaceChildren(...Array.from({ length: 4 }, () => {
+    const m = mk('div', 'mini');
+    m.append(mk('span', 'skel skel-bar skel-board-h'), mk('div', 'skel skel-block skel-odds-c'));
+    return m;
+  }));
+  $('newret').replaceChildren(mk('div', 'skel skel-block skel-chart-md'));
+  $('freq').replaceChildren(mk('div', 'skel skel-block skel-chart-md'));
+  $('sellers').replaceChildren(...Array.from({ length: 5 }, () => {
+    const tr = mk('tr', 'skel-tbl-row');
+    const td = mk('td');
+    td.colSpan = 6;
+    td.append(mk('span', 'skel skel-bar'));
+    tr.append(td);
+    return tr;
+  }));
+}
+
+function clearLoading() {
+  for (const id of ['collectV', 'collectRow', 'kpis', 'seasons', 'boards', 'best', 'worst', 'slotK', 'slot', 'diet', 'hours', 'tts', 'odds', 'newret', 'freq', 'sellers']) {
+    $(id).replaceChildren();
+  }
+}
+
 // ---------- boot ----------
 
 $('ovIcon').append(svgEl(icon('paper')));
@@ -1108,10 +1260,21 @@ $('hrIcon').append(svgEl(icon('clock')));
 $('pbIcon').append(svgEl(icon('check')));
 $('slIcon').append(svgEl(icon('coin')));
 
+renderLoading();
 (async () => {
   await load();
   if (D) renderFilters();
 })();
+if (typeof addEventListener === 'function') {
+  addEventListener('popstate', () => {
+    const prevSeason = F.season, prevWeeks = F.weeks;
+    Object.assign(F, parseInsightsUrl(typeof location !== 'undefined' ? location.search : ''));
+    if (F.season !== prevSeason || (pick && F.mess !== 'all' && pick.mess !== F.mess)) pick = null;
+    savePrefs();
+    if (!D || F.season !== prevSeason || F.weeks !== prevWeeks) load();
+    else { renderFilters(); render(); }
+  });
+}
 let resizeT = 0;
 addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(render, 150); });
 // Facts land hourly, so a slow refresh is plenty.
