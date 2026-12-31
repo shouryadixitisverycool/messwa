@@ -330,7 +330,7 @@ test('Escape dismisses the open inline confirmation and returns focus to trigger
 
   trigger.click();
   assert.equal(f.findPanels().length, 1);
-  assert.equal(f.findPanels()[0].children[0].textContent, 'Unlink your WhatsApp? Your active sell tasks stop.');
+  assert.equal(f.findPanels()[0].children[0].textContent, 'Unlink your WhatsApp? Your running sales will stop.');
 
   f.doc.dispatch('keydown', { key: 'Escape' });
   assert.equal(f.findPanels().length, 0);
@@ -353,7 +353,7 @@ test('opening a second inline confirmation closes the first cleanly', async () =
   assert.equal(panels.length, 1);
   assert.equal(keyClear.getAttribute('aria-expanded'), null);
   assert.equal(waUnlink.getAttribute('aria-expanded'), 'true');
-  assert.equal(panels[0].children[0].textContent, 'Unlink your WhatsApp? Your active sell tasks stop.');
+  assert.equal(panels[0].children[0].textContent, 'Unlink your WhatsApp? Your running sales will stop.');
   assert.equal(f.doc.listenerCount('keydown'), 1);
 });
 

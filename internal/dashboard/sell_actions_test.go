@@ -388,3 +388,25 @@ func TestFriendSaleAPI(t *testing.T) {
 		t.Fatal("a friend's meal stayed saved after its task failed to start")
 	}
 }
+
+func TestPlainSellErr(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"no sell task 42", "that sale wasn't found"},
+		{"sell task 42 is not active", "this sale is no longer active"},
+		{"sell task 42 is sold, not active", "this sale is no longer active"},
+		{"sell tasks are turned off; an admin can turn them on in the dashboard's settings", "selling is turned off; an admin can turn it on in Settings"},
+		{"sell tasks are turned off in settings", "selling is turned off; an admin can turn it on in Settings"},
+		{"a sell task for this meal is already running", "this meal is already on sale"},
+		{"sell schedule 7 is not waiting; it may have started already", "this scheduled sale is no longer waiting; it may have started already"},
+		{"could not record your sale: sell task 42 is sold", "this sale has already ended"},
+		{"price must be between 1 and 10000 rupees", "price must be between 1 and 10000 rupees"},
+	}
+	for _, tc := range cases {
+		if got := plainSellErr(errors.New(tc.in)); got != tc.want {
+			t.Errorf("plainSellErr(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}

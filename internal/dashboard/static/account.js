@@ -435,7 +435,7 @@ $('waUnlink').onclick = () => {
   openInlineConfirm({
     trigger: $('waUnlink'),
     anchor: $('waUnlink').parentElement,
-    message: 'Unlink your WhatsApp? Your active sell tasks stop.',
+    message: 'Unlink your WhatsApp? Your running sales will stop.',
     confirmLabel: 'Unlink',
     onConfirm: async () => {
       showErr('waErr');

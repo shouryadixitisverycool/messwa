@@ -377,7 +377,7 @@ function haggleRounds(b, v) {
   return box;
 }
 
-// payPips: armed, paid, read, QR, ✅ for one buyer's turn.
+// payPips: asked, paid, read, QR, ✅ for one buyer's turn.
 function payPips(b, v) {
   const mine = v.pay && v.pay.buyer === b.key;
   const paid = has(b, 'payment') || (mine && v.pay.paid);
@@ -385,7 +385,7 @@ function payPips(b, v) {
   const rec = last(b, 'recovery');
   const sent = has(b, 'qr_sent') || (mine && v.pay.state === 'sent');
   const steps = [
-    ['🔒', 'ARMED', has(b, 'prompt') || mine ? 'ok' : ''],
+    ['🔒', 'ASKED', has(b, 'prompt') || mine ? 'ok' : ''],
     ['₹', 'PAID', paid || unreadable ? 'ok' : sentPicture(b) ? 'warn' : b.state === 'timed_out' ? 'bad' : ''],
     ['👁', 'READ', paid ? 'ok' : unreadable ? (b.state === 'offered' ? 'go' : 'bad') : ''],
     ['▣', 'QR', sent ? 'ok' : ''],
@@ -444,7 +444,7 @@ function saleActionForm(v, action, buyer) {
     form.append(wrap);
   }
   if (action === 'sold' || action === 'add') {
-    field('buyer', 'Phone with country code or JID').required = action === 'add';
+    field('buyer', 'Phone with country code').required = action === 'add';
     field('name', 'Name (optional with phone)');
   }
   if (action === 'sold') {
@@ -459,7 +459,7 @@ function saleActionForm(v, action, buyer) {
   } else if (action === 'stop') {
     form.append(el('p', 'sb-note', `Stop selling your ${mealLabel(v)}? The bot stops talking to buyers and deletes its offer posts from the groups. You can start a new sale after.`));
   } else {
-    form.append(el('p', 'sb-note', `${buyer.name || buyer.phone || buyer.key}: ${action === 'mute' ? 'stop all bot messages for this task, including sold notices?' : 'allow bot messages for this task again?'}`));
+    form.append(el('p', 'sb-note', `${buyer.name || buyer.phone || buyer.key}: ${action === 'mute' ? 'stop all bot messages for this sale, including sold notices?' : 'allow bot messages for this sale again?'}`));
   }
   const error = el('p', 'sb-note');
   error.setAttribute('role', 'alert');
