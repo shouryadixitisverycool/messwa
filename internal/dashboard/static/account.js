@@ -10,7 +10,7 @@ $('rsIcon').append(svgEl(icon('check')));
 
 const when = (iso) => {
   const t = new Date(iso);
-  return !iso || t.getFullYear() < 2000 ? 'never' : t.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return !iso || t.getFullYear() < 2000 ? 'never' : t.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 };
 
 function showErr(id, e) {

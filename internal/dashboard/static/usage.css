@@ -126,10 +126,11 @@
 .lv-l1 .who { font-weight: 600; font-size: var(--t-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lv-l1 .mn { font-size: var(--t-xs); white-space: nowrap; }
 .lv-l1 .ago { margin-left: auto; font-size: var(--t-xs); color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.lv-l2 { font-size: var(--t-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.lv-l2 { font-size: var(--t-xs); line-height: 1.35; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .lv-l2.lv-prices { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; white-space: normal; font-variant-numeric: tabular-nums; }
 .lv-l2.lv-prices .lv-mkt { text-align: right; white-space: nowrap; }
 .lv-l2.lv-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; white-space: normal; }
+.lv-l2 .pos, .lv-l2 .neg, .lv-l2 .eq { white-space: nowrap; }
 .lv-l2 .pos { color: #ff9a8f; }
 .lv-l2 .neg { color: #80ff20; }
 .lv-l2 .eq { color: var(--dim); }

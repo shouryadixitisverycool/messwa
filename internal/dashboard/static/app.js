@@ -131,16 +131,19 @@ const tz = () => (D && D.tz) || 'Asia/Kolkata';
 const hm = (u) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz() }).format(u * 1000);
 const ymd = (u) => new Intl.DateTimeFormat('en-CA', { timeZone: tz() }).format(u * 1000);
 function dayWord(date) {
+  if (!date) return '';
   const n = now();
   if (date === ymd(n)) return 'today';
   if (date === ymd(n + 86400)) return 'tomorrow';
   if (date === ymd(n - 86400)) return 'yesterday';
-  return date;
+  const d = new Date(date + 'T12:00:00Z');
+  if (Number.isNaN(d.getTime())) return String(date);
+  return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(d);
 }
 function dur(sec) {
   const m = Math.max(1, Math.round(sec / 60));
   if (m < 60) return `${m}m`;
-  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+  return `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
 }
 function ago(u) {
   const s = now() - u;
@@ -432,10 +435,10 @@ function renderDay() {
       g.classList.add('coin', mine.state);
       g.append(svgEl(icon('coin')), el('b', '', rupees(mine.amount)));
       const what = { armed: `waiting for ${rupees(mine.amount)}`, handoff: `handed to you, offer asked ${rupees(mine.amount)}` }[mine.state] || `sold for ${rupees(mine.amount)}`;
-      g.title = `${cap(s.meal)} ${hm(s.start)}-${hm(s.end)}: ${what}`;
+      g.title = `${cap(s.meal)} ${hm(s.start)}–${hm(s.end)}: ${what}`;
     } else {
       g.append(svgEl(icon(s.meal)));
-      g.title = `${cap(s.meal)} ${hm(s.start)}-${hm(s.end)}`;
+      g.title = `${cap(s.meal)} ${hm(s.start)}–${hm(s.end)}`;
     }
     track.append(g);
   }
@@ -556,7 +559,7 @@ function priceText(l) {
   if (l.kind === 'exchange' && l.price == null) return `swap for ${(l.wants || []).map(cap).join(' or ') || 'another mess'}`;
   if (l.price == null) return 'price not stated';
   if (l.price === 0) return 'free';
-  return `₹${l.price}`;
+  return rupees(l.price);
 }
 
 function priceNode(l) {
@@ -582,7 +585,7 @@ function priceNode(l) {
     p.textContent = 'FREE';
   } else {
     if (l.price >= 100) p.classList.add('wide');
-    p.append(el('span', 'r', '₹'), String(l.price));
+    p.append(el('span', 'r', '₹'), Number.isInteger(l.price) ? l.price.toLocaleString('en-IN') : l.price.toFixed(2));
   }
   return p;
 }
@@ -610,7 +613,7 @@ function itemTip(l) {
   const who = l.kind === 'buy' ? 'Buyer' : 'Seller';
   const lines = [
     [{ t: title(l), c: 'nm', color: messColor(l.mess) }],
-    [{ t: `${cap(dayWord(l.meal_date))}${w ? `, ${hm(w.start)}-${hm(w.end)}` : ''}`, c: 'c8' }],
+    [{ t: `${cap(dayWord(l.meal_date))}${w ? `, ${hm(w.start)}–${hm(w.end)}` : ''}`, c: 'c8' }],
     0,
     [{ t: clip(l.text, 160), c: 'lore' }],
     0,
@@ -635,7 +638,7 @@ function itemTip(l) {
   }
   if (l.kind !== 'exchange' || l.price != null) {
     const label = l.kind === 'buy' ? 'Offering: ' : 'Buy it now: ';
-    const val = l.price == null ? { t: 'ask', c: 'c8' } : l.price === 0 ? { t: 'FREE', c: 'ca' } : { t: `₹${l.price}`, c: 'c6' };
+    const val = l.price == null ? { t: 'ask', c: 'c8' } : l.price === 0 ? { t: 'FREE', c: 'ca' } : { t: rupees(l.price), c: 'c6' };
     lines.push([{ t: label, c: 'c7' }, val]);
   }
   if (l.status === 'sold') lines.push([{ t: 'Status: ', c: 'c7' }, { t: doneWord(l), c: doneColor(l) }]);
@@ -750,7 +753,7 @@ function renderControls() {
     opt('All meals', S.meal === 'all'),
     ...boardMeals().map((m) => {
       const w = window_(m);
-      return opt(`${cap(m)}${w ? `  ${hm(w.start)}-${hm(w.end)}` : ''}`, S.meal === m);
+      return opt(`${cap(m)}${w ? `  ${hm(w.start)}–${hm(w.end)}` : ''}`, S.meal === m);
     }),
     0,
     [{ t: 'Click to cycle! Right click goes back.', c: 'ce' }],
@@ -1016,7 +1019,7 @@ function renderStats() {
       return e;
     };
     extras.append(
-      x('ASK', s.ask == null ? '-' : s.ask === 0 ? 'FREE' : `₹${Math.round(s.ask)}`),
+      x('ASK', s.ask == null ? '-' : s.ask === 0 ? 'FREE' : rupees(Math.round(s.ask))),
       x('SELLS IN', s.sellsIn == null ? '-' : dur(s.sellsIn)),
       x('WANTED', `${rate(s.wanted / win)}/min`),
     );
@@ -1044,7 +1047,7 @@ function statsTip(k, s, v, win) {
     [{ t: 'Demand: ', c: 'c7' }, { t: s.demand == null ? 'no messages' : `${pctText(s.demand)} sales per message`, c: 'cf' }],
     0,
     [{ t: 'Wanted: ', c: 'c7' }, { t: n(s.wanted, 'buy order', 'buy orders'), c: 'cf' }],
-    [{ t: 'Ask: ', c: 'c7' }, s.ask == null ? { t: 'no prices stated', c: 'c8' } : { t: `₹${Math.round(s.ask)} median of ${n(s.asks, 'priced listing', 'priced listings')}`, c: 'c6' }],
+    [{ t: 'Ask: ', c: 'c7' }, s.ask == null ? { t: 'no prices stated', c: 'c8' } : { t: `${rupees(Math.round(s.ask))} median of ${n(s.asks, 'priced listing', 'priced listings')}`, c: 'c6' }],
     [{ t: 'Sells in: ', c: 'c7' }, s.sellsIn == null ? { t: 'no sales', c: 'c8' } : { t: `${dur(s.sellsIn)} median, post to tick`, c: 'cf' }],
     0,
     [{ t: v.why, c: v.k === 'hot' ? 'c6' : 'c7' }],
@@ -1056,7 +1059,7 @@ function statsTip(k, s, v, win) {
 function bucketTip(k, b) {
   const t1 = b.t0 + STEP * 60;
   return [
-    [{ t: `${marketName(k)}, ${hm(b.t0)}-${t1 > now() ? 'now' : hm(t1)}`, c: 'nm', color: messColor(k.mess) }],
+    [{ t: `${marketName(k)}, ${hm(b.t0)}–${t1 > now() ? 'now' : hm(t1)}`, c: 'nm', color: messColor(k.mess) }],
     0,
     [{ t: 'Messages: ', c: 'c7' }, { t: String(b.msgs), c: 'cf' }],
     [{ t: 'Sales: ', c: 'c7' }, { t: String(b.sales), c: 'cf' }],
@@ -1188,7 +1191,7 @@ function openListing(l) {
   const h = el('h2', '', title(l));
   h.style.setProperty('color', messColor(l.mess));
   const w = window_(l.meal);
-  info.append(h, el('div', 'sub', `${cap(dayWord(l.meal_date))}${w ? `, ${hm(w.start)}-${hm(w.end)}` : ''}`));
+  info.append(h, el('div', 'sub', `${cap(dayWord(l.meal_date))}${w ? `, ${hm(w.start)}–${hm(w.end)}` : ''}`));
   const r = rarity(l);
   const pill = el('span', 'pill ' + (l.status === 'available' ? r.c : l.status === 'sold' ? doneColor(l) : 'c8'),
     l.status === 'available' ? r.rar : l.status === 'sold' ? doneWord(l).toUpperCase() : 'WITHDRAWN');
@@ -1395,7 +1398,7 @@ function renderNudge() {
   text.append(el('b', 'nudge-line', nudgeLine(c, key)));
   const what = el('span', 'nudge-what');
   const name = el('span', 'nudge-meal', `${c.mess ? cap(c.mess) : 'Your'} ${c.meal}`);
-  what.append(name, ` ${dayWord(date)} ${hm(c.start)}-${hm(c.end)} · ${n >= c.start ? `serving now, ${dur(c.end - n)} left` : `starts in ${dur(c.start - n)}`}`);
+  what.append(name, ` ${dayWord(date)} ${hm(c.start)}–${hm(c.end)} · ${n >= c.start ? `serving now, ${dur(c.end - n)} left` : `starts in ${dur(c.start - n)}`}`);
   text.append(what);
 
   const go = el('a', 'nudge-go', 'SELL IT');

@@ -26,7 +26,7 @@ function sellSheet(ctx) {
     sec = Math.max(0, Math.round(sec));
     if (sec < 60) return `${sec}s`;
     const m = Math.round(sec / 60);
-    return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`;
+    return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
   };
   const fmtPhone = (p) => (/^\+91\d{10}$/.test(p) ? `+91 ${p.slice(3, 8)} ${p.slice(8)}` : p);
   const messName = (m) => (m ? cap(m) : 'Unknown mess');
@@ -102,7 +102,7 @@ function sellSheet(ctx) {
   };
   // isSold: c is one of your meals with a sale recorded and no task on it.
   const isSold = (c) => c.friend == null && c.sale != null && (c.state === 'sold' || c.state === 'sending');
-  const priceText = (t) => (t.min === t.max ? rupees(t.min) : `${rupees(t.min)}-${rupees(t.max)}`);
+  const priceText = (t) => (t.min === t.max ? rupees(t.min) : `${rupees(t.min)}–${Number.isInteger(t.max) ? t.max.toLocaleString('en-IN') : t.max.toFixed(2)}`);
   const buyerName = (b) => b.name || fmtPhone(b.phone) || b.key;
 
   // openSell opens the sell menu for a ledger cell. A meal with no task goes
@@ -119,7 +119,7 @@ function sellSheet(ctx) {
     const live = now() >= c.start;
     const sub = el('div', 'sub sell-sub');
     sub.append(
-      el('span', '', `${fmtDay(date)}, ${hm(c.start)}-${hm(c.end)}`),
+      el('span', '', `${fmtDay(date)}, ${hm(c.start)}–${hm(c.end)}`),
       el('span', 'sell-rel', live ? `ends in ${dur(c.end - now())}` : `starts in ${dur(c.start - now())}`),
     );
     head.append(h, sub);

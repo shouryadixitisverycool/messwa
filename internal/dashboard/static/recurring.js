@@ -18,6 +18,7 @@ const recurringRelDefault = { low: -15, high: 25 };
 const recurringDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Monday first, as the ledger reads.
 const recurringDayOrder = [1, 2, 3, 4, 5, 6, 0];
+const ruleAmt = (n) => (Number.isInteger(n) ? n.toLocaleString('en-IN') : n.toFixed(2));
 
 function ruleForm() {
   return {
@@ -159,7 +160,7 @@ function renderRuleRelative() {
       est.replaceChildren();
       if (m == null) { est.append(el('small', '', 'no median yet')); return; }
       const a = r5(m * (100 + rel.low) / 100), b = Math.max(a, r5(m * (100 + rel.high) / 100));
-      est.append(el('b', '', a === b ? `₹${a}` : `₹${a}–${b}`), el('small', '', `median ₹${Math.round(m)}`));
+      est.append(el('b', '', a === b ? `₹${ruleAmt(a)}` : `₹${ruleAmt(a)}–${ruleAmt(b)}`), el('small', '', `median ₹${ruleAmt(Math.round(m))}`));
     };
     row.append(top, vals, dual, axis);
     draw();
@@ -240,7 +241,7 @@ function drawRulePrice(min, max) {
   if (typeof priceRange !== 'function') return;
   const hi = Math.max(150, Math.ceil(max / 50) * 50);
   recurringSlider = priceRange({
-    lo: min, hi: max, bounds: { lo: 1, hi }, axis: ['₹1', '', `₹${hi}`],
+    lo: min, hi: max, bounds: { lo: 1, hi }, axis: ['₹1', '', `₹${ruleAmt(hi)}`],
     onChange: (lo, top) => {
       $('ruleMin').value = lo; $('ruleMax').value = top;
       if (recurringPreviewKey) invalidateRulePreview();
@@ -307,7 +308,7 @@ function editRecurringRule(rule, open = true) {
 // ruleListPrice is a rule's price for its row: the fixed range, or the
 // percentages around the median when every meal shares them.
 function ruleListPrice(r) {
-  if (r.pricing !== 'median') return r.min === r.max ? `₹${r.min}` : `₹${r.min}-${r.max}`;
+  if (r.pricing !== 'median') return r.min === r.max ? `₹${ruleAmt(r.min)}` : `₹${ruleAmt(r.min)}–${ruleAmt(r.max)}`;
   const rels = r.meals.map((m) => r.relative?.[m]).filter(Boolean);
   const same = rels.length && rels.every((x) => x.low === rels[0].low && x.high === rels[0].high);
   return same ? `${signedPct(rels[0].low)}/${signedPct(rels[0].high)} median` : 'vs median';
@@ -358,7 +359,7 @@ function previewTiles(out, applying) {
   const tiles = [['NEW', out.new, out.new ? 'gold' : ''], ['START NOW', out.starts_now, out.starts_now ? 'gold' : ''], ['KEPT', out.kept, '']];
   if (recurringEditing) tiles.push([applying ? 'UPDATED' : 'UNCHANGED', out.waiting, ''], ['YOUR EDITS', out.preserved_overrides, '']);
   if (out.existing) tiles.push(['ALREADY SET', out.existing, '']);
-  if (out.new && out.highest) tiles.push(['PRICES', out.lowest === out.highest ? `₹${out.lowest}` : `₹${out.lowest}–${out.highest}`, 'gold']);
+  if (out.new && out.highest) tiles.push(['PRICES', out.lowest === out.highest ? `₹${ruleAmt(out.lowest)}` : `₹${ruleAmt(out.lowest)}–${ruleAmt(out.highest)}`, 'gold']);
   if (out.fallback) tiles.push(['NO MEDIAN', out.fallback, '']);
   return tiles.map(([k, v, cls]) => { const t = el('div', 'st'); t.append(el('span', '', k), el('b', cls, String(v))); return t; });
 }

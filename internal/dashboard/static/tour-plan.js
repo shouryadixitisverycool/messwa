@@ -138,7 +138,7 @@ const TOURS = {
     },
     { page: 'buy', target: '#tabs', title: 'Messes', body: 'One tab per mess, with a count of what each has on offer.' },
     { page: 'buy', target: '#ctlRow', title: 'Sort and filter', body: "Sort by newest or by price, and filter by diet or meal, or show listings already sold. The last button switches to people asking to buy, if you have a meal they want. Tap a button again to flip or cycle it." },
-    { page: 'buy', target: '#day', title: "Today's meals", body: 'The day from 6am to midnight, one block per meal. The bright one is being served now. A coin means you sold or offered that meal.' },
+    { page: 'buy', target: '#day', title: "Today's meals", body: 'The day from 06:00 to midnight, one block per meal. The bright one is being served now. A coin means you sold or offered that meal.' },
     { page: 'buy', target: '#pulse', title: 'Market pulse', body: 'How busy each mess is right now: messages and sales a minute, over the window you pick. A busy market sells faster.' },
   ],
 

@@ -83,7 +83,7 @@ function makeSellFixture() {
       return e;
     },
     cap: (s) => (s ? s[0].toUpperCase() + s.slice(1) : ''),
-    rupees: (n) => `₹${Math.round(n)}`,
+    rupees: (n) => '₹' + (Number.isInteger(n) ? n.toLocaleString('en-IN') : n.toFixed(2)),
     hideTip: () => {},
     messColor: () => '#ffc53d',
     Option: function Option(text, value) { return { text, value }; },
@@ -214,6 +214,28 @@ test('scheduleView shows ignore-unregistered toggle for scheduled extras and bum
   assert.equal(swAfter.attrs['aria-checked'], 'false');
 });
 
+test('priceText uses one rupee sign with an en dash and listWord omits zero minutes', () => {
+  const f = makeSellFixture();
+  assert.equal(f.sell.priceText({ min: 40, max: 80 }), '₹40–80');
+  assert.equal(f.sell.priceText({ min: 1000, max: 1500 }), '₹1,000–1,500');
+  assert.equal(f.sell.priceText({ min: 45, max: 45 }), '₹45');
+  assert.equal(f.sell.priceText({ min: 40, max: 80.5 }), '₹40–80.50');
+  const cell = {
+    meal: 'lunch',
+    mess: 'kadamba',
+    diet: 'veg',
+    start: 1794803600,
+    end: 1794810800,
+    state: 'scheduled',
+    schedule: { id: 1, revision: 1, at: 1794802700, min: 40, max: 80 },
+  };
+  f.sell.open('2026-11-16', cell);
+  const sub = f.sheet.querySelector('.sub');
+  assert.match(sub.children[0].textContent, /\d{2}:\d{2}–\d{2}:\d{2}$/);
+  assert.equal(sub.children[1].textContent, 'starts in 1h');
+  assert.equal(f.sell.listWord('lunch'), '15m before lunch starts');
+});
+
 test('scheduleView uses play and clock line icons on primary tools', () => {
   const f = makeSellFixture();
   const base = {
@@ -340,7 +362,7 @@ test('menuView omits empty tool hint for SOLD + SEND QR while keeping hints on o
   assert.equal(sold.querySelector('span').textContent, 'SOLD + SEND QR');
   assert.equal(sold.querySelector('small'), null);
   assert.equal(edit.querySelector('span').textContent, 'EDIT PRICES');
-  assert.equal(edit.querySelector('small').textContent, '₹45-₹65');
+  assert.equal(edit.querySelector('small').textContent, '₹45–65');
   assert.equal(stop.querySelector('span').textContent, 'STOP SELLING');
   assert.equal(stop.querySelector('small').textContent, 'Deletes the offer posts');
 });

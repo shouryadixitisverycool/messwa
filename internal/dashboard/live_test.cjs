@@ -18,6 +18,8 @@ test('a buyer reads by state, and parked buyers say why', () => {
   assert.deepEqual([talk.tone, talk.price, talk.timer], ['talk', 48, [700, 900]]);
   assert.equal(L.liveBuyer(buyer('d', 'negotiating', { muted: true }), v).tone, 'gone');
   assert.equal(L.liveBuyer(buyer('e', 'parked', { refund: 60 }), v).word, 'Refund ₹60 due');
+  assert.equal(L.liveBuyer(buyer('e2', 'parked', { refund: 1200 }), v).word, 'Refund ₹1,200 due');
+  assert.equal(L.liveBuyer(buyer('e3', 'parked', { refund: 65.5 }), v).word, 'Refund ₹65.50 due');
   assert.equal(L.liveBuyer(buyer('f', 'agreed', { agreed: 57, events: [{ at: 1, kind: 'image' }] }), v).word, 'Sent a picture');
   const payPic = L.liveBuyer(buyer('g', 'offered', { asked: 60, pay_until: 1300, events: [{ at: 1, kind: 'image' }] }), v);
   assert.deepEqual([payPic.tone, payPic.timer], ['pay', [1000, 1300]]);

@@ -148,7 +148,12 @@ const calDefaultOff = () => Math.round((D.list_at || 0) / 60);
 // calAt is when an offer set off minutes from c's start really goes up:
 // never while the meal before it is still being served.
 const calAt = (c, off) => Math.max(c.start + calClampOff(c, off) * 60, c.opens || 0);
-const offWords = (off) => (off === 0 ? 'as serving starts' : `${Math.abs(off)} min ${off < 0 ? 'before' : 'after'} serving starts`);
+const offWords = (off) => {
+  if (off === 0) return 'as serving starts';
+  const m = Math.abs(off);
+  const len = m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
+  return `${len} ${off < 0 ? 'before' : 'after'} serving starts`;
+};
 
 // ---------- what Save sends ----------
 
@@ -300,7 +305,7 @@ function renderCalMeta(dates, cells) {
   const wasted = all.filter(([, c]) => c.state === 'wasted').length;
   const earned = sum(D.sales.filter((s) => isSold(s) && dates.includes(s.date)).map((s) => s.amount));
   const [a, b] = [dayOf(dates[0]), dayOf(dates[6])];
-  const range = a.getUTCMonth() === b.getUTCMonth() ? `${a.getUTCDate()}-${fmtShort(dates[6])}` : `${fmtShort(dates[0])} - ${fmtShort(dates[6])}`;
+  const range = a.getUTCMonth() === b.getUTCMonth() ? `${a.getUTCDate()}–${fmtShort(dates[6])}` : `${fmtShort(dates[0])} – ${fmtShort(dates[6])}`;
   const meta = $('ledMeta');
   meta.replaceChildren(el('span', 'wk', range));
   if (D.owner && earned) meta.append(el('span', 'gold', rupees(earned)));
@@ -428,7 +433,7 @@ function calHead(c, date) {
   const name = el('div', 'nm', `${messName(c.mess)} ${c.diet ? DIET_LABEL[c.diet].toLowerCase() + ' ' : ''}${c.meal}`);
   name.style.setProperty('color', messColor(c.mess));
   const box = el('div');
-  box.append(name, el('div', 'ln c8', `${fmtDay(date)}, ${hm(c.start)}-${hm(c.end)}`));
+  box.append(name, el('div', 'ln c8', `${fmtDay(date)}, ${hm(c.start)}–${hm(c.end)}`));
   const close = el('button', 'pg cal-x'); close.type = 'button'; close.setAttribute('aria-label', 'Close');
   // A drawn cross, since the × glyph sits above the middle of its line.
   close.append(svgEl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'));

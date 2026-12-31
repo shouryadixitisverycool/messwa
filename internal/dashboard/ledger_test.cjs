@@ -364,6 +364,24 @@ test('ignore unregistered meals defaults on and round-trips through plan bodies'
   assert.equal(p.run("calPlanBody('2026-11-17', D.upcoming[1].cells[0], calForm).ignore_unregistered"), true);
 });
 
+test('offWords formats offsets at or above an hour in hours and minutes', () => {
+  const p = ledger();
+  assert.equal(p.run('offWords(0)'), 'as serving starts');
+  assert.equal(p.run('offWords(-15)'), '15 min before serving starts');
+  assert.equal(p.run('offWords(60)'), '1h after serving starts');
+  assert.equal(p.run('offWords(75)'), '1h 15m after serving starts');
+  assert.equal(p.run('offWords(90)'), '1h 30m after serving starts');
+});
+
+test('renderCalMeta formats week date ranges with an en dash', () => {
+  const p = ledger();
+  p.ctx.fmtShort = (d) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(d + 'T12:00:00Z'));
+  p.run("renderCalMeta(['2026-11-04','2026-11-05','2026-11-06','2026-11-07','2026-11-08','2026-11-09','2026-11-10'], new Map())");
+  assert.equal(p.ctx.$('ledMeta').children[0].textContent, '4–10 Nov');
+  p.run("renderCalMeta(['2026-10-28','2026-10-29','2026-10-30','2026-10-31','2026-11-01','2026-11-02','2026-11-03'], new Map())");
+  assert.equal(p.ctx.$('ledMeta').children[0].textContent, '28 Oct – 3 Nov');
+});
+
 test('unschedule confirm and extras sell-now buttons name their actions', () => {
   const p = ledger();
   const c1 = p.run('D.upcoming[1].cells[0]');

@@ -27,7 +27,7 @@ function dur(sec) {
   sec = Math.max(0, Math.round(sec));
   if (sec < 60) return `${sec}s`;
   const m = Math.round(sec / 60);
-  return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`;
+  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
 }
 const fmtPhone = (p) => (/^\+91\d{10}$/.test(p) ? `+91 ${p.slice(3, 8)} ${p.slice(8)}` : p);
 const messName = (m) => (m ? cap(m) : 'Unknown mess');
@@ -182,7 +182,7 @@ function cellNode(date, c) {
     n.append(span('face', face(s.buyer)), span('messg', messIcon(c.mess)));
     const v = s.amount;
     const p = el('div', 'price' + (v >= 100 || !Number.isInteger(v) ? ' wide' : ''));
-    p.append(el('span', 'r', '₹'), Number.isInteger(v) ? String(v) : v.toFixed(2));
+    p.append(el('span', 'r', '₹'), Number.isInteger(v) ? v.toLocaleString('en-IN') : v.toFixed(2));
     n.append(p);
     if (c.state === 'sending') n.append(el('span', 'ticked'));
     if (c.state === 'handoff') n.append(el('span', 'stamp long', 'YOURS'));
@@ -196,14 +196,14 @@ function cellNode(date, c) {
   } else if (c.state === 'selling') {
     const t = c.task;
     const p = el('div', 'price range');
-    p.append(el('span', 'r', '₹'), t.min === t.max ? String(t.min) : `${t.min}-${t.max}`);
+    p.append(el('span', 'r', '₹'), t.min === t.max ? t.min.toLocaleString('en-IN') : `${t.min.toLocaleString('en-IN')}–${t.max.toLocaleString('en-IN')}`);
     if (c.diet) n.append(span('diet', dietMark(c.diet)));
     n.append(span('messg', messIcon(c.mess)), p, el('span', 'live-dot'));
     if (t.autopilot) { const a = el('span', 'auto-tag'); a.append(uiIcon('send')); n.append(a); }
   } else if (c.state === 'scheduled') {
     const sc = c.schedule;
     const p = el('div', 'price range');
-    p.append(el('span', 'r', '₹'), sc.min === sc.max ? String(sc.min) : `${sc.min}-${sc.max}`);
+    p.append(el('span', 'r', '₹'), sc.min === sc.max ? sc.min.toLocaleString('en-IN') : `${sc.min.toLocaleString('en-IN')}–${sc.max.toLocaleString('en-IN')}`);
     if (c.diet) n.append(span('diet', dietMark(c.diet)));
     // No mess icon: the tag's time needs the room.
     n.append(p, el('span', 'sell-tag', hm(sc.at)));
@@ -264,7 +264,7 @@ function cellLines(date, c, opts = {}) {
   const who = (x) => ({ t: x.name || fmtPhone(x.phone) || 'Unknown buyer', c: 'cf' });
   const lines = [
     [{ t: `${messName(c.mess)} ${c.diet ? DIET_LABEL[c.diet].toLowerCase() : c.meal}`, c: 'nm', color: messColor(c.mess) }],
-    [{ t: `${fmtDay(date)}, ${c.meal} ${hm(c.start)}-${hm(c.end)}`, c: 'c8' }],
+    [{ t: `${fmtDay(date)}, ${c.meal} ${hm(c.start)}–${hm(c.end)}`, c: 'c8' }],
     null,
   ];
   const askLine = (label) => (c.ask != null ? [{ t: label, c: 'c7' }, { t: rupees(Math.round(c.ask)), c: 'c6' }] : null);
@@ -308,7 +308,7 @@ function cellLines(date, c, opts = {}) {
     lines.push({ rar: 'WASTED', c: 'cc' });
   } else if (c.state === 'selling') {
     const t = c.task;
-    lines.push([{ t: 'Selling now for ', c: 'c7' }, { t: t.min === t.max ? rupees(t.min) : `${rupees(t.min)}-${rupees(t.max)}`, c: 'c6' }]);
+    lines.push([{ t: 'Selling now for ', c: 'c7' }, { t: priceText(t), c: 'c6' }]);
     const a = askLine('Median ask ');
     if (a) lines.push(a);
     lines.push([{ t: 'Window closes ', c: 'c7' }, { t: hm(c.end), c: 'ce' }, { t: ` (in ${dur(c.end - now())})`, c: 'c8' }]);
@@ -391,7 +391,7 @@ function openFriendForm() {
 
   const slots = D.friend_slots;
   const meal = el('select');
-  slots.forEach((w, i) => meal.append(new Option(`${w.date === D.today ? 'Today' : fmtDay(w.date)} ${w.meal} · ${hm(w.start)}-${hm(w.end)}${now() >= w.start ? ' · serving now' : ''}`, String(i))));
+  slots.forEach((w, i) => meal.append(new Option(`${w.date === D.today ? 'Today' : fmtDay(w.date)} ${w.meal} · ${hm(w.start)}–${hm(w.end)}${now() >= w.start ? ' · serving now' : ''}`, String(i))));
   field('Meal', meal);
 
   // Radios styled as chips, so arrow keys and screen readers work.
@@ -628,7 +628,7 @@ function renderPrices() {
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Your sale prices against the market's asking prices, by meal and diet">`;
   for (const v of ticks) {
     if (!narrow) svg += `<line x1="${X(v)}" x2="${X(v)}" y1="4" y2="${H - 22}" stroke="#252c3a" stroke-dasharray="2 4"/>`;
-    svg += `<text x="${X(v)}" y="${H - 6}" fill="#586076" font-size="10.5" text-anchor="middle">₹${v}</text>`;
+    svg += `<text x="${X(v)}" y="${H - 6}" fill="#586076" font-size="10.5" text-anchor="middle">${rupees(v)}</text>`;
   }
   const verdicts = [];
   rows.forEach(({ meal, diet, m, ms }, i) => {
