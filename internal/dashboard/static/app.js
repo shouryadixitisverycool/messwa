@@ -518,32 +518,11 @@ function emptyText() {
   return S.mode === 'sell' ? `No${meal} listings for ${where} right now.` : `Nobody is asking for${meal} ${where} right now.`;
 }
 
-const FRESH = 120; // seconds a new post shines
-// One glint cycle: a sweep across the slot, then a rest. Every fresh slot
-// runs on the same wall clock, so they all sweep together and a re-render
-// picks the animation up mid-cycle instead of restarting it.
-const GLINT_MS = 3000;
-const GLINT_SWEEP_MS = 2200;
-
-function glintNode(expiresIn) {
-  const g = el('span', 'glint');
-  g.style.animationDelay = `${-(Date.now() % GLINT_MS)}ms`;
-  // Switch off on the dot, but never cut a sweep in half: if time runs out
-  // mid-sweep, wait for it to finish.
-  const phase = (Date.now() + expiresIn) % GLINT_MS;
-  const wait = expiresIn + (phase < GLINT_SWEEP_MS ? GLINT_SWEEP_MS - phase : 0);
-  setTimeout(() => g.remove(), wait);
-  return g;
-}
-
 function slotNode(l) {
   const b = el('button', 'slot item');
   b.dataset.id = l.id;
   b.style.setProperty('--m', messColor(l.mess));
   if (l.status === 'sold' || l.status === 'closed') b.classList.add(l.status);
-  // Shine for 2 minutes after the latest post.
-  const fresh = FRESH - (now() - l.last_seen_at);
-  if (fresh > 0 && l.status === 'available') b.append(glintNode(fresh * 1000));
   if (popIds.has(l.id)) b.classList.add('pop');
   // Your own sell task's listing.
   if (D.sales && D.sales.some((v) => v.listings.includes(l.id))) b.classList.add('mine');

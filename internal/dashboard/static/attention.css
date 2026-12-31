@@ -6,7 +6,7 @@
   --red: #ff6b5b;
   display: flex; flex-direction: column; gap: 8px;
   padding: 10px 10px 10px 14px; border-radius: 12px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 12%, var(--panel)), var(--panel) 70%);
+  background: color-mix(in srgb, var(--tone) 8%, var(--panel));
   border: 1px solid color-mix(in srgb, var(--tone) 45%, transparent);
 }
 .attn.red { --tone: var(--red); }

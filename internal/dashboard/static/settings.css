@@ -97,10 +97,10 @@
 .strip::before { content: ""; position: absolute; left: 0; right: 0; top: 22px; height: 18px; border-radius: 6px; background: var(--calm-bg); border: 1px solid var(--calm-line); }
 .strip-meal { position: absolute; top: 22px; height: 18px; border-radius: 6px; background: repeating-linear-gradient(135deg, var(--calm-ok-bg) 0 6px, color-mix(in srgb, var(--calm-ok) 20%, transparent) 6px 12px); border: 1px solid color-mix(in srgb, var(--calm-ok) 40%, transparent); }
 .strip-meal span { position: absolute; top: -17px; left: 50%; transform: translateX(-50%); font: var(--w-med) var(--t-xs) var(--sans); color: var(--calm-ok); }
-.strip-live { position: absolute; top: 28px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--calm-accent), var(--calm-ok)); transition: left .12s, width .12s; }
+.strip-live { position: absolute; top: 28px; height: 6px; border-radius: 3px; background: var(--calm-accent); transition: left .12s, width .12s; }
 .strip-knob {
   position: absolute; top: 12px; width: 28px; height: 38px; margin-left: -14px; border-radius: 9px; display: grid; place-items: center;
-  background: var(--calm-accent); color: var(--calm-bg); font-size: 14px; box-shadow: 0 4px 14px rgba(0, 0, 0, .45), 0 0 0 4px color-mix(in srgb, var(--calm-accent) 20%, transparent);
+  background: var(--calm-accent); color: var(--calm-bg); font-size: 14px; border: 2px solid var(--calm-bg); box-shadow: 0 4px 12px rgba(0, 0, 0, .45);
   transition: left .12s, transform .12s;
 }
 .strip.dragging .strip-knob, .strip.dragging .strip-live { transition: none; }

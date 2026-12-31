@@ -47,7 +47,7 @@
 .live-track { position: relative; height: 44px; margin: var(--sp-4) 22px var(--sp-1); }
 .live-track .bar, .live-track .range { position: absolute; top: 26px; height: 4px; border-radius: 4px; }
 .live-track .bar { left: 0; right: 0; background: var(--calm-line-2); }
-.live-track .range { background: linear-gradient(90deg, rgba(var(--live-rgb), .3), var(--live)); }
+.live-track .range { background: var(--live); }
 .live-track .lab {
   position: absolute; top: 34px; transform: translateX(-50%);
   font-size: var(--t-xs); color: var(--calm-dim); font-variant-numeric: tabular-nums;

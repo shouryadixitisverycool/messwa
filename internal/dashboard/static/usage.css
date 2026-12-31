@@ -72,8 +72,8 @@
 
 /* ---------- live now ---------- */
 
-.lv-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--u-sold); box-shadow: 0 0 0 3px rgba(53, 168, 72, .22); }
-.lv-dot.off { background: var(--dim); box-shadow: none; }
+.lv-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--u-sold); }
+.lv-dot.off { background: var(--dim); }
 #lvMeta { display: flex; flex-wrap: wrap; gap: 2px 12px; white-space: normal; overflow: visible; }
 #lvMeta:empty { display: none; }
 .lv-wins { padding-left: 0; border-left: 0; flex-wrap: wrap; }
@@ -110,7 +110,7 @@
 .lv-card { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; padding: 10px 12px 10px 10px; border-radius: 14px; background: var(--slot); border: 1px solid #1e2431; }
 .lv-card.warn { border-color: #5a2a26; }
 
-.lv-tile { position: relative; width: 64px; height: 64px; border-radius: 11px; background: #12161f; border: 1px solid color-mix(in srgb, var(--m) 55%, #1e2431); box-shadow: 0 0 14px color-mix(in srgb, var(--m) 14%, transparent), inset 0 2px 0 rgba(0, 0, 0, .32); }
+.lv-tile { position: relative; width: 64px; height: 64px; border-radius: 11px; background: #12161f; border: 1px solid color-mix(in srgb, var(--m) 55%, #1e2431); box-shadow: inset 0 2px 0 rgba(0, 0, 0, .32); }
 .lv-tile .price { --s: 64px; }
 .lv-mess { position: absolute; left: 6px; top: 6px; width: 8px; height: 8px; border-radius: 2px; background: var(--m); }
 .lv-diet { position: absolute; right: 5px; top: 5px; width: 11px; height: 11px; }

@@ -187,7 +187,6 @@ function cellNode(date, c) {
     if (c.state === 'sending') n.append(el('span', 'ticked'));
     if (c.state === 'handoff') n.append(el('span', 'stamp long', 'YOURS'));
     if (c.state === 'armed') {
-      n.append(el('div', 'glint'));
       const bar = el('div', 'bar'), i = el('i');
       i.style.setProperty('width', `${Math.max(0, Math.min(1, (c.end - now()) / (c.end - c.start))) * 100}%`);
       i.style.setProperty('background', messColor(c.mess));
@@ -199,7 +198,7 @@ function cellNode(date, c) {
     const p = el('div', 'price range');
     p.append(el('span', 'r', '₹'), t.min === t.max ? String(t.min) : `${t.min}-${t.max}`);
     if (c.diet) n.append(span('diet', dietMark(c.diet)));
-    n.append(span('messg', messIcon(c.mess)), p, el('div', 'glint'), el('span', 'live-dot'));
+    n.append(span('messg', messIcon(c.mess)), p, el('span', 'live-dot'));
     if (t.autopilot) n.append(el('span', 'auto-tag', '✈'));
   } else if (c.state === 'scheduled') {
     const sc = c.schedule;

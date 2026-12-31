@@ -125,8 +125,7 @@ body[data-page="home"] { background: var(--calm-bg); color: var(--calm-text); }
   position: fixed; left: 0; top: 0; z-index: 60;
   width: 28px; height: 28px; display: grid; place-items: center;
   border-radius: 50%; color: #3b2a05;
-  background: radial-gradient(circle at 35% 30%, #fff1b8, #f2c14e 55%, #c98e17);
-  box-shadow: 0 0 14px rgba(242, 193, 78, .55);
+  background: #f2c14e;
   pointer-events: none;
 }
 .fly-coin svg { width: 18px; height: 18px; }
