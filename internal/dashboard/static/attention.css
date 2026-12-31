@@ -25,13 +25,20 @@
   padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--slot);
   color: var(--muted); font: 700 9px Pixel; letter-spacing: .3px; cursor: pointer; white-space: nowrap; text-decoration: none;
 }
-.attn-bell:hover { background: var(--slot-hi); color: var(--text); }
+@media (hover: hover) {
+  .attn-bell:hover { background: var(--slot-hi); color: var(--text); }
+}
 
 .attn-list { display: flex; flex-direction: column; gap: 4px; }
 .attn-row {
   --c: var(--egg);
   display: grid; grid-template-columns: 74px 1fr auto; align-items: center; gap: 10px;
   padding: 8px 10px; border-radius: 8px; background: var(--slot);
+  transition: background .12s;
+}
+.attn-row.is-clickable { cursor: pointer; }
+@media (hover: hover) {
+  .attn-row.is-clickable:hover { background: var(--slot-hi); }
 }
 .attn-row.red { --c: var(--red); }
 .attn-tag {
@@ -49,13 +56,19 @@
   border: 1px solid var(--line); background: none; color: var(--muted);
   font: 700 9px Pixel; letter-spacing: .3px; text-decoration: none; white-space: nowrap; cursor: pointer;
 }
-.attn-btn:hover { background: var(--slot-hi); color: var(--text); }
+@media (hover: hover) {
+  .attn-btn:hover { background: var(--slot-hi); color: var(--text); }
+}
 .attn-btn.go { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 55%, transparent); }
-.attn-btn.go:hover { color: var(--gold); }
+@media (hover: hover) {
+  .attn-btn.go:hover { color: var(--gold); }
+}
 .attn-btn:disabled { opacity: .45; cursor: wait; }
 
 .attn-more { align-self: flex-start; padding: 2px 0; border: none; background: none; color: var(--dim); font: inherit; font-size: 11.5px; cursor: pointer; }
-.attn-more:hover { color: var(--muted); }
+@media (hover: hover) {
+  .attn-more:hover { color: var(--muted); }
+}
 .attn-more[hidden] { display: none; }
 .attn-note { margin: 0; font-size: 12px; color: var(--red); }
 .attn-note:empty { display: none; }

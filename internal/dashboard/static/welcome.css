@@ -114,7 +114,9 @@ body.welcome { display: flex; flex-direction: column; min-height: 100dvh; }
   background: transparent; border: 0; color: var(--gold); transition: background .15s, transform .1s;
 }
 .pair-copy svg { width: 22px; height: 22px; }
-.pair-copy:hover { background: color-mix(in srgb, var(--gold) 12%, transparent); }
+@media (hover: hover) {
+  .pair-copy:hover { background: color-mix(in srgb, var(--gold) 12%, transparent); }
+}
 .pair-copy:active, .pair-wa:active { transform: scale(.92); }
 .pair-wa {
   position: relative; flex: none; display: grid; place-items: center; width: 54px; border-radius: 12px;
@@ -135,6 +137,10 @@ body.welcome { display: flex; flex-direction: column; min-height: 100dvh; }
   transition: border-color .15s, background .15s, transform .1s;
 }
 .g-chip:active:not(:disabled) { transform: scale(.98); }
+@media (hover: hover) {
+  .g-chip:not(:disabled):hover { background: #161b26; }
+  .g-chip[aria-pressed="true"]:not(:disabled):hover { background: color-mix(in srgb, var(--veg) 12%, #161b26); }
+}
 .g-chip .g-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .g-chip .g-n {
   flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
@@ -201,7 +207,9 @@ body.welcome { display: flex; flex-direction: column; min-height: 100dvh; }
 .chip b { font-weight: 600; }
 .chip small { color: var(--muted); font-size: 12px; }
 .chip.two { border-radius: 14px; flex: 1 1 200px; max-width: 280px; }
-.chip:hover:not(:disabled) { background: color-mix(in srgb, var(--gold) 12%, transparent); }
+@media (hover: hover) {
+  .chip:hover:not(:disabled) { background: color-mix(in srgb, var(--gold) 12%, transparent); }
+}
 .chip:active:not(:disabled) { transform: scale(.97); }
 .chip.primary { background: var(--gold); color: #241703; border-color: var(--gold); }
 .chip:disabled { opacity: .45; cursor: default; }

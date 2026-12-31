@@ -19,10 +19,12 @@
 .sb-name { color: var(--text); font-weight: 600; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-phone { display: flex; gap: 6px; align-items: center; margin-top: 2px; font-size: 12px; color: var(--muted); }
 .sb-copy { display: grid; place-items: center; padding: 2px; border: none; border-radius: 4px; background: none; color: var(--blue); cursor: pointer; }
-.sb-copy:hover { background: color-mix(in srgb, var(--blue) 15%, transparent); }
 .sb-copy svg { display: block; width: 14px; height: 14px; }
 .sb-x { width: 30px; height: 30px; flex: none; border-radius: 8px; border: 1px solid var(--line); background: none; color: var(--muted); font-size: 14px; cursor: pointer; }
-.sb-x:hover { color: var(--text); }
+@media (hover: hover) {
+  .sb-copy:hover { background: color-mix(in srgb, var(--blue) 15%, transparent); }
+  .sb-x:hover { color: var(--text); }
+}
 
 .sb-statusw { display: flex; flex-direction: column; gap: 6px; }
 .sb-status { padding: 10px 12px; border-radius: var(--r-sm); font-size: 13px; line-height: 1.45; background: var(--slot); color: var(--text); }
@@ -76,14 +78,20 @@
 
 .sb-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .sb-act { flex: 1 1 110px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px; border-radius: var(--r-sm); background: var(--slot); border: 1px solid var(--line); color: var(--text); text-decoration: none; cursor: pointer; font: inherit; }
-.sb-act:hover { background: var(--slot-hi); }
+@media (hover: hover) {
+  .sb-act:hover { background: var(--slot-hi); }
+}
 .sb-act:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .sb-act b { font: 700 12px/1 Pixel; }
 .sb-act span { font: 700 9px Pixel; letter-spacing: .3px; }
 .sb-act.chat { flex-basis: 100%; padding: 12px; background: var(--veg); border-color: var(--veg); color: #0b0d12; }
-.sb-act.chat:hover { background: color-mix(in srgb, var(--veg) 85%, #fff); }
+@media (hover: hover) {
+  .sb-act.chat:hover { background: color-mix(in srgb, var(--veg) 85%, #fff); }
+}
 .sb-act.primary { background: var(--gold); border-color: var(--gold); color: #141923; }
-.sb-act.primary:hover { background: var(--gold); filter: brightness(1.08); }
+@media (hover: hover) {
+  .sb-act.primary:hover { background: var(--gold); filter: brightness(1.08); }
+}
 .sb-act.grn { border-color: var(--veg); } .sb-act.grn b { color: var(--veg); }
 .sb-act.gold { border-color: color-mix(in srgb, var(--gold) 65%, transparent); } .sb-act.gold b { color: var(--gold); }
 .sb-act.red { background: rgba(255, 107, 91, .16); border-color: rgba(255, 107, 91, .75); color: #ff8274; }
@@ -111,7 +119,9 @@
 .sb-fold, .sb-convo { contain: inline-size; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--slot); }
 .sb-fold > summary, .sb-convo > summary { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 10px 12px; list-style: none; cursor: pointer; border-radius: var(--r-sm); }
 .sb-fold > summary::-webkit-details-marker, .sb-convo > summary::-webkit-details-marker { display: none; }
-.sb-fold > summary:hover, .sb-convo > summary:hover { background: var(--slot-hi); }
+@media (hover: hover) {
+  .sb-fold > summary:hover, .sb-convo > summary:hover { background: var(--slot-hi); }
+}
 .sb-fold > summary:focus-visible, .sb-convo > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .sb-fold > summary .ttl, .sb-convo > summary .ttl { flex: none; font: 700 9px Pixel, var(--sans); letter-spacing: .5px; color: var(--muted); }
 .sb-fold > summary .sub, .sb-convo > summary .sub { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -151,7 +161,9 @@
 .sb-chip.egg { color: var(--egg); border-color: color-mix(in srgb, var(--egg) 55%, transparent); }
 .cv-msg img { display: block; max-width: 100%; max-height: 320px; object-fit: contain; border-radius: 2px; background: var(--bg); }
 a.cv-file { align-self: flex-start; color: var(--blue); text-decoration: none; }
-a.cv-file:hover { border-color: var(--blue); }
+@media (hover: hover) {
+  a.cv-file:hover { border-color: var(--blue); }
+}
 @media (prefers-reduced-motion: reduce) {
   .sb-fold > summary .chev, .sb-convo > summary .chev { transition: none; }
 }

@@ -232,8 +232,56 @@ function parkedItems(N, shown = new Set()) {
 const SWIPE_AT = 0.35;
 const swipeDone = (dx, width) => Math.abs(dx) >= width * SWIPE_AT;
 
+const FIX_INTERACTIVE = 'a, button, input, select, textarea, summary, label, img, .fix-panel';
+
+// cardClickable reports whether tapping a fix-it card body is safe:
+// view/navigation actions only (sale, relink, internal href), never a POST
+// (retry) or an external/payment link (upi:, https:).
+function cardClickable(action) {
+  if (!action) return false;
+  if (action.kind === 'sale' || action.kind === 'relink') return true;
+  if (action.kind === 'href') {
+    const href = String(action.href || '');
+    return !!href && !/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(href);
+  }
+  return false;
+}
+
+// fixCardClick delegates a click on a clickable card body to its primary
+// action while ignoring inner controls, text selections, swipe drags, and
+// non-primary buttons. Plain links respect modifier keys.
+function fixCardClick(e, c, go, action, opts = {}) {
+  if (!c || !go || !cardClickable(action) || e.defaultPrevented) return false;
+  if (c._swiped) {
+    c._swiped = false;
+    if (c._swipeReset) { clearTimeout(c._swipeReset); c._swipeReset = 0; }
+    return false;
+  }
+  if (typeof e.button === 'number' && e.button !== 0) return false;
+  if (c.classList && c.classList.contains('leaving')) return false;
+  if (c._panel) return false;
+  if (e.target && typeof e.target.closest === 'function' && e.target.closest(FIX_INTERACTIVE)) return false;
+  const getSelection = opts.getSelection || (typeof window !== 'undefined' && window.getSelection ? () => window.getSelection() : null);
+  const sel = getSelection ? getSelection() : null;
+  if (sel && String(sel)) return false;
+  if (e.altKey) return false;
+  if (action.kind === 'href') {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) {
+      const open = opts.open || (typeof window !== 'undefined' ? (u) => window.open(u, '_blank', 'noopener') : null);
+      if (open && go.href) open(go.href);
+      return true;
+    }
+    go.click();
+    return true;
+  }
+  if (e.metaKey || e.ctrlKey || e.shiftKey) return false;
+  if (go.disabled) return false;
+  go.click();
+  return true;
+}
+
 if (typeof module !== 'undefined') {
-  module.exports = { railNodes, railProgress, weekTotal, verdictText, sinceWord, sinceText, soldKeys, newSales, orbState, refundLink, cardSpec, setupItems, parkedItems, swipeDone };
+  module.exports = { railNodes, railProgress, weekTotal, verdictText, sinceWord, sinceText, soldKeys, newSales, orbState, refundLink, cardSpec, setupItems, parkedItems, swipeDone, FIX_INTERACTIVE, cardClickable, fixCardClick };
 }
 
 // ---------- the page ----------
@@ -395,6 +443,7 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
       if (keep.has(id)) continue;
       cardEls.delete(id);
       clearInterval(c._timer);
+      clearTimeout(c._swipeReset);
       // A dismissed card slides out first; dismiss removes it.
       if (!c.classList.contains('leaving')) c.remove();
     }
@@ -436,9 +485,14 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
     if (spec.sub) text.append(el('span', 'fix-sub', spec.sub));
     const acts = el('div', 'fix-acts');
     if (spec.alt) acts.append(actionEl(spec.alt, it, c, 'fix-alt'));
-    acts.append(actionEl(spec.action, it, c, 'fix-go'));
+    const go = actionEl(spec.action, it, c, 'fix-go');
+    acts.append(go);
     const row = el('div', 'fix-row');
     row.append(ic, text, acts);
+    if (cardClickable(spec.action)) {
+      c.classList.add('is-clickable');
+      c.addEventListener('click', (e) => fixCardClick(e, c, go, spec.action));
+    }
     if (it.resolvable) {
       const x = el('button', 'fix-x');
       x.type = 'button';
@@ -598,7 +652,9 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
   function swipeable(c, it) {
     let x0 = 0, y0 = 0, dx = 0, on = false, id = null;
     c.addEventListener('pointerdown', (e) => {
-      if (e.button > 0 || e.target.closest('button, a, img')) return;
+      if (e.button > 0 || e.target.closest('button, a, img, .fix-panel')) return;
+      c._swiped = false;
+      if (c._swipeReset) { clearTimeout(c._swipeReset); c._swipeReset = 0; }
       x0 = e.clientX; y0 = e.clientY; dx = 0; on = false; id = e.pointerId;
     });
     c.addEventListener('pointermove', (e) => {
@@ -620,6 +676,9 @@ if (typeof document !== 'undefined' && document.getElementById('home')) {
       id = null;
       if (!on) return;
       c.classList.remove('dragging');
+      c._swiped = true;
+      if (c._swipeReset) clearTimeout(c._swipeReset);
+      c._swipeReset = setTimeout(() => { c._swiped = false; c._swipeReset = 0; }, 400);
       if (swipeDone(dx, c.offsetWidth)) {
         c.style.setProperty('transform', `translateX(${Math.sign(dx) * c.offsetWidth}px)`);
         dismiss(it, c);
