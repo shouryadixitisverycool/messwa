@@ -8,11 +8,11 @@ const win = (meal, a, b) => ({ meal, start: at(`2026-11-26T${a}:00+05:30`), end:
 const WINS = [win('breakfast', '07:15', '10:30'), win('lunch', '12:15', '14:45'), win('dinner', '19:15', '21:45')];
 
 test('the verdict counts what needs you, else says the week', () => {
-  assert.equal(H.verdictText(1, 340), '1 thing needs you.');
-  assert.equal(H.verdictText(3, 0), '3 things need you.');
-  assert.equal(H.verdictText(0, 340), 'All good. ₹340 this week.');
-  assert.equal(H.verdictText(0, 1250.5), 'All good. ₹1,251 this week.');
-  assert.equal(H.verdictText(0, 0), 'All good.');
+  assert.equal(H.verdictText(1, 340), '1 thing needs you');
+  assert.equal(H.verdictText(3, 0), '3 things need you');
+  assert.equal(H.verdictText(0, 340), 'All good, ₹340 this week');
+  assert.equal(H.verdictText(0, 1250.5), 'All good, ₹1,251 this week');
+  assert.equal(H.verdictText(0, 0), 'All good');
 });
 
 test('the since line says when, and only what happened', () => {
@@ -163,4 +163,98 @@ test('buyers waiting on you in a running sale become cards', () => {
   assert.equal(spec.alt.href, 'https://wa.me/919811111111');
   assert.equal(H.cardSpec(got[1]).title, 'A buyer needs you');
   assert.equal(H.cardSpec(got[1]).alt, null);
+});
+
+test('only view and navigation fix cards are full-card clickable', () => {
+  // Safe view/navigation actions.
+  assert.equal(H.cardClickable(H.cardSpec({ kind: 'payment', task: 7 }).action), true);
+  assert.equal(H.cardClickable(H.cardSpec({ kind: 'delivery', task: 7 }).action), true);
+  assert.equal(H.cardClickable(H.cardSpec({ kind: 'whatsapp' }).action), true);
+  assert.equal(H.cardClickable(H.cardSpec({ kind: 'rule', rule: 4 }).action), true);
+  assert.equal(H.cardClickable(H.cardSpec({ kind: 'schedule', date: '2026-11-26', meal: 'lunch' }).action), true);
+  assert.equal(H.cardClickable(H.cardSpec({ kind: 'blocked', date: '2026-11-26', meal: 'lunch' }).action), true);
+  assert.equal(H.cardClickable(H.cardSpec({ kind: 'setup-groups' }).action), true);
+  assert.equal(H.cardClickable(H.cardSpec({ kind: 'setup-upi' }).action), true);
+  assert.equal(H.cardClickable(H.cardSpec({ kind: 'refund', task: 7 }).action), true); // no amount: opens sale
+
+  // Unsafe POST or payment/external actions must not be full-card clickable.
+  assert.equal(H.cardClickable(H.cardSpec({ kind: 'refund', amount: 60, task: 7 }).action), false);
+  assert.equal(H.cardClickable(H.cardSpec({ kind: 'post', task: 3, group: 'g@g.us' }).action), false);
+  assert.equal(H.cardClickable({ kind: 'href', href: 'https://wa.me/919000000001' }), false);
+  assert.equal(H.cardClickable({ kind: 'href', href: '//example.com/x' }), false);
+  assert.equal(H.cardClickable({ kind: 'href', href: '' }), false);
+  assert.equal(H.cardClickable(null), false);
+});
+
+test('fixCardClick opens primary action and respects inner controls, selection, swipe, and modifiers', () => {
+  const makeCard = (leaving = false) => ({
+    _swiped: false,
+    _swipeReset: 0,
+    classList: { contains: (cls) => cls === 'leaving' && leaving },
+  });
+  const makeTarget = (matched) => ({
+    closest: (sel) => (matched && sel.includes(matched) ? {} : null),
+  });
+  const makeGo = (href = '') => {
+    const go = { href, disabled: false, clicks: 0, click() { this.clicks++; } };
+    return go;
+  };
+
+  // Plain click on card body triggers primary action.
+  const c1 = makeCard();
+  const g1 = makeGo();
+  const saleAct = { kind: 'sale', label: 'Open sale' };
+  assert.equal(H.fixCardClick({ button: 0, target: makeTarget(null) }, c1, g1, saleAct, { getSelection: () => '' }), true);
+  assert.equal(g1.clicks, 1);
+
+  // Inner buttons, links, images, and relink panel do not double-fire.
+  for (const tag of ['button', 'a', 'img', '.fix-panel']) {
+    assert.equal(H.fixCardClick({ button: 0, target: makeTarget(tag) }, c1, g1, saleAct, { getSelection: () => '' }), false);
+  }
+  assert.equal(g1.clicks, 1);
+
+  // Non-primary mouse button and active text selection are ignored.
+  assert.equal(H.fixCardClick({ button: 2, target: makeTarget(null) }, c1, g1, saleAct, { getSelection: () => '' }), false);
+  assert.equal(H.fixCardClick({ button: 0, target: makeTarget(null) }, c1, g1, saleAct, { getSelection: () => 'Kabir' }), false);
+  assert.equal(g1.clicks, 1);
+
+  // Swipe drag suppresses the ensuing click and clears the flag for later taps.
+  c1._swiped = true;
+  assert.equal(H.fixCardClick({ button: 0, target: makeTarget(null) }, c1, g1, saleAct, { getSelection: () => '' }), false);
+  assert.equal(c1._swiped, false);
+  assert.equal(g1.clicks, 1);
+  assert.equal(H.fixCardClick({ button: 0, target: makeTarget(null) }, c1, g1, saleAct, { getSelection: () => '' }), true);
+  assert.equal(g1.clicks, 2);
+
+  // Non-clickable actions (refund upi:// and retry) never fire from the card body.
+  const gBad = makeGo('upi://pay?am=60.00');
+  assert.equal(H.fixCardClick({ button: 0, target: makeTarget(null) }, c1, gBad, { kind: 'href', href: 'upi://pay?am=60.00' }, { getSelection: () => '' }), false);
+  assert.equal(H.fixCardClick({ button: 0, target: makeTarget(null) }, c1, gBad, { kind: 'retry', label: 'Retry' }, { getSelection: () => '' }), false);
+  assert.equal(gBad.clicks, 0);
+
+  // Modifier click on an internal href opens in a new tab instead of calling click().
+  const gHref = makeGo('sales.html#recurring-rule=7');
+  const opened = [];
+  const hrefAct = { kind: 'href', label: 'Fix rule', href: 'sales.html#recurring-rule=7' };
+  assert.equal(H.fixCardClick({ button: 0, ctrlKey: true, target: makeTarget(null) }, c1, gHref, hrefAct, { getSelection: () => '', open: (u) => opened.push(u) }), true);
+  assert.deepEqual(opened, ['sales.html#recurring-rule=7']);
+  assert.equal(gHref.clicks, 0);
+  // Plain click on internal href calls click().
+  assert.equal(H.fixCardClick({ button: 0, target: makeTarget(null) }, c1, gHref, hrefAct, { getSelection: () => '' }), true);
+  assert.equal(gHref.clicks, 1);
+
+  // Leaving card, open relink panel, or disabled primary button is ignored.
+  assert.equal(H.fixCardClick({ button: 0, target: makeTarget(null) }, makeCard(true), g1, saleAct, { getSelection: () => '' }), false);
+  const cRelink = makeCard();
+  const gRelink = makeGo();
+  const relinkAct = { kind: 'relink', label: 'Relink' };
+  cRelink._panel = {};
+  assert.equal(H.fixCardClick({ button: 0, target: makeTarget(null) }, cRelink, gRelink, relinkAct, { getSelection: () => '' }), false);
+  assert.equal(gRelink.clicks, 0);
+  cRelink._panel = null;
+  assert.equal(H.fixCardClick({ button: 0, target: makeTarget(null) }, cRelink, gRelink, relinkAct, { getSelection: () => '' }), true);
+  assert.equal(gRelink.clicks, 1);
+  g1.disabled = true;
+  assert.equal(H.fixCardClick({ button: 0, target: makeTarget(null) }, c1, g1, saleAct, { getSelection: () => '' }), false);
+  assert.equal(g1.clicks, 2);
 });

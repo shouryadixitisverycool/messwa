@@ -127,7 +127,11 @@ func buildSalesWith(ctx context.Context, _ *config.Config, srv *mcpserver.Server
 	if cache != nil {
 		rc = cache.inner
 	}
-	return srv.BuildSales(ctx, rc, u, opts)
+	st, err := srv.BuildSales(ctx, rc, u, opts)
+	if err == nil && st.SellOff != "" {
+		st.SellOff = plainSellMsg(st.SellOff)
+	}
+	return st, err
 }
 
 func mealExtrasHandler(_ *config.Config, srv *mcpserver.Server, cache *regCache) http.HandlerFunc {

@@ -111,11 +111,11 @@ test('usage-live lvClock uses 24-hour HH:MM including midnight and lvDur omits z
     created: afternoon - 600, first_post: afternoon - 600, ends: afternoon + 3600, st: ['', 'Waiting for buyers'],
   };
   const cheap = collectText(ctx.lvCard({ ...baseTask, min: 45, max: 65, market: 75 }, 0.5));
-  assert.match(cheap, /ask ₹45–65 · market ₹75 \(−₹10\)/);
+  assert.match(cheap, /ask ₹45–65\s*market ₹75 \(−₹10\)/);
   const pricey = collectText(ctx.lvCard({ ...baseTask, min: 1000, max: 1500, market: 1400 }, 0.5));
-  assert.match(pricey, /ask ₹1,000–1,500 · market ₹1,400 \(\+₹100\)/);
+  assert.match(pricey, /ask ₹1,000–1,500\s*market ₹1,400 \(\+₹100\)/);
   const same = collectText(ctx.lvCard({ ...baseTask, min: 75, max: 75, market: 75 }, 0.5));
-  assert.match(same, /ask ₹75 · market ₹75 \(same\)/);
+  assert.match(same, /ask ₹75\s*market ₹75 \(same\)/);
 });
 
 test('account when uses 24-hour HH:MM including midnight', () => {
@@ -136,6 +136,8 @@ test('account when uses 24-hour HH:MM including midnight', () => {
 test('app dayWord handles historical, empty and invalid dates, and formats dur and rupees', () => {
   const ctx = loadSnippet('app.js', ['dayWord', 'dur', 'priceText'], {
     D: { tz: 'Asia/Kolkata' },
+    DIETS: ['all', 'veg', 'nonveg', 'egg'],
+    URLSearchParams,
     cap: (s) => s,
     rupees: (v) => '₹' + (Number.isInteger(v) ? v.toLocaleString('en-IN') : v.toFixed(2)),
     me: async () => ({ name: 'Asha' }),

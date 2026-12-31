@@ -11,12 +11,11 @@
 
 // ---------- state ----------
 
-const saved = (() => { try { return JSON.parse(localStorage.getItem('mah') || '{}'); } catch { return {}; } })();
-const S = Object.assign({ tab: 'kadamba', mode: 'sell', sort: 'recent', recentDir: 'desc', priceDir: 'asc', diet: 'all', meal: 'all', sold: false, win: 30, via: 'whatsapp' }, saved, { page: 0 });
-const persist = () => {
-  const { tab, mode, sort, recentDir, priceDir, diet, meal, sold, win, via } = S;
-  localStorage.setItem('mah', JSON.stringify({ tab, mode, sort, recentDir, priceDir, diet, meal, sold, win, via }));
-};
+const BOARD = !!document.getElementById('chest');
+const present = (id) => !!document.getElementById(id);
+const WINS = [15, 30, 60, 120];
+const SDEF = { tab: 'kadamba', mode: 'sell', sort: 'recent', recentDir: 'desc', priceDir: 'asc', diet: 'all', meal: 'all', sold: false, win: 30, page: 0 };
+const BUY_URL_KEYS = ['tab', 'mode', 'sort', 'dir', 'diet', 'meal', 'sold', 'win', 'page'];
 
 let D = null;          // last /api/state
 let skew = 0;          // server clock minus ours, seconds
@@ -29,8 +28,103 @@ let L = { s: 72, gap: 6, cols: 9, rows: 5 };
 let byId = new Map();
 let pageItems = [];
 let pages = 1;
-const BOARD = !!document.getElementById('chest');
-const present = (id) => !!document.getElementById(id);
+let inUpdate = false;
+let buyUrlDirty = false;
+let buyPendingDefaultTab = false;
+
+// boardMeals is the meals the server lists for you; settings can hide snacks.
+const boardMeals = () => (D && D.meals && D.meals.length ? D.meals : MEALS);
+const buyDefaultTab = () => (D && D.messes && D.messes[0] ? D.messes[0].name : SDEF.tab);
+function buyValidTab(v) {
+  if (!v) return false;
+  if (v === 'all') return true;
+  if (D && D.messes && D.messes.length) return D.messes.some((m) => m.name === v);
+  return typeof MESS !== 'undefined' && Object.prototype.hasOwnProperty.call(MESS, v);
+}
+function hasBuyUrlParams(search) {
+  if (typeof URLSearchParams !== 'function') return false;
+  const p = new URLSearchParams(search || '');
+  return BUY_URL_KEYS.some((k) => p.has(k));
+}
+function parseBuyUrl(search) {
+  const out = { ...SDEF, tab: buyDefaultTab() };
+  if (typeof URLSearchParams !== 'function') return out;
+  const p = new URLSearchParams(search || '');
+  const tab = p.get('tab');
+  if (tab && buyValidTab(tab)) out.tab = tab;
+  const mode = p.get('mode');
+  if (mode === 'sell' || mode === 'buy') out.mode = mode;
+  const sort = p.get('sort');
+  if (sort === 'recent' || sort === 'price') out.sort = sort;
+  const dir = p.get('dir');
+  if (dir === 'asc' || dir === 'desc') {
+    if (out.sort === 'price') out.priceDir = dir;
+    else out.recentDir = dir;
+  }
+  const diet = p.get('diet');
+  if (diet && DIETS.includes(diet)) out.diet = diet;
+  const meal = p.get('meal');
+  if (meal && (meal === 'all' || boardMeals().includes(meal))) out.meal = meal;
+  const sold = p.get('sold');
+  if (sold === '1') out.sold = true;
+  else if (sold === '0') out.sold = false;
+  const win = p.get('win');
+  if (win && /^\d+$/.test(win) && WINS.includes(+win)) out.win = +win;
+  const page = p.get('page');
+  if (page && /^[1-9]\d*$/.test(page)) out.page = parseInt(page, 10) - 1;
+  return out;
+}
+function buyUrlNext(baseSearch) {
+  const p = new URLSearchParams(baseSearch || '');
+  const set = (k, v) => { if (v == null || v === '') p.delete(k); else p.set(k, String(v)); };
+  set('tab', S.tab && S.tab !== buyDefaultTab() ? S.tab : '');
+  set('mode', S.mode === 'buy' ? 'buy' : '');
+  set('sort', S.sort === 'price' ? 'price' : '');
+  const dir = S.sort === 'price'
+    ? (S.priceDir === 'desc' ? 'desc' : '')
+    : (S.recentDir === 'asc' ? 'asc' : '');
+  set('dir', dir);
+  set('diet', S.diet && S.diet !== 'all' ? S.diet : '');
+  set('meal', S.meal && S.meal !== 'all' ? S.meal : '');
+  set('sold', S.sold ? '1' : '');
+  set('win', WINS.includes(S.win) && S.win !== 30 ? String(S.win) : '');
+  set('page', S.page > 0 ? String(S.page + 1) : '');
+  const qs = p.toString();
+  return qs ? '?' + qs : '';
+}
+function syncBuyUrl(replace) {
+  if (!BOARD || typeof location === 'undefined' || typeof history === 'undefined' || typeof URLSearchParams !== 'function') return;
+  const cur = location.search || '';
+  const next = buyUrlNext(cur);
+  if (next === cur) return;
+  const url = (location.pathname || '') + next + (location.hash || '');
+  if (replace) history.replaceState?.(null, '', url);
+  else history.pushState?.(null, '', url);
+}
+
+const saved = (() => { try { return JSON.parse(localStorage.getItem('mah') || '{}'); } catch { return {}; } })();
+const S = Object.assign({ ...SDEF, via: 'whatsapp' }, saved, { page: 0 });
+if (S.mode !== 'sell' && S.mode !== 'buy') S.mode = SDEF.mode;
+if (S.sort !== 'recent' && S.sort !== 'price') S.sort = SDEF.sort;
+if (S.recentDir !== 'asc' && S.recentDir !== 'desc') S.recentDir = SDEF.recentDir;
+if (S.priceDir !== 'asc' && S.priceDir !== 'desc') S.priceDir = SDEF.priceDir;
+if (!DIETS.includes(S.diet)) S.diet = SDEF.diet;
+S.sold = !!S.sold;
+if (!WINS.includes(S.win)) S.win = SDEF.win;
+if (BOARD && typeof location !== 'undefined') {
+  if (hasBuyUrlParams(location.search)) {
+    const rawTab = typeof URLSearchParams === 'function' ? new URLSearchParams(location.search || '').get('tab') : null;
+    buyPendingDefaultTab = !rawTab || !buyValidTab(rawTab);
+    Object.assign(S, parseBuyUrl(location.search));
+  } else if (!saved.tab) {
+    buyPendingDefaultTab = true;
+  }
+  buyUrlDirty = true;
+}
+const persist = () => {
+  const { tab, mode, sort, recentDir, priceDir, diet, meal, sold, win, via } = S;
+  localStorage.setItem('mah', JSON.stringify({ tab, mode, sort, recentDir, priceDir, diet, meal, sold, win, via }));
+};
 
 const now = () => Date.now() / 1000 + skew;
 const tz = () => (D && D.tz) || 'Asia/Kolkata';
@@ -108,10 +202,26 @@ async function load() {
     firstLoad = false;
     failed = false;
     lastOK = Date.now();
-    if (!D.messes.some((m) => m.name === S.tab) && S.tab !== 'all') S.tab = D.messes[0] ? D.messes[0].name : 'all';
+    let clamped = false;
+    if (buyPendingDefaultTab) {
+      buyPendingDefaultTab = false;
+      S.tab = buyDefaultTab();
+    }
+    if (!D.messes.some((m) => m.name === S.tab) && S.tab !== 'all') {
+      S.tab = D.messes[0] ? D.messes[0].name : 'all';
+      clamped = true;
+    }
     keepScroll(render);
+    if ((clamped || buyUrlDirty) && !inUpdate) {
+      buyUrlDirty = false;
+      syncBuyUrl(true);
+    }
   } catch (e) {
     failed = true;
+    if (!D) {
+      clearBoardLoading();
+      if (typeof homeLoadFailed === 'function') homeLoadFailed();
+    }
     tickLive();
   } finally {
     loading = false;
@@ -200,16 +310,79 @@ function layout() {
   st.setProperty('--gap', gap + 'px');
   st.setProperty('--cols', cols);
   st.setProperty('--rows', rows);
+  if (!D && !failed) renderLoading();
+}
+
+function skelCard() {
+  const c = el('div', 'card skel');
+  c.setAttribute('aria-hidden', 'true');
+  const kpis = el('div', 'skel-kpis');
+  for (let i = 0; i < 3; i++) {
+    const k = el('div');
+    k.append(el('span', 'skel-bar skel-kpi-v'), el('span', 'skel-bar skel-kpi-l'));
+    kpis.append(k);
+  }
+  const axis = el('div', 'skel-axis');
+  axis.append(el('span', 'skel-bar'), el('span', 'skel-bar'), el('span', 'skel-bar'));
+  const extras = el('div', 'skel-extras');
+  for (let i = 0; i < 3; i++) {
+    const x = el('div');
+    x.append(el('span', 'skel-bar skel-ex-l'), el('span', 'skel-bar skel-ex-v'));
+    extras.append(x);
+  }
+  c.append(el('span', 'skel-bar skel-head'), kpis, el('span', 'skel-block skel-spark'), axis, extras);
+  return c;
+}
+
+function renderLoading() {
+  if (!BOARD || D) return;
+  $('chest').classList.add('is-loading');
+  $('pulse').classList.add('is-loading');
+  const mkSlot = (cls) => {
+    const s = el('div', cls ? `slot skel ${cls}` : 'slot skel');
+    s.setAttribute('aria-hidden', 'true');
+    return s;
+  };
+  $('tabs').replaceChildren(...Array.from({ length: L.rows }, () => mkSlot()));
+  $('grid').replaceChildren(...Array.from({ length: L.cols * L.rows }, () => mkSlot()));
+  $('ctlLeft').replaceChildren(mkSlot());
+  $('ctlRow').replaceChildren(
+    mkSlot('page'),
+    el('span', 'spacer'),
+    ...Array.from({ length: 6 }, () => mkSlot()),
+    el('span', 'spacer'),
+    mkSlot('page'),
+  );
+  $('cards').replaceChildren(skelCard(), skelCard(), skelCard());
+}
+
+function clearBoardLoading() {
+  if (!BOARD || D) return;
+  $('chest').classList.remove('is-loading');
+  $('pulse').classList.remove('is-loading');
+  $('tabs').replaceChildren();
+  $('ctlLeft').replaceChildren();
+  $('ctlRow').replaceChildren();
+  $('cards').replaceChildren();
+  $('headName').textContent = 'Offline';
+  $('headMeta').textContent = '';
+  const box = el('div', 'empty');
+  const inner = el('div');
+  const retry = el('button', 'win offline-retry', 'RETRY');
+  retry.type = 'button';
+  retry.addEventListener('click', () => load());
+  inner.append(el('b', '', 'OFFLINE'), "Couldn't load the board.", el('br'), retry);
+  box.append(inner);
+  const nodes = Array.from({ length: L.cols * L.rows }, () => el('div', 'slot'));
+  $('grid').replaceChildren(...nodes, box);
 }
 
 // ---------- render ----------
 
-// boardMeals is the meals the server lists for you; settings can hide snacks.
-const boardMeals = () => (D && D.meals && D.meals.length ? D.meals : MEALS);
-
 function render() {
   if (!D) return;
-  if (S.meal !== 'all' && !boardMeals().includes(S.meal)) S.meal = 'all';
+  let normalized = false;
+  if (S.meal !== 'all' && !boardMeals().includes(S.meal)) { S.meal = 'all'; normalized = true; }
   const accent = messColor(S.tab);
   document.documentElement.style.setProperty('--accent', accent);
   renderDay();
@@ -220,10 +393,16 @@ function render() {
   if (N || !D.nudge) renderNudge();
   loadNudge();
   if (BOARD) {
+    $('chest').classList.remove('is-loading');
+    $('pulse').classList.remove('is-loading');
     renderTabs();
-    renderGrid();
+    if (renderGrid()) normalized = true;
     renderControls();
     renderStats();
+  }
+  if ((normalized || buyUrlDirty) && !inUpdate) {
+    buyUrlDirty = false;
+    syncBuyUrl(true);
   }
   if (typeof homeRender === 'function') homeRender();
   keepTip();
@@ -305,7 +484,9 @@ function renderGrid() {
   const list = sorted(D.listings.filter((l) => matches(l, S.tab)));
   const per = L.cols * L.rows;
   pages = Math.max(1, Math.ceil(list.length / per));
+  const prevPage = S.page;
   S.page = Math.min(S.page, pages - 1);
+  const clamped = S.page !== prevPage;
   pageItems = list.slice(S.page * per, (S.page + 1) * per);
 
   const nodes = pageItems.map(slotNode);
@@ -327,10 +508,11 @@ function renderGrid() {
   const bits = [`${avail} ${S.mode === 'sell' ? 'for sale' : 'wanted'}`];
   if (S.meal !== 'all') bits.push(S.meal);
   if (S.diet !== 'all' && (S.tab === 'all' || !vegOnly(S.tab))) bits.push(DIET_LABEL[S.diet].toLowerCase());
-  $('headMeta').textContent = bits.join(' · ');
+  $('headMeta').replaceChildren(...bits.map((t) => el('span', 'meta-bit', t)));
   $('pgText').textContent = `${S.page + 1}/${pages}`;
   $('pgPrev').disabled = S.page === 0;
   $('pgNext').disabled = S.page >= pages - 1;
+  return clamped;
 }
 
 function emptyText() {
@@ -339,32 +521,11 @@ function emptyText() {
   return S.mode === 'sell' ? `No${meal} listings for ${where} right now.` : `Nobody is asking for${meal} ${where} right now.`;
 }
 
-const FRESH = 120; // seconds a new post shines
-// One glint cycle: a sweep across the slot, then a rest. Every fresh slot
-// runs on the same wall clock, so they all sweep together and a re-render
-// picks the animation up mid-cycle instead of restarting it.
-const GLINT_MS = 3000;
-const GLINT_SWEEP_MS = 2200;
-
-function glintNode(expiresIn) {
-  const g = el('span', 'glint');
-  g.style.animationDelay = `${-(Date.now() % GLINT_MS)}ms`;
-  // Switch off on the dot, but never cut a sweep in half: if time runs out
-  // mid-sweep, wait for it to finish.
-  const phase = (Date.now() + expiresIn) % GLINT_MS;
-  const wait = expiresIn + (phase < GLINT_SWEEP_MS ? GLINT_SWEEP_MS - phase : 0);
-  setTimeout(() => g.remove(), wait);
-  return g;
-}
-
 function slotNode(l) {
   const b = el('button', 'slot item');
   b.dataset.id = l.id;
   b.style.setProperty('--m', messColor(l.mess));
   if (l.status === 'sold' || l.status === 'closed') b.classList.add(l.status);
-  // Shine for 2 minutes after the latest post.
-  const fresh = FRESH - (now() - l.last_seen_at);
-  if (fresh > 0 && l.status === 'available') b.append(glintNode(fresh * 1000));
   if (popIds.has(l.id)) b.classList.add('pop');
   // Your own sell task's listing.
   if (D.sales && D.sales.some((v) => v.listings.includes(l.id))) b.classList.add('mine');
@@ -626,7 +787,7 @@ function renderControls() {
   next.disabled = S.page >= pages - 1;
 
   const left = $('ctlLeft');
-  if (!left.firstChild) {
+  if (!left.querySelector('.help')) {
     const help = el('button', 'slot ctl help');
     help.append(el('span', 'q', '?'), el('span', 'lbl', 'KEYS'));
     help.type = 'button';
@@ -650,7 +811,7 @@ function renderControls() {
       [{ t: '  shine: posted in the last 2 minutes', c: 'cd' }],
       [{ t: '  amber dot: someone else ticked it', c: 'c6' }],
     ]);
-    left.append(help);
+    left.replaceChildren(help);
   }
 }
 
@@ -686,7 +847,7 @@ function ctl(art, label, cls, onClick, tipFn, markup) {
 // The server sends the last two hours of posts and sales. Rates use the
 // chosen window; the strip always shows the full two hours in 5-minute
 // buckets, on one scale shared by every mess so the cards compare.
-const SPAN = 120, STEP = 5, WINS = [15, 30, 60, 120];
+const SPAN = 120, STEP = 5;
 const winLabel = (m) => (m < 60 ? `${m}M` : `${m / 60}H`);
 const winWords = (m) => (m < 60 ? `${m} min` : m === 60 ? 'hour' : `${m / 60} hours`);
 
@@ -772,8 +933,16 @@ function renderStats() {
   const win = WINS.includes(S.win) ? S.win : 30;
   const all = stats(null, win);
   const meta = to.meta;
-  meta.textContent = `All messes: ${rate(all.msgs / win)} msgs/min · ${rate(all.sales / win)} sales/min · ${pctText(all.demand)} demand`;
-  meta.title = meta.textContent;
+  const statsList = [
+    `${rate(all.msgs / win)} msgs/min`,
+    `${rate(all.sales / win)} sales/min`,
+    `${pctText(all.demand)} demand`,
+  ];
+  meta.replaceChildren(
+    el('span', 'pulse-stat', 'All messes:'),
+    ...statsList.map((t) => el('span', 'pulse-stat', t)),
+  );
+  meta.title = `All messes: ${statsList.join(', ')}`;
 
   to.wins.replaceChildren(...WINS.map((m) => {
     const b = el('button', 'win' + (m === win ? ' on' : ''), winLabel(m));
@@ -900,10 +1069,17 @@ function bucketTip(k, b) {
 // ---------- actions ----------
 
 function update(fn) {
-  fn();
-  persist();
-  hideTip();
-  render();
+  buyPendingDefaultTab = false;
+  inUpdate = true;
+  try {
+    fn();
+    persist();
+    hideTip();
+    render();
+  } finally {
+    inUpdate = false;
+  }
+  syncBuyUrl(false);
 }
 const setTab = (t) => update(() => { S.tab = t; S.page = 0; });
 const turn = (d) => update(() => { S.page = Math.max(0, Math.min(pages - 1, S.page + d)); });
@@ -935,8 +1111,19 @@ function toggleKeys(show) {
 }
 
 if (BOARD) {
-  $('pgPrev').addEventListener('click', () => turn(-1));
-  $('pgNext').addEventListener('click', () => turn(1));
+  $('pgPrev').addEventListener('click', () => { if (D) turn(-1); });
+  $('pgNext').addEventListener('click', () => { if (D) turn(1); });
+  if (typeof addEventListener === 'function') {
+    addEventListener('popstate', () => {
+      const search = typeof location !== 'undefined' ? location.search : '';
+      const rawTab = typeof URLSearchParams === 'function' ? new URLSearchParams(search || '').get('tab') : null;
+      buyPendingDefaultTab = !D && (!rawTab || !buyValidTab(rawTab));
+      Object.assign(S, parseBuyUrl(search));
+      persist();
+      hideTip();
+      render();
+    });
+  }
   // Phones hide KEYS, so a remembered legend there would have no close button.
   try { if (localStorage.getItem('mah-keys') && !matchMedia('(max-width: 640px)').matches) $('hint').hidden = false; } catch {}
 }
@@ -950,7 +1137,8 @@ addEventListener('keydown', (e) => {
   if (!BOARD || document.body.classList.contains('shell-menu-open')) return;
   if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
   if (k === '?') { toggleKeys(); return; }
-  const names = D ? [...D.messes.map((m) => m.name), 'all'] : [];
+  if (!D) return;
+  const names = [...D.messes.map((m) => m.name), 'all'];
   if (/^[1-9]$/.test(k) && names[+k - 1]) setTab(names[+k - 1]);
   else if (k === 'arrowleft') turn(-1);
   else if (k === 'arrowright') turn(1);
@@ -1003,12 +1191,12 @@ function openListing(l) {
   const h = el('h2', '', title(l));
   h.style.setProperty('color', messColor(l.mess));
   const w = window_(l.meal);
-  info.append(h, el('div', 'sub', `${cap(dayWord(l.meal_date))}${w ? `, ${hm(w.start)}–${hm(w.end)}` : ''} · ${priceText(l)}`));
+  info.append(h, el('div', 'sub', `${cap(dayWord(l.meal_date))}${w ? `, ${hm(w.start)}–${hm(w.end)}` : ''}`));
   const r = rarity(l);
   const pill = el('span', 'pill ' + (l.status === 'available' ? r.c : l.status === 'sold' ? doneColor(l) : 'c8'),
     l.status === 'available' ? r.rar : l.status === 'sold' ? doneWord(l).toUpperCase() : 'WITHDRAWN');
   info.append(pill);
-  head.append(info);
+  head.append(info, el('div', 'sheet-price' + (l.price == null ? ' text' : ''), priceText(l)));
   sheet.append(head);
 
   const facts = el('dl', 'facts');
@@ -1264,7 +1452,7 @@ function tickLive() {
   if (live) {
     const s = Math.round((Date.now() - lastOK) / 1000);
     live.classList.toggle('off', failed || !lastOK);
-    $('liveText').textContent = !lastOK ? 'connecting' : failed ? `offline, last update ${s}s ago` : streaming || s <= pollEvery() + 2 ? 'live' : `updated ${s}s ago`;
+    $('liveText').textContent = !lastOK ? (failed ? 'offline' : 'connecting') : failed ? `offline, last update ${s}s ago` : streaming || s <= pollEvery() + 2 ? 'live' : `updated ${s}s ago`;
   }
   if (tipFor && tipFn && !tipEl.hidden && document.body.contains(tipFor)) fillTip(tipFn());
 }

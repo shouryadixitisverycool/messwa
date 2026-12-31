@@ -63,7 +63,7 @@
       <div class="strip-axis" id="stripAxis"></div>
       <div class="strip-meal"><span>meal</span></div>
       <div class="strip-live" id="stripLive"></div>
-      <div class="strip-knob" id="stripKnob"><span aria-hidden="true">⏰</span></div>
+      <div class="strip-knob" id="stripKnob"><svg xmlns="http://www.w3.org/2000/svg" class="ui-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
     </div>
   </div>
 
@@ -81,7 +81,7 @@
 
   <div class="pop wide" id="pop-paid" popover>
     <div class="pop-h" id="paidHead">Your UPI ID</div>
-    <small class="pay-how" id="payOffNote" hidden>Screenshots are turned off in config.toml, so only WhatsApp Pay counts.</small>
+    <small class="pay-how" id="payOffNote" hidden>Screenshots are turned off on this server, so only WhatsApp Pay counts.</small>
     <div class="upi-row" id="upiRow">
       <div class="upi"><input class="upi-in" type="text" data-key="sell.upi" placeholder="name@okaxis" autocomplete="off" spellcheck="false" aria-label="Your UPI ID"><button class="btn small" type="button" id="upiPick">From QR</button><input type="file" id="upiFile" accept="image/png,image/jpeg" hidden></div>
       <small class="upi-err" id="upiCap" role="status"></small>
@@ -104,14 +104,13 @@
     <div class="sink" id="sink" aria-hidden="true">
       <div class="sink-col">
         <div class="sk-msg"></div><div class="sk-msg"></div><div class="sk-msg"></div>
-        <div class="sk-mine">🍱 ₹45</div>
+        <div class="sk-mine"><svg xmlns="http://www.w3.org/2000/svg" class="ui-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg> ₹45</div>
         <div class="sk-msg"></div><div class="sk-msg"></div><div class="sk-msg"></div><div class="sk-msg"></div>
       </div>
     </div>
     <div id="repostBody">
       <div class="trig" id="triggers"></div>
-      <div class="pop-h sm">Max per group<span class="sp"></span><span class="val" id="maxV"></span></div>
-      <div class="pips" id="pips" role="group" aria-label="Max reposts per group"></div>
+      <div class="pop-h sm">Max per group<span class="sp"></span><div class="step" id="maxReposts" role="group" aria-label="Max reposts per group"></div></div>
     </div>
   </div>
 
@@ -154,10 +153,13 @@
   </details>
 
   <div class="save clean" id="save">
-    <span id="saveTxt">All saved</span>
-    <span class="sp"></span>
-    <button class="btn small" type="button" id="undo" disabled>Undo</button>
-    <button class="btn primary small" type="button" id="saveBtn" disabled>Save</button>
+    <p class="save-err" id="saveErr" role="alert" hidden></p>
+    <div class="save-row">
+      <span id="saveTxt">All saved</span>
+      <span class="sp"></span>
+      <button class="btn small" type="button" id="undo" disabled>Undo</button>
+      <button class="btn primary small" type="button" id="saveBtn" disabled>Save</button>
+    </div>
   </div>
   </div>
   <p class="err" id="err" role="alert" hidden></p>

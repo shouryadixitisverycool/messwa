@@ -57,15 +57,18 @@
     <div class="seasons" id="seasons"></div>
   </section>
   <section class="box">
-    <div class="h">Messes<span class="sp"></span><span class="tag" id="messRestart" hidden>Applies on restart</span><span class="leaf">🌿 veg only</span></div>
+    <div class="h">Messes<span class="sp"></span><span class="tag" id="messRestart" hidden>Applies on restart</span><span class="leaf"><svg xmlns="http://www.w3.org/2000/svg" class="ui-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/><path d="M2 21c0-3 1.9-5.5 5.1-6.5C9.5 13.7 12 12 13 10"/></svg> veg only</span></div>
     <div class="chips" id="messes"></div>
   </section>
 
   <div class="save clean" id="save">
-    <span id="saveTxt">All saved</span>
-    <span class="sp"></span>
-    <button class="btn small" type="button" id="undo" disabled>Undo</button>
-    <button class="btn primary small" type="button" id="saveBtn" disabled>Save</button>
+    <p class="save-err" id="saveErr" role="alert" hidden></p>
+    <div class="save-row">
+      <span id="saveTxt">All saved</span>
+      <span class="sp"></span>
+      <button class="btn small" type="button" id="undo" disabled>Undo</button>
+      <button class="btn primary small" type="button" id="saveBtn" disabled>Save</button>
+    </div>
   </div>
   </div>
   <p class="err" id="err" role="alert" hidden></p>
