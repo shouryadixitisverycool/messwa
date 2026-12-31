@@ -949,7 +949,7 @@ function calXCount(f, max, changed) {
 }
 
 // calXForm is the owner's form for selling some of extra x.
-function calXForm(date, c, x) {
+function calXForm(date, c, x, primary = false) {
   const fk = `${calKey(date, c)}|${x.name}`;
   let f = calXForms.get(fk);
   if (!f) {
@@ -962,7 +962,7 @@ function calXForm(date, c, x) {
   const box = el('fieldset', 'plan-fieldset cal-xform');
   box.disabled = calBusy || !!D.sell_off;
   const acts = el('div', 'sell-acts cal-acts');
-  const go = calBtn('', 'gold cal-xgo', () => calXSell(date, c, x, f, false));
+  const go = calBtn('', primary ? 'gold cal-xgo' : 'cal-xgo', () => calXSell(date, c, x, f, false));
   const now_ = calBtn('SELL NOW', '', () => calXSell(date, c, x, f, true));
   now_.title = 'Post it now instead of with the meal';
   const draw = () => {
@@ -1013,6 +1013,7 @@ function calExtrasSec(date, c) {
   if (!xs.length) {
     sec.append(el('p', 'sell-note cal-xnone', f?.loading && !c.extras_err ? 'Asking the mess portal…' : 'No extras registered for this meal.'));
   }
+  let extraPrimary = !(calPlannable(c) || c.task || (!SELL.isSold(c) && c.schedule));
   for (const x of xs) {
     const item = el('div', 'cal-xitem');
     const name = el('div', 'cal-xname');
@@ -1036,7 +1037,10 @@ function calExtrasSec(date, c) {
       for (const s of x.slots) list.append(calXSlot(date, c, x, s));
       item.append(list);
     }
-    if (D.owner && x.available > 0 && c.end > now()) item.append(...calXForm(date, c, x));
+    if (D.owner && x.available > 0 && c.end > now()) {
+      item.append(...calXForm(date, c, x, extraPrimary));
+      extraPrimary = false;
+    }
     sec.append(item);
   }
 

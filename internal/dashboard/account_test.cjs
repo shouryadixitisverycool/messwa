@@ -29,6 +29,13 @@ class MockClassList {
   contains(name) {
     return this._set().has(name);
   }
+  toggle(name, force) {
+    const s = this._set();
+    const next = force === undefined ? !s.has(name) : !!force;
+    if (next) s.add(name); else s.delete(name);
+    this._write(s);
+    return next;
+  }
 }
 
 class MockElement {

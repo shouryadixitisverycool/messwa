@@ -19,6 +19,17 @@ function showErr(id, e) {
   p.hidden = !e;
 }
 
+let waLinked = null; // null = loading, false = unlinked, true = linked, 'error' = check failed
+let messKeySet = null;
+let canStoreKeys = null;
+
+// Reserve the single filled primary CTA for the first incomplete setup step:
+// Link WhatsApp first, else Save key (if the server can store keys), else all maintenance actions stay quiet.
+function syncPrimaryAction() {
+  $('waLink').classList.toggle('primary', waLinked === false);
+  $('keySave').classList.toggle('primary', (waLinked === true || waLinked === 'error') && messKeySet === false && canStoreKeys === true);
+}
+
 // Keep at most one inline confirmation panel open at a time.
 let activeConfirm = null;
 let confirmSeq = 0;
@@ -152,6 +163,9 @@ async function paintMe() {
   if (!m.mess_key_set && activeConfirm && !activeConfirm.busy && activeConfirm.trigger === $('keyClear')) closeConfirm(false);
   $('scopeAdminOpt').hidden = m.role !== 'admin';
   $('resetBox').hidden = m.role !== 'admin';
+  messKeySet = !!m.mess_key_set;
+  canStoreKeys = !!m.can_store_keys;
+  syncPrimaryAction();
   if (m.role !== 'admin' && activeConfirm && !activeConfirm.busy && activeConfirm.trigger === $('rsGo')) closeConfirm(false);
 }
 
@@ -316,7 +330,7 @@ async function loadSignups(opts = {}) {
     tr.append(el('td', '', u.name), el('td', u.status === 'requested' ? '' : 'dim', state));
     const td = el('td');
     let approveBtn = null;
-    for (const [label, decision, cls] of [['Approve', 'approve', 'btn small primary'], ['Decline', 'decline', 'btn small']]) {
+    for (const [label, decision, cls] of [['Approve', 'approve', 'btn small approve'], ['Decline', 'decline', 'btn small']]) {
       const b = el('button', cls, label);
       b.type = 'button';
       if (decision === 'approve') approveBtn = b;
@@ -418,13 +432,19 @@ async function whatsappStatus() {
     $('waLink').hidden = device.linked;
     $('waLink').disabled = device.pairing;
     $('waUnlink').hidden = !device.linked;
+    waLinked = !!device.linked;
+    syncPrimaryAction();
     if (!device.linked && activeConfirm && !activeConfirm.busy && activeConfirm.trigger === $('waUnlink')) closeConfirm(false);
     showErr('waErr', device.error ? new Error(device.error) : null);
     // Poll while the QR is up (it rotates) or the link is settling.
     const busy = device.pairing || (device.linked && !device.connected);
     if (busy && !waTimer) waTimer = setInterval(whatsappStatus, 3000);
     if (!busy && waTimer) { clearInterval(waTimer); waTimer = null; }
-  } catch (error) { showErr('waErr', error); }
+  } catch (error) {
+    waLinked = 'error';
+    syncPrimaryAction();
+    showErr('waErr', error);
+  }
 }
 
 $('waLink').onclick = async () => {
@@ -445,7 +465,11 @@ $('waUnlink').onclick = () => {
       try {
         await send('DELETE', 'api/whatsapp');
         await whatsappStatus();
-      } catch (error) { showErr('waErr', error); }
+      } catch (error) {
+        waLinked = 'error';
+        syncPrimaryAction();
+        showErr('waErr', error);
+      }
     },
   });
 };

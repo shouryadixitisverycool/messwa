@@ -240,7 +240,29 @@ test('a meal being eaten or sold still shows its extras', () => {
   p.run("D.upcoming[1].cells[0] = { ...D.upcoming[1].cells[0], state: 'selling', task: { id: 4, min: 40, max: 60, buyers: [] }, extras: [" + JSON.stringify(egg()) + "] }");
   p.run("calPicked = ['2026-11-17|lunch']; renderCalendar()");
   assert.ok(texts(p.ctx.$('insp')).includes('EXTRAS'));
-  assert.ok(find(p, (e) => typeof e.className === 'string' && e.className.includes('cal-xgo')), 'the eggs can still be sold');
+  const xgo = find(p, (e) => typeof e.className === 'string' && e.className.includes('cal-xgo'));
+  assert.ok(xgo, 'the eggs can still be sold');
+  assert.equal(xgo.className.split(' ').includes('gold'), false, 'extras stay quiet beside MANAGE SALE');
+});
+
+test('an eaten or sold meal promotes only the first sellable extra button to gold', () => {
+  const p = ledger();
+  const curd = () => ({ ...egg(), name: 'Curd', rate: 20 });
+  p.run("D.upcoming[1].cells[0] = { ...D.upcoming[1].cells[0], state: 'ate', task: null, schedule: null, extras: [" + JSON.stringify(egg()) + ", " + JSON.stringify(curd()) + "] }");
+  p.run("calPicked = ['2026-11-17|lunch']; calForm = null; renderCalendar()");
+  const xgos = all(p.ctx.$('insp')).filter((e) => typeof e.className === 'string' && e.className.includes('cal-xgo'));
+  assert.equal(xgos.length, 2);
+  assert.equal(xgos[0].className.split(' ').includes('gold'), true, 'first sellable extra gets primary gold when meal has no primary CTA');
+  assert.equal(xgos[1].className.split(' ').includes('gold'), false, 'second sellable extra stays quiet');
+});
+
+test('extras sell button stays quiet while a plannable meal has its own primary button', () => {
+  const p = ledger();
+  p.run("D.upcoming[1].cells[0].extras = [" + JSON.stringify(egg()) + "]");
+  p.run("calPicked = ['2026-11-17|lunch']; calForm = null; renderCalendar()");
+  const xgo = find(p, (e) => typeof e.className === 'string' && e.className.includes('cal-xgo'));
+  assert.ok(xgo, 'extras sell button is present');
+  assert.equal(xgo.className.split(' ').includes('gold'), false, 'extras button does not compete with the meal primary CTA');
 });
 
 test('the count stays between 1 and what is free to sell', () => {
