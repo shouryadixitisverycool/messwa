@@ -744,7 +744,6 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
 }
 .nudge-go:hover { filter: brightness(1.08); }
 .nudge-go:focus-visible, .nudge-x:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.nudge-go::after { content: " \203A"; }
 .nudge-x {
   width: 28px; height: 28px; border-radius: 8px; cursor: pointer; font-size: 16px; line-height: 1;
   color: var(--dim); background: transparent; border: 1px solid transparent;
