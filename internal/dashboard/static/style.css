@@ -804,7 +804,7 @@ a.copy.linked:hover .copy-go { color: var(--gold); }
 .sell-when b { color: var(--gold); }
 .sell-err { margin: 8px 0 0; color: #ff6b5b; font-size: 12.5px; min-height: 1em; }
 .sell-err:empty { display: none; }
-.sell-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+.sell-acts { display: flex; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-5); flex-wrap: wrap; }
 .sell-btn {
   padding: 10px 14px; border-radius: 10px; background: var(--slot); border: 1px solid var(--line);
   color: var(--text); font: 700 9px Pixel; letter-spacing: .4px; cursor: pointer; text-decoration: none;

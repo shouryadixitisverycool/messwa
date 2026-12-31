@@ -1,6 +1,6 @@
 /* The insights page. Builds on style.css and sales.css. */
 
-.app.insights { width: min(980px, 100%); }
+.app.insights { width: min(980px, 100%); gap: var(--sp-5); }
 
 .wins .win.dim { opacity: .35; }
 .chest-head .wins { border-left: 0; padding-left: 0; }
@@ -22,7 +22,7 @@
 
 .seasons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-4) var(--sp-5); }
 .seasons svg { width: 100%; }
-#snNote { padding-top: 10px; }
+#snNote { padding-top: var(--sp-3); }
 .pleg .lt { width: 10px; height: 10px; border-radius: 2px; background: #7aa7ff; }
 .pleg .lk { width: 10px; height: 10px; border-radius: 2px; background: var(--gold); }
 
@@ -43,7 +43,7 @@ table.gala tr.base td { color: var(--muted); border-bottom: 0; }
 
 .boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); }
 .boards.one { grid-template-columns: minmax(0, 1fr); }
-.board-head { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+.board-head { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-2); }
 .board-head svg { width: 16px; height: 16px; }
 .board-head b { font: 700 11px Pixel; letter-spacing: .3px; }
 .board-head span { margin-left: auto; font-size: 11.5px; color: var(--dim); }
@@ -75,8 +75,8 @@ table.gala tr.base td { color: var(--muted); border-bottom: 0; }
 .wkey .pipk i { width: 3px; height: 3px; border-radius: 1px; background: rgba(255, 255, 255, .55); }
 
 .slotrow { display: flex; gap: var(--sp-4); margin-top: var(--sp-4); padding-top: var(--sp-4); border-top: 1px dashed var(--line); align-items: flex-start; }
-.slotside { width: 250px; flex: none; display: flex; flex-direction: column; gap: 6px; }
-.slotmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.slotside { width: 250px; flex: none; display: flex; flex-direction: column; gap: var(--sp-2); }
+.slotmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
 .ranks { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
 .rank {
   display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; cursor: pointer;
@@ -107,12 +107,12 @@ table.gala tr.base td { color: var(--muted); border-bottom: 0; }
 .mini .pleg { margin-top: 8px; color: var(--muted); }
 
 .play { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-4) var(--sp-5); }
-.mini h4 { margin: 0 0 8px; font: 700 9px Pixel; letter-spacing: .4px; color: var(--muted); text-transform: uppercase; }
+.mini h4 { margin: 0 0 var(--sp-2); font: 700 9px Pixel; letter-spacing: .4px; color: var(--muted); text-transform: uppercase; }
 .odds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); }
 
 /* ---------- sellers ---------- */
 
-.tophead { margin: 18px 2px 8px; }
+.tophead { margin: var(--sp-4) 2px var(--sp-2); }
 .tablewrap { overflow-x: auto; }
 table.sellers { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 table.sellers th { text-align: left; font: 700 8px Pixel; letter-spacing: .3px; color: var(--dim); padding: 0 8px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
