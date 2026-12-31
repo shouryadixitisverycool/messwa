@@ -13,12 +13,12 @@ const lunch = (date, extra = {}) => {
 
 function ledger(send = async () => ({}), fetch = undefined) {
   class Element {
-    constructor() { this.children = []; this.dataset = {}; this.classList = { toggle() {}, add() {}, remove() {}, contains() { return false; } }; this.style = { setProperty() {} }; }
+    constructor() { this.children = []; this.dataset = {}; this.attrs = {}; this.classList = { toggle() {}, add() {}, remove() {}, contains() { return false; } }; this.style = { setProperty() {} }; }
     append(...items) { this.children.push(...items); }
     prepend(item) { this.children.unshift(item); }
     replaceChildren(...items) { this.children = items; }
-    setAttribute() {}
-    removeAttribute() {}
+    setAttribute(k, v) { this.attrs[k] = v; }
+    removeAttribute(k) { delete this.attrs[k]; }
     focus() {}
     addEventListener() {}
     scrollIntoView() {}
@@ -41,7 +41,7 @@ function ledger(send = async () => ({}), fetch = undefined) {
     addDays, dayOf: (d) => new Date(d + 'T12:00:00Z'), fmt: (s) => s, fmtDay: (s) => s, fmtShort: (s) => s,
     sum: (xs) => xs.reduce((a, b) => a + b, 0), rupees: (v) => `₹${v}`, isSold: () => false, meals: () => ['lunch'],
     cellNode: () => new Element(), cellLines: () => [], tip() {}, tipFor: null, hideTip() {}, fillLines(box) { box.replaceChildren(); },
-    svgEl: () => new Element(), icon: () => '', cap: (s) => s, hm: () => '12:00', now: () => NOW, messName: (s) => s, messColor: () => '',
+    svgEl: () => new Element(), uiIcon: (name) => { const e = new Element(); e.tag = 'svg'; e.className = 'ui-ic'; e.dataset.icon = name; return e; }, icon: () => '', cap: (s) => s, hm: () => '12:00', now: () => NOW, messName: (s) => s, messColor: () => '',
     DIET_LABEL: { veg: 'Veg' }, signedPct: (v) => `${v}%`,
     sellDefaults: () => [40, 80], sellBounds: () => ({ lo: 1, hi: 150 }), priceText: () => '',
     priceSlider: () => ({ nodes: [], get: () => [40, 80] }),
@@ -152,6 +152,31 @@ test('a pick that all saves clears and says how many', async () => {
   assert.deepEqual(p.toasts, ['Scheduled 2 meals.']);
 });
 
+test('scheduling or unscheduling one meal leaves no redundant note or toast', async () => {
+  const p = ledger(async (_m, _u, body) => (body.action === 'plan' ? { at: body.at } : {}));
+  p.run("calPicked = ['2026-11-17|lunch']; calForm = null; renderCalendar()");
+  await p.run('calSave(calPicks())');
+  assert.equal(p.run('calNote'), null);
+  assert.deepEqual(p.toasts, []);
+
+  const c = p.run('D.upcoming[1].cells[0]');
+  c.state = 'scheduled';
+  c.schedule = { id: 12, revision: 1, state: 'waiting', min: 40, max: 80, at: c.start - 900, autopilot: false };
+  p.run("calPicked = ['2026-11-17|lunch']; calForm = null; renderCalendar()");
+  const unsched = all(p.ctx.$('calActs')).find((e) => e.tag === 'button' && e.textContent === 'UNSCHEDULE');
+  assert.ok(unsched);
+  unsched.onclick();
+  assert.equal(unsched.textContent, 'SURE? UNSCHEDULE');
+  await unsched.onclick();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(p.run('calNote'), null);
+  assert.deepEqual(p.toasts, []);
+
+  // calRun drops the generic Done fallback when fn returns no text.
+  await p.run('calRun(async () => ({}))');
+  assert.equal(p.run('calNote'), null);
+});
+
 test('meals already set to the form are skipped', async () => {
   const bodies = [];
   const p = ledger(async (_m, _u, body) => { bodies.push(body); return { at: body.at }; });
@@ -215,7 +240,29 @@ test('a meal being eaten or sold still shows its extras', () => {
   p.run("D.upcoming[1].cells[0] = { ...D.upcoming[1].cells[0], state: 'selling', task: { id: 4, min: 40, max: 60, buyers: [] }, extras: [" + JSON.stringify(egg()) + "] }");
   p.run("calPicked = ['2026-11-17|lunch']; renderCalendar()");
   assert.ok(texts(p.ctx.$('insp')).includes('EXTRAS'));
-  assert.ok(find(p, (e) => typeof e.className === 'string' && e.className.includes('cal-xgo')), 'the eggs can still be sold');
+  const xgo = find(p, (e) => typeof e.className === 'string' && e.className.includes('cal-xgo'));
+  assert.ok(xgo, 'the eggs can still be sold');
+  assert.equal(xgo.className.split(' ').includes('gold'), false, 'extras stay quiet beside MANAGE SALE');
+});
+
+test('an eaten or sold meal promotes only the first sellable extra button to gold', () => {
+  const p = ledger();
+  const curd = () => ({ ...egg(), name: 'Curd', rate: 20 });
+  p.run("D.upcoming[1].cells[0] = { ...D.upcoming[1].cells[0], state: 'ate', task: null, schedule: null, extras: [" + JSON.stringify(egg()) + ", " + JSON.stringify(curd()) + "] }");
+  p.run("calPicked = ['2026-11-17|lunch']; calForm = null; renderCalendar()");
+  const xgos = all(p.ctx.$('insp')).filter((e) => typeof e.className === 'string' && e.className.includes('cal-xgo'));
+  assert.equal(xgos.length, 2);
+  assert.equal(xgos[0].className.split(' ').includes('gold'), true, 'first sellable extra gets primary gold when meal has no primary CTA');
+  assert.equal(xgos[1].className.split(' ').includes('gold'), false, 'second sellable extra stays quiet');
+});
+
+test('extras sell button stays quiet while a plannable meal has its own primary button', () => {
+  const p = ledger();
+  p.run("D.upcoming[1].cells[0].extras = [" + JSON.stringify(egg()) + "]");
+  p.run("calPicked = ['2026-11-17|lunch']; calForm = null; renderCalendar()");
+  const xgo = find(p, (e) => typeof e.className === 'string' && e.className.includes('cal-xgo'));
+  assert.ok(xgo, 'extras sell button is present');
+  assert.equal(xgo.className.split(' ').includes('gold'), false, 'extras button does not compete with the meal primary CTA');
 });
 
 test('the count stays between 1 and what is free to sell', () => {
@@ -246,8 +293,9 @@ test('selling extras sends sell-extras with the count, prices and the meal\'s po
   assert.equal(url, 'api/sell-action');
   assert.deepEqual(body, { action: 'sell-extras', date: '2026-11-17', meal: 'lunch', extra: 'Egg', count: 1, min: 40, max: 80, autopilot: true, ignore_unregistered: true, at: c.start - 900 });
   assert.match(p.run('calXNote.text'), /Scheduled 1 egg/);
+  assert.deepEqual(p.toasts, [], 'no duplicate toast beside the panel note');
   assert.equal(p.run("calXForms.get('2026-11-17|lunch|Egg').count"), 2, 'the form starts over at every egg still free');
-  // NOW posts straight away instead.
+  // SELL NOW posts straight away instead.
   const now = p.run('calXBody("2026-11-17", D.upcoming[1].cells[0], D.upcoming[1].cells[0].extras[0], { count: 5, min: 10, max: 15 }, true)');
   assert.equal(now.now, true);
   assert.equal(now.at, undefined);
@@ -314,4 +362,55 @@ test('ignore unregistered meals defaults on and round-trips through plan bodies'
   p.run('calForm.ignoreUnregistered = true');
   assert.equal(p.run('calUnchanged(D.upcoming[1].cells[0], calForm)'), false);
   assert.equal(p.run("calPlanBody('2026-11-17', D.upcoming[1].cells[0], calForm).ignore_unregistered"), true);
+});
+
+test('unschedule confirm and extras sell-now buttons name their actions', () => {
+  const p = ledger();
+  const c1 = p.run('D.upcoming[1].cells[0]');
+  const c2 = p.run('D.upcoming[2].cells[0]');
+  c1.state = 'scheduled';
+  c1.schedule = { id: 12, revision: 1, state: 'waiting', min: 40, max: 80, at: c1.start - 900 };
+  c2.state = 'scheduled';
+  c2.schedule = { id: 13, revision: 1, state: 'waiting', min: 40, max: 80, at: c2.start - 900 };
+  c1.extras = [egg({ available: 2 })];
+
+  p.run("calPicked = ['2026-11-17|lunch']; calForm = null; renderCalendar()");
+  const un1 = all(p.ctx.$('calActs')).find((e) => e.tag === 'button' && e.textContent === 'UNSCHEDULE');
+  un1.onclick();
+  assert.equal(un1.textContent, 'SURE? UNSCHEDULE');
+  assert.ok(find(p, (e) => e.tag === 'button' && e.textContent === 'SELL NOW'));
+
+  p.run("calPicked = ['2026-11-17|lunch', '2026-11-18|lunch']; calForm = null; renderCalendar()");
+  const un2 = all(p.ctx.$('calActs')).find((e) => e.tag === 'button' && e.textContent === 'UNSCHEDULE 2');
+  un2.onclick();
+  assert.equal(un2.textContent, 'SURE? UNSCHEDULE 2');
+});
+
+test('calPlanPanel renders autopilot and ignore-unregistered as unified sell-sw switches', () => {
+  const p = ledger();
+  p.run("calPicked = ['2026-11-17|lunch']; calForm = null; renderCalendar()");
+  const group = find(p, (e) => e.className === 'sell-switches');
+  assert.ok(group);
+  const autoSw = all(group).find((e) => e.dataset?.setting === 'autopilot');
+  const ignSw = all(group).find((e) => e.dataset?.setting === 'ignore-unregistered');
+  assert.ok(autoSw && ignSw);
+  assert.equal(autoSw.className, 'sell-sw');
+  assert.equal(autoSw.attrs.role, 'switch');
+  assert.equal(autoSw.attrs['aria-label'], 'Autopilot');
+  assert.equal(autoSw.attrs['aria-describedby'], 'cal-sw-sub-autopilot');
+  assert.equal(autoSw.attrs['aria-checked'], 'false');
+  assert.equal(ignSw.className, 'sell-sw');
+  assert.equal(ignSw.attrs.role, 'switch');
+  assert.equal(ignSw.attrs['aria-label'], 'Ignore unregistered meals');
+  assert.equal(ignSw.attrs['aria-describedby'], 'cal-sw-sub-ignore-unregistered');
+  assert.equal(ignSw.attrs['aria-checked'], 'true');
+
+  autoSw.onclick();
+  assert.equal(p.run('calForm.autopilot'), true);
+  assert.equal(p.run('calForm.touched'), true);
+  assert.equal(autoSw.attrs['aria-checked'], 'true');
+
+  ignSw.onclick();
+  assert.equal(p.run('calForm.ignoreUnregistered'), false);
+  assert.equal(ignSw.attrs['aria-checked'], 'false');
 });

@@ -31,6 +31,67 @@ const calKey = (date, c) => `${date}|${c.meal}`;
 const calStep = 5;       // posting time moves in 5-minute steps
 const mondayOf = (date) => addDays(date, -((dayOf(date).getUTCDay() + 6) % 7));
 
+// The chips under the grid double as its key. Tapping one fades every meal
+// in another state; tapping it again shows them all.
+const CAL_FILTERS = [
+  ['sold', 'Sold', ['sold', 'sending'], true],
+  ['selling', 'Selling', ['selling', 'armed', 'handoff'], true],
+  ['scheduled', 'Scheduled', ['scheduled'], true],
+  ['open', 'Open', ['open'], false],
+  ['ate', 'Ate', ['ate'], false],
+  ['wasted', 'Wasted', ['wasted'], false],
+];
+let calFilter = '';
+const calFilterHas = (f, c) => (CAL_FILTERS.find((x) => x[0] === f)?.[2] || []).includes(c.state);
+let calUrlDirty = false;
+let calInNav = false;
+
+function calValidDate(v) {
+  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = dayOf(v);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+function calParseUrl(search) {
+  if (typeof URLSearchParams !== 'function') return { week: '', filter: '', dirty: false };
+  const p = new URLSearchParams(search || '');
+  const rawWeek = p.get('week');
+  const rawFilter = p.get('filter');
+  let week = '', filter = '';
+  if (rawWeek != null && calValidDate(rawWeek)) week = mondayOf(rawWeek);
+  if (rawFilter != null && CAL_FILTERS.some((x) => x[0] === rawFilter)) filter = rawFilter;
+  return { week, filter, dirty: rawWeek != null || rawFilter != null };
+}
+function syncCalUrl(replace) {
+  if (typeof location === 'undefined' || typeof history === 'undefined' || typeof URLSearchParams !== 'function') return;
+  const cur = location.search || '';
+  const p = new URLSearchParams(cur);
+  const defWeek = D ? mondayOf(D.today) : '';
+  if (calWeek && calWeek !== defWeek) p.set('week', calWeek); else p.delete('week');
+  if (calFilter) p.set('filter', calFilter); else p.delete('filter');
+  const qs = p.toString();
+  const next = qs ? '?' + qs : '';
+  if (next === cur) return;
+  const url = (location.pathname || '') + next + (location.hash || '');
+  if (replace) history.replaceState?.(null, '', url);
+  else history.pushState?.(null, '', url);
+}
+function calNav(fn, replace) {
+  calInNav = true;
+  try {
+    fn();
+    renderCalendar();
+  } finally {
+    calInNav = false;
+  }
+  syncCalUrl(!!replace);
+}
+if (typeof location !== 'undefined') {
+  const init = calParseUrl(location.search);
+  calWeek = init.week;
+  calFilter = init.filter;
+  calUrlDirty = init.dirty;
+}
+
 // calCells maps every date with data to its cells. Days before today come
 // from the ledger, days after it from the planner's four weeks. Today
 // comes from the ledger, whose cells say which meal is up next.
@@ -125,7 +186,17 @@ function calValid(f) {
 function renderCalendar() {
   const first = calFirst(), last = calLast();
   if (!calWeek) calWeek = mondayOf(D.today);
+  const beforeWeek = calWeek;
   calWeek = calWeek < first ? first : calWeek > last ? last : calWeek;
+  let normalized = calWeek !== beforeWeek;
+  if (calFilter && !D.owner && CAL_FILTERS.find((x) => x[0] === calFilter)?.[3]) {
+    calFilter = '';
+    normalized = true;
+  }
+  if (!calInNav && (normalized || calUrlDirty)) {
+    calUrlDirty = false;
+    syncCalUrl(true);
+  }
   const cells = calCells();
   // Picks that ended or stopped being plannable drop out; one meal open in
   // the panel stays whatever it is.
@@ -135,6 +206,9 @@ function renderCalendar() {
   const dates = weekDates();
 
   const g = $('lgrid');
+  g.classList.remove('is-loading');
+  $('insp').classList.remove('is-loading');
+  $('lfilter').classList.remove('is-loading');
   g.replaceChildren(el('div'));
   for (const date of dates) {
     const day = cells.get(date);
@@ -235,19 +309,6 @@ function renderCalMeta(dates, cells) {
 
 // ---------- filters ----------
 
-// The chips under the grid double as its key. Tapping one fades every meal
-// in another state; tapping it again shows them all.
-const CAL_FILTERS = [
-  ['sold', 'Sold', ['sold', 'sending'], true],
-  ['selling', 'Selling', ['selling', 'armed', 'handoff'], true],
-  ['scheduled', 'Scheduled', ['scheduled'], true],
-  ['open', 'Open', ['open'], false],
-  ['ate', 'Ate', ['ate'], false],
-  ['wasted', 'Wasted', ['wasted'], false],
-];
-let calFilter = '';
-const calFilterHas = (f, c) => (CAL_FILTERS.find((x) => x[0] === f)?.[2] || []).includes(c.state);
-
 function renderCalFilter() {
   const box = $('lfilter');
   // Tapping a chip redraws the row; keep focus on the chip.
@@ -261,7 +322,7 @@ function renderCalFilter() {
     b.dataset.f = id;
     b.setAttribute('aria-pressed', String(calFilter === id));
     b.append(el('i'), label);
-    b.addEventListener('click', () => { calFilter = calFilter === id ? '' : id; renderCalendar(); });
+    b.addEventListener('click', () => calNav(() => { calFilter = calFilter === id ? '' : id; }));
     box.append(b);
     if (focused === id) b.focus();
   }
@@ -454,45 +515,52 @@ function calPlanPanel(panel, picks) {
   fieldset.append(...slider.nodes);
 
   const time = calTimeBox(one ? one[1] : null, f, () => { f.touched = true; calDirty(); });
-  // Autopilot: a switch the size of the posting-time box beside it.
-  const auto = el('div', 'pr-box cal-auto');
-  const sw = el('button', 'cal-switch');
-  sw.type = 'button';
-  sw.setAttribute('role', 'switch');
-  sw.setAttribute('aria-label', 'Autopilot');
-  const autoNote = el('p', 'sell-note');
-  const drawAuto = () => {
-    sw.classList.toggle('on', f.autopilot);
-    sw.setAttribute('aria-checked', String(f.autopilot));
-    sw.replaceChildren(el('b', '', '✈'), f.autopilot ? 'ON' : 'OFF', el('i', 'cal-knob'));
-    autoNote.textContent = f.autopilot ? 'Sells without you. Skips buyers who would need you.' : 'Off. Buyers who need you wait for you.';
-  };
-  sw.onclick = () => { f.autopilot = !f.autopilot; f.touched = true; drawAuto(); calDirty(); };
-  drawAuto();
-  auto.append(el('span', 'pr-k', 'AUTOPILOT'), sw, autoNote);
-  const row = el('div', 'cal-row');
-  row.append(time, auto);
-  const ign = el('div', 'pr-box cal-ignore');
-  const ignSw = el('button', 'cal-switch gold');
-  ignSw.type = 'button';
-  ignSw.setAttribute('role', 'switch');
-  ignSw.setAttribute('aria-label', 'Ignore unregistered meals');
-  const ignNote = el('p', 'sell-note');
-  const drawIgn = () => {
-    const on = f.ignoreUnregistered !== false;
-    ignSw.classList.toggle('on', on);
-    ignSw.setAttribute('aria-checked', String(on));
-    const knob = el('i', 'cal-knob');
+  const switches = el('div', 'sell-switches');
+  const makeSwitch = (setting, label, ariaLabel, getOn, getSub, toggle) => {
+    const sw = el('button', 'sell-sw');
+    sw.type = 'button';
+    sw.dataset.setting = setting;
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-label', ariaLabel);
+    const txt = el('span', 'sell-sw-t');
+    const title = el('b', '', label);
+    const sub = el('small');
+    sub.id = `cal-sw-sub-${setting}`;
+    sw.setAttribute('aria-describedby', sub.id);
+    txt.append(title, sub);
+    const knob = el('i');
     knob.setAttribute('aria-hidden', 'true');
-    ignSw.replaceChildren(on ? 'ON' : 'OFF', knob);
-    ignNote.textContent = on
-      ? (one ? "Skips quietly if this meal isn't registered." : "Skips quietly if a meal isn't registered.")
-      : (one ? "Warns you if this meal isn't registered." : "Warns you if a meal isn't registered.");
+    sw.append(txt, knob);
+    const draw = () => {
+      const on = !!getOn();
+      sw.classList.toggle('on', on);
+      sw.setAttribute('aria-checked', String(on));
+      sub.textContent = getSub(on);
+    };
+    sw.onclick = () => { toggle(); f.touched = true; draw(); calDirty(); };
+    draw();
+    return sw;
   };
-  ignSw.onclick = () => { f.ignoreUnregistered = !(f.ignoreUnregistered !== false); f.touched = true; drawIgn(); calDirty(); };
-  drawIgn();
-  ign.append(el('span', 'pr-k', 'IGNORE UNREGISTERED'), ignSw, ignNote);
-  fieldset.append(row, ign);
+  const autoSw = makeSwitch(
+    'autopilot',
+    'Autopilot',
+    'Autopilot',
+    () => f.autopilot,
+    (on) => (on ? 'Sells without you · skips buyers who need you' : 'Off · buyers who need you wait for you'),
+    () => { f.autopilot = !f.autopilot; },
+  );
+  const ignSw = makeSwitch(
+    'ignore-unregistered',
+    'Ignore unregistered',
+    'Ignore unregistered meals',
+    () => f.ignoreUnregistered !== false,
+    (on) => (on
+      ? (one ? "Skips quietly if this meal isn't registered" : "Skips quietly if a meal isn't registered")
+      : (one ? "Warns you if this meal isn't registered" : "Warns you if a meal isn't registered")),
+    () => { f.ignoreUnregistered = !(f.ignoreUnregistered !== false); },
+  );
+  switches.append(autoSw, ignSw);
+  fieldset.append(time, switches);
   panel.append(fieldset);
 
   const err = el('p', 'sell-err');
@@ -537,7 +605,7 @@ function calDirty() {
       // Start now sells at the prices on screen, saved or not.
       const start = calBtn('START NOW', '', () => calRun(async () => {
         const res = await send('POST', 'api/sell-action', { action: 'start', now: true, date, meal: c.meal, min: f.min, max: f.max, autopilot: !!f.autopilot, ignore_unregistered: f.ignoreUnregistered !== false });
-        return { text: res?.at ? `Goes up at ${hm(res.at)}, once ${c.opens_after || 'the meal before'} ends.` : 'Selling now.' };
+        return res?.at ? { text: `Goes up at ${hm(res.at)}, once ${c.opens_after || 'the meal before'} ends.` } : {};
       }));
       start.disabled ||= !ok;
       bs.push(save, start, calUnscheduleBtn(scheduled));
@@ -564,7 +632,7 @@ function calUnscheduleBtn(scheduled) {
   const b = calBtn(n > 1 ? `UNSCHEDULE ${n}` : 'UNSCHEDULE', 'red', () => {
     if (!b.dataset.sure) {
       b.dataset.sure = '1';
-      b.textContent = 'SURE? CLICK AGAIN';
+      b.textContent = n > 1 ? `SURE? UNSCHEDULE ${n}` : 'SURE? UNSCHEDULE';
       const ruled = scheduled.some(([, c]) => c.schedule.rule_id);
       if (ruled) $('calErr').textContent = 'Recurring rules will skip these meals until you allow them again.';
       return;
@@ -576,7 +644,7 @@ function calUnscheduleBtn(scheduled) {
         catch (e) { fails.push(`${fmtDay(date)} ${c.meal}: ${e.message}`); }
       }
       if (fails.length) throw new Error(fails.join('\n'));
-      return { text: n > 1 ? `Unscheduled ${n} meals.` : 'Unscheduled. It stays yours.' };
+      return n > 1 ? { text: `Unscheduled ${n} meals.` } : {};
     });
   });
   return b;
@@ -605,8 +673,10 @@ function calTimeBox(c, f, changed) {
   out.setAttribute('aria-valuemax', String(hi));
   const when = el('p', 'sell-note pr-when');
   const draw = () => {
-    if (c) out.replaceChildren(el('span', 'cur', '⏰'), hm(calAt(c, f.off)));
-    else out.replaceChildren(el('span', 'cur', '⏰'), `${Math.abs(f.off)}`, el('small', '', f.off < 0 ? ' MIN BEFORE' : f.off > 0 ? ' MIN AFTER' : ' AT START'));
+    const cur = el('span', 'cur');
+    cur.append(uiIcon('clock'));
+    if (c) out.replaceChildren(cur, hm(calAt(c, f.off)));
+    else out.replaceChildren(cur, `${Math.abs(f.off)}`, el('small', '', f.off < 0 ? ' MIN BEFORE' : f.off > 0 ? ' MIN AFTER' : ' AT START'));
     out.setAttribute('aria-valuenow', String(f.off));
     out.setAttribute('aria-valuetext', c ? `${hm(calAt(c, f.off))}, ${offWords(f.off)}` : offWords(f.off));
     minus.disabled = f.off <= lo;
@@ -643,7 +713,7 @@ async function calRun(fn) {
   renderCalendar();
   try {
     const out = await fn();
-    calNote = { key: '*', text: out?.text || 'Done.' };
+    if (out?.text) calNote = { key: '*', text: out.text };
     calForm = null;
   } catch (e) {
     calNote = { key, error: e.message };
@@ -684,10 +754,13 @@ async function calSave(picks) {
     calForm = { ...f, key: failed.join(',') };
     calNote = { key: failed.join(','), error: `${ok ? `Saved ${ok}. ` : ''}${failed.length === 1 && todo.length === 1 ? lines[0].replace(/^[^:]*: /, '') : `These didn't save:\n${lines.join('\n')}`}` };
   } else {
-    const what = started === ok ? (ok > 1 ? `Selling ${ok} meals now.` : 'Selling now.')
-      : ok > 1 ? `Scheduled ${ok} meals${started ? `, ${started} selling now` : ''}.` : 'Scheduled.';
-    calNote = { key: '*', text: what };
-    if (picks.length > 1) { calPicked = []; toast(what); }
+    calNote = null;
+    if (picks.length > 1) {
+      const what = started === ok ? (ok > 1 ? `Selling ${ok} meals now.` : 'Selling now.')
+        : ok > 1 ? `Scheduled ${ok} meals${started ? `, ${started} selling now` : ''}.` : 'Scheduled.';
+      calPicked = [];
+      toast(what);
+    }
     calForm = null;
   }
   await load();
@@ -736,11 +809,14 @@ async function calXLoad(date, meal, refresh) {
   try {
     const r = await fetch(`api/meal-extras?date=${encodeURIComponent(date)}&meal=${encodeURIComponent(meal)}${refresh ? '&refresh=1' : ''}`, { cache: 'no-store' });
     if (r.status === 401) { toLogin(); return; }
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+    if (!r.ok) {
+      const data = await r.json().catch(() => ({}));
+      throw new Error((data && data.error) || (typeof httpError === 'function' ? httpError(r.status, "Couldn't check extras.") : "Couldn't check extras."));
+    }
+    const data = typeof parseJSON === 'function' ? await parseJSON(r, "Couldn't check extras.") : await r.json();
     next = { extras: data.extras || [], at: data.verified_at || Math.floor(now()), dRev: reqRev, error: data.error || '' };
   } catch (e) {
-    next = { extras: prev?.extras || null, at: Math.floor(now()), dRev: reqRev, error: e.message };
+    next = { extras: prev?.extras || null, at: Math.floor(now()), dRev: reqRev, error: (typeof plainError === 'function' ? plainError(e, "Couldn't check extras.") : e).message };
   }
   calXFetched.set(key, next);
   calXVer++;
@@ -759,7 +835,7 @@ function calXMealNote(c) {
   if (!xs.length) return null;
   const names = xs.map((x) => (x.name.includes(' ') ? x.name : calXPlural(x.name))).join(' and ');
   const p = el('p', 'sell-note cal-xmeal');
-  p.append(svgEl(extraIcon()), `Sell ${names} on their own under Extras. Mess and extras share your account QR — tell buyers what they're scanning for.`);
+  p.append(svgEl(extraIcon()), `Sell ${names} on their own under Extras. Mess and extras share your account QR, so tell buyers what they're scanning for.`);
   return p;
 }
 
@@ -800,7 +876,6 @@ async function calXSell(date, c, x, f, startNow) {
     calXNote = { key, text: res?.at ? `Scheduled ${what} for ${hm(res.at)}.${left}` : `Selling ${what} now.${left}` };
     calXForms.delete(`${key}|${x.name}`);
     calXFetched.delete(key);
-    toast(res?.at ? `Scheduled ${what}` : `Selling ${what}`);
   } catch (e) {
     calXNote = { key, error: e.message };
   } finally {
@@ -817,7 +892,7 @@ function calXDirty() {
 }
 
 const XSLOT = {
-  selling: ['SELLING', 'sel'], scheduled: ['SCHEDULED', 'sch'], armed: ['ARMED', 'arm'], sending: ['PAID', 'arm'],
+  selling: ['SELLING', 'sel'], scheduled: ['SCHEDULED', 'sch'], armed: ['PAYING', 'arm'], sending: ['PAID', 'arm'],
   sold: ['SOLD', 'sold'], handoff: ['HANDED OFF', 'arm'],
 };
 
@@ -834,7 +909,9 @@ function calXSlot(date, c, x, s) {
   }
   const t = s.task, sc = s.schedule;
   const price = t ? priceText(t) : sc ? priceText(sc) : s.amount ? rupees(s.amount) : '';
-  const tag = el('b', '', s.state === 'scheduled' && sc ? `⏰ ${hm(sc.at)}` : word);
+  const tag = el('b');
+  if (s.state === 'scheduled' && sc) tag.append(uiIcon('clock'), ' ' + hm(sc.at));
+  else tag.textContent = word;
   b.append(el('span', 'n', `${x.name}${n ? ' ' + n : ''}`), tag, el('span', 'p', price));
   if (s.buyer) b.append(el('span', 'who', s.buyer));
   b.setAttribute('aria-label', `${x.name}${n ? ' ' + n : ''}: ${word.toLowerCase()}${price ? ', ' + price : ''}${s.buyer ? ', ' + s.buyer : ''}`);
@@ -876,7 +953,7 @@ function calXCount(f, max, changed) {
 }
 
 // calXForm is the owner's form for selling some of extra x.
-function calXForm(date, c, x) {
+function calXForm(date, c, x, primary = false) {
   const fk = `${calKey(date, c)}|${x.name}`;
   let f = calXForms.get(fk);
   if (!f) {
@@ -889,8 +966,8 @@ function calXForm(date, c, x) {
   const box = el('fieldset', 'plan-fieldset cal-xform');
   box.disabled = calBusy || !!D.sell_off;
   const acts = el('div', 'sell-acts cal-acts');
-  const go = calBtn('', 'gold cal-xgo', () => calXSell(date, c, x, f, false));
-  const now_ = calBtn('NOW', '', () => calXSell(date, c, x, f, true));
+  const go = calBtn('', primary ? 'gold cal-xgo' : 'cal-xgo', () => calXSell(date, c, x, f, false));
+  const now_ = calBtn('SELL NOW', '', () => calXSell(date, c, x, f, true));
   now_.title = 'Post it now instead of with the meal';
   const draw = () => {
     const w = calXWhen(date, c);
@@ -940,6 +1017,7 @@ function calExtrasSec(date, c) {
   if (!xs.length) {
     sec.append(el('p', 'sell-note cal-xnone', f?.loading && !c.extras_err ? 'Asking the mess portal…' : 'No extras registered for this meal.'));
   }
+  let extraPrimary = !(calPlannable(c) || c.task || (!SELL.isSold(c) && c.schedule));
   for (const x of xs) {
     const item = el('div', 'cal-xitem');
     const name = el('div', 'cal-xname');
@@ -963,7 +1041,10 @@ function calExtrasSec(date, c) {
       for (const s of x.slots) list.append(calXSlot(date, c, x, s));
       item.append(list);
     }
-    if (D.owner && x.available > 0 && c.end > now()) item.append(...calXForm(date, c, x));
+    if (D.owner && x.available > 0 && c.end > now()) {
+      item.append(...calXForm(date, c, x, extraPrimary));
+      extraPrimary = false;
+    }
     sec.append(item);
   }
 
@@ -978,12 +1059,57 @@ function calExtrasSec(date, c) {
 
 // calGoto shows the week with date and opens that meal in the panel.
 function calGoto(date, meal) {
-  calWeek = mondayOf(date);
-  calPicked = [`${date}|${meal}`];
-  calNote = null;
-  calXNote = null;
-  renderCalendar();
+  calNav(() => {
+    calWeek = mondayOf(date);
+    calPicked = [`${date}|${meal}`];
+    calNote = null;
+    calXNote = null;
+  }, true);
   $('insp').scrollIntoView({ block: 'center' });
+}
+
+function renderCalendarLoading() {
+  const mk = (tag, cls) => {
+    const n = el(tag, cls);
+    n.setAttribute('aria-hidden', 'true');
+    return n;
+  };
+  $('ledMeta').replaceChildren(mk('span', 'skel skel-bar skel-week-meta'));
+  const g = $('lgrid');
+  g.classList.add('is-loading');
+  const nodes = [el('div')];
+  for (let d = 0; d < 7; d++) {
+    const h = mk('div', 'dh skel-dh');
+    h.append(mk('span', 'skel skel-bar skel-dh-d'), mk('span', 'skel skel-bar skel-dh-v'));
+    nodes.push(h);
+  }
+  for (let m = 0; m < 4; m++) {
+    const mh = mk('div', 'mh');
+    mh.append(mk('span', 'skel skel-mh'));
+    nodes.push(mh);
+    for (let d = 0; d < 7; d++) nodes.push(mk('div', 'slot skel'));
+  }
+  g.replaceChildren(...nodes);
+
+  const insp = $('insp');
+  insp.classList.add('is-loading');
+  const lines = mk('div', 'skel-insp');
+  lines.append(mk('span', 'skel skel-bar w55'), mk('span', 'skel skel-bar w80'), mk('span', 'skel skel-bar w65'));
+  insp.replaceChildren(lines);
+
+  const flt = $('lfilter');
+  flt.classList.add('is-loading');
+  flt.replaceChildren(...Array.from({ length: 5 }, () => mk('span', 'lf skel skel-pill')));
+}
+
+function clearCalendarLoading() {
+  $('ledMeta').replaceChildren();
+  $('lgrid').classList.remove('is-loading');
+  $('lgrid').replaceChildren();
+  $('insp').classList.remove('is-loading');
+  $('insp').replaceChildren();
+  $('lfilter').classList.remove('is-loading');
+  $('lfilter').replaceChildren();
 }
 
 // ---------- events ----------
@@ -1008,9 +1134,19 @@ $('calMulti').addEventListener('click', () => {
   if (!calMulti && calPicked.length > 1) calPicked = [];
   renderCalendar();
 });
-$('pgPrev').addEventListener('click', () => { if (!D) return; calWeek = addDays(calWeek, -7); renderCalendar(); });
-$('pgNext').addEventListener('click', () => { if (!D) return; calWeek = addDays(calWeek, 7); renderCalendar(); });
-$('pgToday').addEventListener('click', () => { if (!D) return; calWeek = mondayOf(D.today); renderCalendar(); });
+$('pgPrev').addEventListener('click', () => { if (!D) return; calNav(() => { calWeek = addDays(calWeek, -7); }); });
+$('pgNext').addEventListener('click', () => { if (!D) return; calNav(() => { calWeek = addDays(calWeek, 7); }); });
+$('pgToday').addEventListener('click', () => { if (!D) return; calNav(() => { calWeek = mondayOf(D.today); }); });
+if (typeof addEventListener === 'function') {
+  addEventListener('popstate', () => {
+    const st = calParseUrl(typeof location !== 'undefined' ? location.search : '');
+    calWeek = st.week;
+    calFilter = st.filter;
+    calUrlDirty = st.dirty;
+    if (D) renderCalendar();
+  });
+}
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && calPicked.length && $('modal').hidden && !e.target.closest('.modal')) calClear();
 });
+if ((typeof D === 'undefined' || !D) && (typeof failed === 'undefined' || !failed)) renderCalendarLoading();

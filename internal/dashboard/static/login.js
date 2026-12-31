@@ -32,14 +32,17 @@ if (typeof document !== 'undefined') {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: $('name').value.trim(), password: $('password').value }),
       });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}));
+        throw new Error((d && d.error) || httpError(r.status, "Couldn't sign you in right now. Try again."));
+      }
+      const d = await parseJSON(r, "Couldn't sign you in right now. Try again.");
       // This browser may still hold another account's push subscription.
       // Drop it unless it's this account's; give up after a few seconds.
       await Promise.race([checkPush(true), new Promise((ok) => setTimeout(ok, 3000))]);
       location.href = d.status === 'active' ? nextPage(location.search, location.hash) : 'welcome.html';
     } catch (x) {
-      err.textContent = x.message;
+      err.textContent = plainError(x, "Couldn't sign you in right now. Try again.").message;
       err.hidden = false;
       $('password').select();
     } finally {

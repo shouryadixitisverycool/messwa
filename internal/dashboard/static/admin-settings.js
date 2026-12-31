@@ -235,7 +235,11 @@ paint(() => {
     const ic = el('span', 'mess-ic');
     ic.append(svgEl(messIcon(m)));
     c.append(ic, cap(m));
-    if (veg[m]) c.append(el('span', 'leaf', '🌿'));
+    if (veg[m]) {
+      const lf = el('span', 'leaf');
+      lf.append(uiIcon('leaf'));
+      c.append(lf);
+    }
     c.addEventListener('click', () => set('messes.veg_only', Object.assign(clone(veg), { [m]: !veg[m] })));
     return c;
   }));
