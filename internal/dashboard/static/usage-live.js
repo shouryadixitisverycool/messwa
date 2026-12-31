@@ -147,7 +147,7 @@ function lvHead() {
   const users = new Set(LV.data.tasks.map((t) => t.user)).size;
   const bits = [LV.data.tasks.length ? `${LV.data.tasks.length} ${LV.data.tasks.length === 1 ? 'meal' : 'meals'} on sale by ${users} ${users === 1 ? 'user' : 'users'}` : 'Nothing on sale'];
   if (!LV.streaming) bits.push(`reconnecting, updated ${lvDur((Date.now() - LV.at) / 1000)} ago`);
-  meta.textContent = bits.join(' · ');
+  meta.replaceChildren(...bits.map((t) => el('span', '', t)));
 }
 
 function lvRender() {
@@ -266,7 +266,11 @@ function lvCard(t, frac) {
   const q = t.queue;
   if (q && q.rank && q.total > 1) {
     const why = lvWhy(q);
-    const line = el('div', 'lv-l2 lv-q', [`#${q.rank} of ${q.total} in posting order`, ...why.map((w) => w[0])].join(' · '));
+    const line = el('div', 'lv-l2 lv-q');
+    line.append(
+      el('span', '', `#${q.rank} of ${q.total} in posting order`),
+      ...why.map((w) => el('span', '', w[0])),
+    );
     if (why.length) line.title = why.map((w) => w[1]).join('; ');
     b.append(line);
   }

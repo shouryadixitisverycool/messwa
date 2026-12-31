@@ -324,7 +324,7 @@ function renderGrid() {
   const bits = [`${avail} ${S.mode === 'sell' ? 'for sale' : 'wanted'}`];
   if (S.meal !== 'all') bits.push(S.meal);
   if (S.diet !== 'all' && (S.tab === 'all' || !vegOnly(S.tab))) bits.push(DIET_LABEL[S.diet].toLowerCase());
-  $('headMeta').textContent = bits.join(' · ');
+  $('headMeta').replaceChildren(...bits.map((t) => el('span', 'meta-bit', t)));
   $('pgText').textContent = `${S.page + 1}/${pages}`;
   $('pgPrev').disabled = S.page === 0;
   $('pgNext').disabled = S.page >= pages - 1;
@@ -769,14 +769,16 @@ function renderStats() {
   const win = WINS.includes(S.win) ? S.win : 30;
   const all = stats(null, win);
   const meta = to.meta;
-  const items = [
-    'All messes:',
+  const statsList = [
     `${rate(all.msgs / win)} msgs/min`,
     `${rate(all.sales / win)} sales/min`,
     `${pctText(all.demand)} demand`,
   ];
-  meta.replaceChildren(...items.map((t) => el('span', 'pulse-stat', t)));
-  meta.title = items.join(' ');
+  meta.replaceChildren(
+    el('span', 'pulse-stat', 'All messes:'),
+    ...statsList.map((t) => el('span', 'pulse-stat', t)),
+  );
+  meta.title = `All messes: ${statsList.join(', ')}`;
 
   to.wins.replaceChildren(...WINS.map((m) => {
     const b = el('button', 'win' + (m === win ? ' on' : ''), winLabel(m));

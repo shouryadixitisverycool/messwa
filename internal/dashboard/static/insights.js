@@ -1079,7 +1079,11 @@ function renderSellers() {
     const tdR = el('td', 'n');
     tdR.append(rate, pcs(p.s, p.n));
     const tdSlot = el('td'), sc = el('span', 'slot-cell');
-    sc.append(svgEl(messIcon(p.slot.mess)), `${cap(p.slot.mess)} · ${WD[p.slot.wd]} ${p.slot.meal} ×${p.slot.n}`);
+    sc.append(
+      svgEl(messIcon(p.slot.mess)),
+      el('span', 'slot-mess', cap(p.slot.mess)),
+      el('span', 'slot-when', `${WD[p.slot.wd]} ${p.slot.meal} ×${p.slot.n}`),
+    );
     tdSlot.append(sc);
     tr.append(td0, el('td', 'n', String(p.n)), el('td', 'n', String(p.s)), tdR, tdSlot, el('td', 'n', p.ask == null ? '-' : rupees(p.ask)), el('td', 'n', String(p.days)));
     tip(tr, () => {
